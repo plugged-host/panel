@@ -77,6 +77,8 @@ export const serverCreateDedicatedLocationSchema = z.object({
   name: z.string(),
   flag: z.string().nullable(),
   rooms: z.array(dedicatedRoomSchema),
+  // plugged.host: the dedicated nodes' addresses the browser times for the visitor's own ping (lib/locationPing.ts)
+  probes: z.array(z.string()).default([]),
 });
 
 // the per-unit prices (null while paid servers are not on sale), where they can go, whether they are

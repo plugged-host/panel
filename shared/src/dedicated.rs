@@ -366,6 +366,9 @@ pub struct ApiDedicatedLocation {
     pub name: compact_str::CompactString,
     pub flag: Option<compact_str::CompactString>,
     pub rooms: Vec<Room>,
+    /// The dedicated nodes' addresses the browser times for the visitor's own ping, as the create
+    /// page's free locations have them (`frontend/src/lib/locationPing.ts`).
+    pub probes: Vec<compact_str::CompactString>,
 }
 
 /// The public locations with dedicated nodes open to new servers (not paused, in maintenance or
@@ -373,6 +376,7 @@ pub struct ApiDedicatedLocation {
 pub async fn locations(state: &crate::State) -> Result<Vec<ApiDedicatedLocation>, anyhow::Error> {
     let rows = sqlx::query(
         "SELECT locations.uuid, locations.name, locations.flag, nodes.memory, nodes.disk,
+            COALESCE(nodes.public_url, nodes.url)::TEXT AS probe,
             node_telemetry.cpu_threads,
             COALESCE((SELECT SUM(servers.memory + servers.memory_overhead) FROM servers
                 WHERE servers.node_uuid = nodes.uuid OR servers.destination_node_uuid = nodes.uuid), 0)::BIGINT
@@ -415,9 +419,18 @@ pub async fn locations(state: &crate::State) -> Result<Vec<ApiDedicatedLocation>
                 .then(|| (disk - row.try_get::<i64, _>("disk_used").unwrap_or(0)).max(0)),
         };
 
+        let probe: Option<String> = row.try_get("probe")?;
+        let probe = probe.map(compact_str::CompactString::from);
         let uuid: uuid::Uuid = row.try_get("uuid")?;
         match locations.iter_mut().find(|location| location.uuid == uuid) {
-            Some(location) => location.rooms.push(room),
+            Some(location) => {
+                location.rooms.push(room);
+                if let Some(probe) = probe
+                    && !location.probes.contains(&probe)
+                {
+                    location.probes.push(probe);
+                }
+            }
             None => locations.push(ApiDedicatedLocation {
                 uuid,
                 name: row.try_get("name")?,
@@ -425,8 +438,18 @@ pub async fn locations(state: &crate::State) -> Result<Vec<ApiDedicatedLocation>
                     .try_get::<Option<String>, _>("flag")?
                     .map(|flag| flag.trim().into()),
                 rooms: vec![room],
+                probes: probe.into_iter().collect(),
             }),
         }
+    }
+    // https only, at the root, a few per location: as the free locations' (server_creation::probes)
+    for location in &mut locations {
+        let urls = location
+            .probes
+            .iter()
+            .map(|probe| probe.to_string())
+            .collect();
+        location.probes = crate::server_creation::probes(Some(urls));
     }
 
     Ok(locations)

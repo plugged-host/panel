@@ -413,7 +413,7 @@ const PROBES_PER_LOCATION: usize = 4;
 
 /// The Wings addresses a browser can time for a location: https only (an http one is blocked as
 /// mixed content), at the root (any answer will do, even a 404).
-fn probes(urls: Option<Vec<String>>) -> Vec<compact_str::CompactString> {
+pub(crate) fn probes(urls: Option<Vec<String>>) -> Vec<compact_str::CompactString> {
     let mut probes = urls
         .unwrap_or_default()
         .iter()

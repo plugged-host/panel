@@ -40,6 +40,7 @@ import { useResource } from '@/plugins/resource/useResource.ts';
 import { useToast } from '@/providers/ToastProvider.tsx';
 import { useTranslations } from '@/providers/TranslationProvider.tsx';
 import { useGlobalStore } from '@/stores/global.ts';
+import Signal from './Signal.tsx';
 
 type Options = z.infer<typeof serverCreateOptionsSchema>;
 type Location = z.infer<typeof serverCreateLocationSchema>;
@@ -52,30 +53,6 @@ const page = 'pages.account.createServer';
 
 /** The longest name, the Pelican panel's (NAME_MAX in shared/src/server_creation.rs). */
 const NAME_MAX = 191;
-
-/** A location's latency as the Pelican panel's signal meter: four bars under 40 ms, one from 150. */
-function signal(ms: number): { bars: number; level: 'great' | 'good' | 'ok' | 'poor' } {
-  if (ms < 40) return { bars: 4, level: 'great' };
-  if (ms < 80) return { bars: 3, level: 'good' };
-  if (ms < 150) return { bars: 2, level: 'ok' };
-  return { bars: 1, level: 'poor' };
-}
-
-function Signal({ ms }: { ms: number }) {
-  const { bars, level } = signal(ms);
-
-  return (
-    <span className='theme-choice-signal' data-level={level} title={`${ms} ms`} aria-label={`${ms} ms`}>
-      <span className='theme-choice-signal-ms'>
-        {ms}
-        <span> ms</span>
-      </span>
-      {[1, 2, 3, 4].map((bar) => (
-        <span key={bar} className='theme-choice-signal-bar' data-on={bar <= bars || undefined} aria-hidden />
-      ))}
-    </span>
-  );
-}
 
 /** A location's tier: its pill with the uptime behind the (i), then what opens it or that every plan has it. */
 function TierRow({ location }: { location: Location }) {

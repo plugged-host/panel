@@ -21,6 +21,7 @@ import TextInput from '@/elements/input/TextInput.tsx';
 import Tooltip from '@/elements/overlays/Tooltip.tsx';
 import Text from '@/elements/typography/Text.tsx';
 import { intlLocale } from '@/lib/languages.ts';
+import { closestLocation, sortByPing, useLocationPings } from '@/lib/locationPing.ts';
 import {
   formatUnitEuro,
   GB,
@@ -36,6 +37,7 @@ import {
 import { queryKeys } from '@/lib/queryKeys.ts';
 import { randomWord } from '@/lib/randomWord.ts';
 import { serverCreateDedicatedLocationSchema } from '@/lib/schemas/server/create.ts';
+import Signal from '@/pages/dashboard/create/Signal.tsx';
 import { SETUP_PATH } from '@/pages/server/minecraft/setup/useMinecraftSetup.ts';
 import { useToast } from '@/providers/ToastProvider.tsx';
 import { useTranslations } from '@/providers/TranslationProvider.tsx';
@@ -153,7 +155,7 @@ export default function PaidBuilder({
   const [name, setName] = useState(() => randomWord());
   const [eggUuid, setEggUuid] = useState<string | null>(null);
   const [variant, setVariant] = useState<string | null>(null);
-  const [eula, setEula] = useState(false);
+  const [eula, setEula] = useState(true);
   const [loading, setLoading] = useState(false);
 
   const games = options.data?.games ?? [];
@@ -165,10 +167,16 @@ export default function PaidBuilder({
     game?.variants[0]?.value ||
     null;
 
-  // the location picked while it has room for the size, else the first that has
+  // the visitor's own ping per location, as on the free side (lib/locationPing.ts): until they pick
+  // one themselves, the closest location with room for the size is the one selected, else the first
+  const pings = useLocationPings(locations);
+  const withRoom = locations.map((option) => ({ ...option, unlocked: true, available: fits(option, size) }));
+  const closest = closestLocation(withRoom, pings);
   const location =
     locations.find((option) => option.uuid === locationUuid && fits(option, size)) ??
-    (locationUuid === null ? (locations.find((option) => fits(option, size)) ?? null) : null);
+    (locationUuid === null
+      ? (locations.find((option) => option.uuid === closest) ?? locations.find((option) => fits(option, size)) ?? null)
+      : null);
 
   const price = paidPrice(pricing, size);
   const priceText = formatEuro(price, language);
@@ -309,6 +317,7 @@ export default function PaidBuilder({
                 }
               >
                 <span className='theme-choice-title'>{option.name}</span>
+                {option.description && <span className='theme-choice-text'>{option.description}</span>}
               </Choice>
             ))}
           </div>
@@ -339,7 +348,7 @@ export default function PaidBuilder({
           </Text>
         ) : (
           <div className='theme-choice-grid theme-choice-grid-3'>
-            {locations.map((option) => {
+            {sortByPing(locations, pings, (option) => fits(option, size)).map((option) => {
               const room = fits(option, size);
 
               return (
@@ -349,6 +358,7 @@ export default function PaidBuilder({
                   disabled={!room}
                   selected={option.uuid === location?.uuid}
                   onSelect={() => setLocationUuid(option.uuid)}
+                  corner={pings[option.uuid] !== undefined ? <Signal ms={pings[option.uuid]} /> : undefined}
                   media={
                     option.flag ? (
                       <span className='theme-choice-flag' aria-hidden>
@@ -396,12 +406,16 @@ export default function PaidBuilder({
 
       {game?.eula && (
         <TitleCard title={t(`${create}.eula`, {})}>
-          <Checkbox
-            label={t(`${create}.eula`, {})}
-            description={t(`${create}.eulaDescription`, {})}
-            checked={eula}
-            onChange={(e) => setEula(e.currentTarget.checked)}
-          />
+          <div className='flex flex-col gap-2'>
+            <Checkbox
+              aria-label={t(`${create}.eula`, {})}
+              checked={eula}
+              onChange={(e) => setEula(e.currentTarget.checked)}
+            />
+            <Text size='sm' c='dimmed'>
+              {t(`${create}.eulaDescription`, {})}
+            </Text>
+          </div>
         </TitleCard>
       )}
 
