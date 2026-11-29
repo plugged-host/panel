@@ -22,7 +22,10 @@ export const paidServerSchema = serverSubscriptionSchema.extend({
   uuid: z.string(),
   uuidShort: z.string(),
   name: z.string(),
-  plan: z.string().nullable(),
+  // its size: CPU threads, memory and disk in MiB
+  threads: z.number(),
+  memory: z.number(),
+  disk: z.number(),
 });
 
 export type PaidServer = z.infer<typeof paidServerSchema>;

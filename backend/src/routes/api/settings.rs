@@ -95,12 +95,12 @@ mod get {
         subdomains_enabled: bool,
         /// Servers have a VS Code page (docs/features/devboxes.md).
         devboxes_enabled: bool,
-        /// What paid servers on dedicated plans are called (docs/features/dedicated.md).
+        /// What paid servers are called (docs/features/dedicated.md).
         dedicated_name: compact_str::CompactString,
-        /// A public dedicated plan is offered: players get the dedicated plans page.
+        /// Paid servers are on sale: players get the Paid page.
         dedicated_offered: bool,
-        /// The lowest monthly price of the public dedicated plans (euro cents), for "from €4.99 /
-        /// month" where players are led to them; `None` when none has a price.
+        /// The monthly price of the smallest paid size (euro cents), for "from €2.00 / month" where
+        /// players are led to Paid; `None` when it costs nothing.
         dedicated_from: Option<i32>,
     }
 

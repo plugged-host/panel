@@ -21,6 +21,23 @@ const MONTH_DAYS = 30;
 
 const day = (date: Date) => formatDateTime(date, false, false);
 
+/** GB with at most one decimal (an admin's plan may be any number of MiB). */
+const gb = (mib: number) => String(Math.round((mib / 1024) * 10) / 10);
+
+/** A paid server's size as players read it: "2 threads · 6 GB · 200 GB" (memory and disk in MiB). */
+export function paidSizeLabel(
+  t: ReturnType<typeof useTranslations>['t'],
+  threads: number,
+  memory: number,
+  disk: number,
+): string {
+  return t(threads === 1 ? 'pages.account.dedicated.sizeOfOne' : 'pages.account.dedicated.sizeOf', {
+    threads: String(threads),
+    memory: gb(memory),
+    disk: gb(disk),
+  });
+}
+
 /** "Paid until …", "Ends on …" or, in red, when it is deleted unless paid. */
 export function PaidStatus({ subscription }: { subscription: ServerSubscription }) {
   const { t } = useTranslations();

@@ -73,6 +73,7 @@ import MinecraftContainer from './minecraft/MinecraftContainer.tsx'; // plugged.
 import NeoContainer from './neo/NeoContainer.tsx'; // plugged.host
 import NeoDiscordContainer from './neoDiscord/NeoDiscordContainer.tsx'; // plugged.host
 import NoprofitContainer from './noprofit/NoprofitContainer.tsx';
+import PaidContainer from './paid/PaidContainer.tsx'; // plugged.host
 import PartnersContainer from './partners/PartnersContainer.tsx'; // plugged.host
 import PlacementContainer from './placement/PlacementContainer.tsx'; // plugged.host
 import QueueContainer from './queue/QueueContainer.tsx'; // plugged.host
@@ -231,6 +232,13 @@ export const settingsGroups: SettingsGroup[] = [
         icon: faGamepad,
         path: '/games',
         element: <GamesContainer />,
+      },
+      // plugged.host: paid servers and their per-unit prices (docs/features/dedicated.md)
+      {
+        name: t('pages.admin.settings.tabs.paid.title', {}),
+        icon: faCoins,
+        path: '/paid',
+        element: <PaidContainer />,
       },
       // plugged.host: the Minecraft pages' sources (docs/features/minecraft.md)
       {

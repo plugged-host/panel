@@ -469,6 +469,28 @@ export const createSettingsSlice: StateCreator<AdminStore, [], [], SettingsSlice
     exemptMembers: true,
     deleteAfterDays: 0,
   },
+  // plugged.host: docs/features/dedicated.md
+  paid: {
+    enabled: false,
+    cpuPrice: 1,
+    cpuMin: 1,
+    cpuStep: 1,
+    cpuMax: 16,
+    cpuExtra: 25,
+    cpuFree: 0,
+    memoryPrice: 0.25,
+    memoryMin: 4,
+    memoryStep: 2,
+    memoryMax: 64,
+    memoryExtra: 10,
+    memoryFree: 0,
+    diskPrice: 0.01,
+    diskMin: 100,
+    diskStep: 100,
+    diskMax: 1000,
+    diskExtra: 0,
+    diskFree: 100,
+  },
   // plugged.host: docs/features/server-upgrades.md
   upgrades: {
     keepAwakeEnabled: true,
@@ -681,6 +703,7 @@ export const createSettingsSlice: StateCreator<AdminStore, [], [], SettingsSlice
       queue: value.queue, // plugged.host
       limbo: value.limbo, // plugged.host
       upgrades: value.upgrades, // plugged.host
+      paid: value.paid, // plugged.host
       ads: value.ads, // plugged.host
       subdomains: value.subdomains, // plugged.host
       discord: value.discord, // plugged.host
@@ -715,6 +738,7 @@ export const createSettingsSlice: StateCreator<AdminStore, [], [], SettingsSlice
       ...(value.queue ? { queue: { ...state.queue, ...value.queue } } : {}), // plugged.host
       ...(value.limbo ? { limbo: { ...state.limbo, ...value.limbo } } : {}), // plugged.host
       ...(value.upgrades ? { upgrades: { ...state.upgrades, ...value.upgrades } } : {}), // plugged.host
+      ...(value.paid ? { paid: { ...state.paid, ...value.paid } } : {}), // plugged.host
       ...(value.ads ? { ads: { ...state.ads, ...value.ads } } : {}), // plugged.host
       ...(value.subdomains ? { subdomains: { ...state.subdomains, ...value.subdomains } } : {}), // plugged.host
       ...(value.discord ? { discord: { ...state.discord, ...value.discord } } : {}), // plugged.host

@@ -825,6 +825,30 @@ export const adminSettingsQueueSchema = z.object({
   moveMaxDisk: z.number().int().min(0).max(1048576),
 });
 
+// plugged.host: paid servers and their per-unit prices, euros with up to four decimals
+// (shared/src/settings/paid.rs, docs/features/dedicated.md)
+export const adminSettingsPaidSchema = z.object({
+  enabled: z.boolean(),
+  cpuPrice: z.number().min(0).max(10000),
+  cpuMin: z.number().int().min(1).max(1000000),
+  cpuStep: z.number().int().min(1).max(1000000),
+  cpuMax: z.number().int().min(1).max(1000000),
+  cpuExtra: z.number().int().min(0).max(1000),
+  cpuFree: z.number().int().min(0).max(1000000),
+  memoryPrice: z.number().min(0).max(10000),
+  memoryMin: z.number().int().min(1).max(1000000),
+  memoryStep: z.number().int().min(1).max(1000000),
+  memoryMax: z.number().int().min(1).max(1000000),
+  memoryExtra: z.number().int().min(0).max(1000),
+  memoryFree: z.number().int().min(0).max(1000000),
+  diskPrice: z.number().min(0).max(10000),
+  diskMin: z.number().int().min(1).max(1000000),
+  diskStep: z.number().int().min(1).max(1000000),
+  diskMax: z.number().int().min(1).max(1000000),
+  diskExtra: z.number().int().min(0).max(1000),
+  diskFree: z.number().int().min(0).max(1000000),
+});
+
 // plugged.host: what users buy with tokens for one server (shared/src/settings/upgrades.rs,
 // docs/features/server-upgrades.md)
 export const adminSettingsUpgradesSchema = z.object({
@@ -1157,6 +1181,7 @@ export const adminSettingsSchema = z.object({
   queue: adminSettingsQueueSchema, // plugged.host
   limbo: adminSettingsLimboSchema, // plugged.host
   upgrades: adminSettingsUpgradesSchema, // plugged.host
+  paid: adminSettingsPaidSchema, // plugged.host
   ads: adminSettingsAdsSchema, // plugged.host
   subdomains: adminSettingsSubdomainsStoreSchema, // plugged.host
   discord: adminSettingsDiscordStoreSchema, // plugged.host

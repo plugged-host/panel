@@ -1,4 +1,4 @@
-// plugged.host: a paid plan ordered here, its first month paid with noprofit.space Funds (docs/features/dedicated.md)
+// plugged.host: a paid server of the size the player built, its first month paid with noprofit.space Funds (docs/features/dedicated.md)
 import { z } from 'zod';
 import { axiosInstance } from '@/api/axios.ts';
 import { serverCreateDedicatedOrderSchema } from '@/lib/schemas/server/create.ts';

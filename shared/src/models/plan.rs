@@ -157,19 +157,12 @@ impl Plan {
         .await
     }
 
-    /// The plans players can pick, in their order (the free ones: a dedicated plan is ordered,
-    /// see [`Self::all_public_dedicated`]).
+    /// The plans players can pick, in their order (the free ones: dedicated plans are an admin's
+    /// sizes for paid servers, docs/features/dedicated.md).
     pub async fn all_public(
         database: &crate::database::Database,
     ) -> Result<Vec<Self>, crate::database::DatabaseError> {
         Self::public_where(database, false).await
-    }
-
-    /// plugged.host: the dedicated plans players are shown with their price, in their order.
-    pub async fn all_public_dedicated(
-        database: &crate::database::Database,
-    ) -> Result<Vec<Self>, crate::database::DatabaseError> {
-        Self::public_where(database, true).await
     }
 
     /// plugged.host: every dedicated plan, public or made for one customer, for Admin › Servers.

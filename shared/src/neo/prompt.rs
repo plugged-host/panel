@@ -126,11 +126,13 @@ pub struct DesktopAppFacts {
     pub deb: bool,
 }
 
-/// Paid servers (docs/features/dedicated.md), while a public paid plan exists.
+/// Paid servers (docs/features/dedicated.md), while they are on sale.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct PaidFacts {
-    /// The lowest price of the public paid plans, in euro cents a month, when one has a price.
+    /// The price of the smallest size, in euro cents a month, when it costs something.
     pub from: Option<i32>,
+    /// The per-unit prices players' sizes are priced with.
+    pub pricing: Option<crate::dedicated::Pricing>,
 }
 
 /// Devboxes (VS Code on a game server), as neo describes them.
@@ -216,7 +218,7 @@ pub struct KnowledgeFacts {
     pub devboxes: DevboxFacts,
     /// plugged.host: the desktop app, while its installer is offered.
     pub desktop_app: Option<DesktopAppFacts>,
-    /// Paid servers, while a public paid plan exists.
+    /// Paid servers, while they are on sale.
     pub paid: Option<PaidFacts>,
     pub neo: NeoFacts,
     /// Subdomains are offered (on, with a token).
@@ -440,7 +442,14 @@ async fn gather(state: &crate::State, user: Option<&User>) -> KnowledgeFacts {
 
     let offer = crate::dedicated::offer(state).await;
     if offer.offered {
-        facts.paid = Some(PaidFacts { from: offer.from });
+        let pricing = match state.settings.get().await {
+            Ok(settings) => Some(settings.paid.pricing()),
+            Err(_) => None,
+        };
+        facts.paid = Some(PaidFacts {
+            from: offer.from,
+            pricing,
+        });
     }
 
     if facts.limbo.enabled {
@@ -726,6 +735,37 @@ fn plural(count: i64, word: &str) -> String {
 
 /// `0 databases`, `1 database`, `3 databases`.
 /// Euro cents as players read prices: €5, €5.50.
+/// How a paid server's size is priced, per resource: "CPU threads: €1 each, from 1 to 16 in
+/// steps of 1, each above 1 costs 25% more."
+fn paid_prices(pricing: &crate::dedicated::Pricing) -> String {
+    let part = |name: &str, unit: &str, price: &crate::dedicated::UnitPrice| {
+        // ten-thousandths of a euro: cents with up to two more decimals
+        let euro = format!("{:.4}", price.price as f64 / 10_000.0);
+        let euro = euro.trim_end_matches('0').trim_end_matches('.');
+        let mut text = format!(
+            "{name}: €{euro} {unit}, from {} to {} in steps of {}",
+            price.min, price.max, price.step
+        );
+        if price.free > 0 {
+            text.push_str(&format!(", the first {} free", price.free));
+        }
+        if price.extra > 0 {
+            text.push_str(&format!(
+                ", each above {} costs {}% more",
+                price.min, price.extra
+            ));
+        }
+        text
+    };
+
+    format!(
+        "The monthly price is the sum of three parts. {}. {}. {}.",
+        part("CPU threads", "each", &pricing.cpu),
+        part("Memory", "per GB", &pricing.memory),
+        part("Storage", "per GB", &pricing.disk)
+    )
+}
+
 pub fn euros(cents: i32) -> String {
     if cents % 100 == 0 {
         format!("€{}", cents / 100)
@@ -2135,18 +2175,21 @@ pub fn knowledge_text(facts: &KnowledgeFacts) -> String {
                 "{name} is the paid option next to the free servers: a server whose CPU threads and memory are its own (disk is shared like on every node){from}. Paid servers skip the start queue and the waiting room, are never parked for being idle and do not count against the free allowance. They are badged Paid in the server list."
             ),
         );
+        if let Some(pricing) = &paid.pricing {
+            item(&mut out, &paid_prices(pricing));
+        }
         match noprofit_name(facts) {
             Some(accounts) => item(
                 &mut out,
                 &format!(
-                    "Players order one themselves on the Paid page ({url}/account/dedicated): pick a plan, then the name, game, software and location. The first month is paid at once from their Funds on {accounts} (money added there, separate from credits and tokens, which cannot pay for it); after that each month is taken from Funds when the last one ends. On that page they can switch renewal off (that is how they cancel) or pay the next month early. When a month cannot be paid, the server is suspended and deleted {} days later; a server with renewal on comes back by itself once enough Funds are added in time.",
+                    "Players order one themselves on the Paid page ({url}/account/dedicated): they build its size (CPU threads, memory, storage) and the price follows, then pick the location, name, game and software. The first month is paid at once from their Funds on {accounts} (money added there, separate from credits and tokens, which cannot pay for it); after that each month is taken from Funds when the last one ends. On that page they can switch renewal off (that is how they cancel) or pay the next month early. When a month cannot be paid, the server is suspended and deleted {} days later; a server with renewal on comes back by itself once enough Funds are added in time.",
                     crate::dedicated::GRACE_DAYS
                 ),
             ),
             None => item(
                 &mut out,
                 &format!(
-                    "Paid servers are ordered through support: an admin creates the server with the plan. The Paid page ({url}/account/dedicated) lists the plans."
+                    "Paid servers are ordered through support: players build the size on the Paid page ({url}/account/dedicated), which shows its price and opens a ticket with it, and an admin creates the server."
                 ),
             ),
         }
@@ -3179,10 +3222,19 @@ mod tests {
         let app = facts.app_name.clone();
         assert!(!knowledge_text(&facts).contains("/account/dedicated"));
 
-        facts.paid = Some(PaidFacts { from: Some(550) });
+        facts.paid = Some(PaidFacts {
+            from: Some(550),
+            pricing: Some(crate::settings::paid::AppSettingsPaid::default().pricing()),
+        });
         let knowledge = knowledge_text(&facts);
         assert!(knowledge.contains(&format!("\n{app} Paid\n")));
         assert!(knowledge.contains(", from €5.50 a month"));
+        assert!(knowledge.contains(
+            "CPU threads: €1 each, from 1 to 16 in steps of 1, each above 1 costs 25% more"
+        ));
+        assert!(knowledge.contains(
+            "Storage: €0.01 per GB, from 100 to 1000 in steps of 100, the first 100 free"
+        ));
         assert!(knowledge.contains("ordered through support"));
         assert!(knowledge.contains(&format!("Paid servers ({app} Paid) never wait")));
 

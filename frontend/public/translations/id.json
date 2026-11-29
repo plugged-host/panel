@@ -2284,7 +2284,7 @@
           }
         },
         "dedicated": {
-          "description": "Paket {name} berbayar: thread CPU dan memorinya hanya milik servermu. Pesan satu dan tim akan menyiapkannya untukmu.",
+          "description": "Server {name} punya thread CPU dan memori sendiri. Rakit server kamu di bawah, kirim pesanannya, dan tim akan menyiapkannya untukmu.",
           "subtitle": "Server dengan thread CPU dan memori sendiri, dibayar setiap bulan dari Funds Zaleris kamu.",
           "benefits": {
             "title": "Yang kamu dapatkan",
@@ -2296,41 +2296,48 @@
           "funds": {
             "title": "Funds kamu",
             "note": "Setiap bulan diambil dari Funds kamu saat bulan sebelumnya berakhir. Bisa dibatalkan kapan saja.",
-            "support": "Paket berbayar dipesan lewat dukungan: pilih paket, kirim tiketnya, dan tim akan menyiapkan server kamu."
+            "support": "Server berbayar dipesan lewat dukungan: rakit server kamu, kirim tiketnya, dan tim akan menyiapkannya untukmu."
           },
           "servers": {
             "title": "Server berbayar kamu"
           },
-          "plans": {
-            "title": "Paket"
-          },
           "perMonth": "{price} / bulan",
-          "size": "{threads} thread CPU khusus · {memory} MB Memori · {disk} MB Ruang Disk",
-          "spec": {
-            "threads": "{threads} thread CPU khusus",
-            "threadOne": "{threads} thread CPU khusus",
-            "memory": "{memory} memori khusus",
-            "disk": "{disk} disk"
+          "sizeOf": "{threads} thread · {memory} GB · {disk} GB",
+          "sizeOfOne": "{threads} thread · {memory} GB · {disk} GB",
+          "build": {
+            "title": "Rakit server kamu",
+            "description": "Pilih ukurannya. Harga di bawah mengikutinya.",
+            "threads": "Thread CPU",
+            "memory": "Memori",
+            "disk": "Penyimpanan",
+            "threadsValue": "{threads} thread",
+            "threadOne": "{threads} thread",
+            "gb": "{gb} GB",
+            "perThread": "{price} per thread",
+            "perGb": "{price} per GB",
+            "free": "{free} pertama gratis",
+            "extra": "{percent}% lebih mahal untuk setiap unit di atas {min}",
+            "diskShared": "Thread CPU dan memori hanya milik servermu. Penyimpanan dibagi dengan node, seperti pada setiap server.",
+            "soldOut": "Habis untuk ukuran ini",
+            "noLocations": "Saat ini tidak ada lokasi dengan server berbayar.",
+            "noPrice": "Ukuran ini belum punya harga."
           },
-          "soldOut": "Habis",
-          "soldOutAt": "{location} (habis)",
           "order": "Pesan lewat dukungan",
-          "orderPaid": "Pesan",
-          "orderSubject": "Pesanan {name}: {plan}",
-          "orderBody": "Saya ingin memesan paket {name} {plan}.",
-          "orderLocations": "Lokasi: {locations}. Yang saya inginkan:",
-          "empty": "Belum ada paket untuk akun kamu saat ini. Buka tiket dukungan jika kamu membutuhkannya.",
+          "orderSubject": "Pesanan {name}: {size}",
+          "orderBody": "Saya ingin memesan server {name}: {size} seharga {price} per bulan.",
+          "orderLocation": "Lokasi: {location}",
+          "orderGame": "Game: {game}",
+          "empty": "Server berbayar sedang tidak dijual. Buka tiket dukungan jika kamu membutuhkannya.",
           "history": "Riwayat pembayaran di Zaleris",
           "addFunds": "Tambahkan Funds",
           "upsell": {
             "card": "Thread CPU dan memori milikmu sendiri. Tanpa antrean mulai, tanpa ruang tunggu.",
             "from": "Mulai {price} / bulan",
-            "seePlans": "Lihat paket",
+            "build": "Rakit milikmu",
             "wait": "Server berbayar tidak pernah menunggu di sini. {name} mulai {price} / bulan.",
             "waitNoPrice": "Server berbayar tidak pernah menunggu di sini."
           },
           "modal": {
-            "title": "Pesan {plan}",
             "funds": "Funds kamu: {funds}",
             "fundsLoading": "Memeriksa Funds kamu…",
             "left": "Sisa setelah membayar: {rest}",

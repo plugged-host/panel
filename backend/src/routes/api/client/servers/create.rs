@@ -188,8 +188,8 @@ pub mod post {
     }
 }
 
-/// The paid plans with CPU threads and memory of their own, apart from the free ones: players see
-/// them on their own page and order them (docs/features/dedicated.md).
+/// Paid servers with CPU threads and memory of their own, apart from the free ones: players build
+/// their size on their own page and order it (docs/features/dedicated.md).
 mod dedicated {
     pub mod get {
         use serde::Serialize;
@@ -202,9 +202,13 @@ mod dedicated {
 
         #[derive(ToSchema, Serialize)]
         struct Response {
-            plans: Vec<shared::dedicated::ApiDedicatedPlan>,
-            /// Plans with a price are ordered here and paid with noprofit.space Funds; without
-            /// noprofit.space through a support ticket.
+            /// The per-unit prices and the sizes offered (prices in ten-thousandths of a euro);
+            /// `null` while paid servers are not on sale.
+            pricing: Option<shared::dedicated::Pricing>,
+            /// Where paid servers can go, with the room of each dedicated node there.
+            locations: Vec<shared::dedicated::ApiDedicatedLocation>,
+            /// Ordered here and paid with noprofit.space Funds; without noprofit.space through a
+            /// support ticket.
             self_service: bool,
             /// The account's own paid servers with their months.
             servers: Vec<shared::dedicated::ApiPaidServer>,
@@ -220,10 +224,20 @@ mod dedicated {
         ) -> ApiResponseResult {
             permissions.has_user_permission("servers.read")?;
 
-            let self_service = state.settings.get().await?.noprofit.connected();
+            let (pricing, self_service) = {
+                let settings = state.settings.get().await?;
+                (
+                    settings.paid.enabled.then(|| settings.paid.pricing()),
+                    settings.noprofit.connected(),
+                )
+            };
 
             ApiResponse::new_serialized(Response {
-                plans: shared::dedicated::offers(&state).await?,
+                locations: match pricing {
+                    Some(_) => shared::dedicated::locations(&state).await?,
+                    None => Vec::new(),
+                },
+                pricing,
                 self_service,
                 servers: shared::dedicated::servers_of(&state, user.uuid).await?,
             })
@@ -249,8 +263,14 @@ mod dedicated {
 
         #[derive(ToSchema, Validate, Deserialize)]
         pub struct Payload {
-            #[garde(skip)]
-            plan_uuid: uuid::Uuid,
+            /// The size, one the paid settings offer: CPU threads, memory and disk in MiB (whole
+            /// GB).
+            #[garde(range(min = 1, max = 1_000_000))]
+            cpu_threads: i32,
+            #[garde(range(min = 1024))]
+            memory: i64,
+            #[garde(range(min = 1024))]
+            disk: i64,
             #[garde(skip)]
             location_uuid: uuid::Uuid,
             #[garde(length(chars, min = 1, max = 191))]
@@ -271,8 +291,9 @@ mod dedicated {
             server: shared::models::server::ApiServer,
         }
 
-        /// Orders a paid plan: its first month is taken from the account's noprofit.space Funds
-        /// and the server is made (given back when it cannot be).
+        /// Orders a paid server of the size given: the price comes from the paid settings, its first
+        /// month is taken from the account's noprofit.space Funds and the server is made (given
+        /// back when it cannot be).
         #[utoipa::path(post, path = "/", responses(
             (status = OK, body = inline(Response)),
             (status = BAD_REQUEST, body = ApiError),
@@ -294,6 +315,25 @@ mod dedicated {
 
             permissions.has_user_permission("servers.deploy")?;
 
+            let gb = shared::dedicated::GB;
+            let size = match (
+                i32::try_from(data.memory / gb),
+                i32::try_from(data.disk / gb),
+            ) {
+                (Ok(memory), Ok(disk)) if data.memory % gb == 0 && data.disk % gb == 0 => {
+                    shared::dedicated::Size {
+                        threads: data.cpu_threads,
+                        memory,
+                        disk,
+                    }
+                }
+                _ => {
+                    return ApiResponse::error("memory and disk are whole GB (1024 MiB)")
+                        .with_status(StatusCode::BAD_REQUEST)
+                        .ok();
+                }
+            };
+
             let server = match shared::dedicated::order(
                 &state,
                 &user,
@@ -301,11 +341,12 @@ mod dedicated {
                     name: data.name.trim().into(),
                     egg_uuid: data.egg_uuid,
                     location_uuid: data.location_uuid,
-                    plan_uuid: Some(data.plan_uuid),
+                    plan_uuid: None,
                     size: None,
                     variant: data.variant,
                     eula: data.eula,
                 },
+                size,
             )
             .await
             {
@@ -331,7 +372,6 @@ mod dedicated {
                         "egg_uuid": server.egg.uuid,
                         "node_uuid": server.node.uuid,
                         "location_uuid": data.location_uuid,
-                        "plan_uuid": data.plan_uuid,
                         "dedicated": true,
                         "cpu": server.cpu,
                         "memory": server.memory,

@@ -2283,7 +2283,7 @@
           }
         },
         "dedicated": {
-          "description": "{name} plans are paid: their CPU threads and memory are your server's alone. Order one and the team sets it up for you.",
+          "description": "{name} servers have CPU threads and memory of their own. Build yours below, send the order, and the team sets it up for you.",
           "subtitle": "Servers with CPU threads and memory of their own, paid monthly from your Zaleris Funds.",
           "benefits": {
             "title": "What you get",
@@ -2295,41 +2295,48 @@
           "funds": {
             "title": "Your Funds",
             "note": "Every month is taken from your Funds when the last one ends. Cancel any time.",
-            "support": "Paid plans are ordered through support: pick a plan, send the ticket, and the team sets up your server."
+            "support": "Paid servers are ordered through support: build your server, send the ticket, and the team sets it up for you."
           },
           "servers": {
             "title": "Your paid servers"
           },
-          "plans": {
-            "title": "Plans"
-          },
           "perMonth": "{price} / month",
-          "size": "{threads} dedicated CPU threads · {memory} MB Memory · {disk} MB Disk Space",
-          "spec": {
-            "threads": "{threads} dedicated CPU threads",
-            "threadOne": "{threads} dedicated CPU thread",
-            "memory": "{memory} dedicated memory",
-            "disk": "{disk} disk"
+          "sizeOf": "{threads} threads · {memory} GB · {disk} GB",
+          "sizeOfOne": "{threads} thread · {memory} GB · {disk} GB",
+          "build": {
+            "title": "Build your server",
+            "description": "Pick its size. The price below follows from it.",
+            "threads": "CPU threads",
+            "memory": "Memory",
+            "disk": "Storage",
+            "threadsValue": "{threads} threads",
+            "threadOne": "{threads} thread",
+            "gb": "{gb} GB",
+            "perThread": "{price} per thread",
+            "perGb": "{price} per GB",
+            "free": "the first {free} free",
+            "extra": "{percent}% more for each above {min}",
+            "diskShared": "CPU threads and memory are your server's alone. Storage is shared with the node, like on every server.",
+            "soldOut": "Sold out at this size",
+            "noLocations": "No location has paid servers right now.",
+            "noPrice": "This size has no price yet."
           },
-          "soldOut": "Sold out",
-          "soldOutAt": "{location} (sold out)",
           "order": "Order through support",
-          "orderPaid": "Order",
-          "orderSubject": "{name} order: {plan}",
-          "orderBody": "I would like to order the {name} plan {plan}.",
-          "orderLocations": "Locations: {locations}. Which one I want:",
-          "empty": "No plans for your account right now. Open a support ticket if you need one.",
+          "orderSubject": "{name} order: {size}",
+          "orderBody": "I would like to order a {name} server: {size} for {price} a month.",
+          "orderLocation": "Location: {location}",
+          "orderGame": "Game: {game}",
+          "empty": "Paid servers are not on sale right now. Open a support ticket if you need one.",
           "history": "Payment history on Zaleris",
           "addFunds": "Add Funds",
           "upsell": {
             "card": "CPU threads and memory of your own. No start queue, no waiting room.",
             "from": "From {price} / month",
-            "seePlans": "See plans",
+            "build": "Build yours",
             "wait": "Paid servers never wait here. {name} from {price} / month.",
             "waitNoPrice": "Paid servers never wait here."
           },
           "modal": {
-            "title": "Order {plan}",
             "funds": "Your Funds: {funds}",
             "fundsLoading": "Checking your Funds…",
             "left": "Left after paying: {rest}",
@@ -4946,6 +4953,35 @@
                 }
               }
             },
+            "paid": {
+              "title": "Paid Servers",
+              "page": {
+                "title": "Paid Servers Settings",
+                "form": {
+                  "enabled": "Sell Paid Servers",
+                  "enabledDescription": "Players build their own size on the Paid page and pay a month of it from their Funds. It needs a node with the Dedicated role. Without Zaleris they order through support.",
+                  "help": "Each resource costs its price per unit. The minimum is what every paid server gets; each unit above it costs the extra percentage more. Free units are part of the minimum and cost nothing. A month's price is the sum of the three, rounded to the cent once. Paid servers keep the price and size they were ordered at.",
+                  "cpu": "CPU Threads",
+                  "memory": "Memory (GB)",
+                  "disk": "Storage (GB)",
+                  "price": "Price per Unit",
+                  "priceThread": "Euros per thread a month, up to four decimals.",
+                  "priceGb": "Euros per GB a month, up to four decimals.",
+                  "extra": "Extra Above the Minimum",
+                  "extraDescription": "Percent added to each unit above the minimum.",
+                  "min": "Minimum",
+                  "max": "Maximum",
+                  "step": "Step",
+                  "free": "Included Free",
+                  "freeDescription": "Units of the minimum that cost nothing, at most the minimum.",
+                  "examples": "Examples",
+                  "example": "{threads} threads · {memory} GB · {disk} GB: {price} / month"
+                },
+                "toast": {
+                  "updated": "Paid servers settings updated."
+                }
+              }
+            },
             "limbo": {
               "title": "Limbo",
               "page": {
@@ -6434,14 +6470,13 @@
           "titleCreate": "Create Plan",
           "titleUpdate": "Update {name}",
           "dedicatedTitle": "Paid Plans",
-          "dedicatedSubtitle": "Plans whose CPU threads and memory are the server's alone, on dedicated nodes. With Zaleris, players order a public plan with a price on their Paid page and pay it monthly from their Funds; without it they order through support and an admin creates the server on Admin › Servers.",
+          "dedicatedSubtitle": "Sizes for paid servers an admin makes on Admin › Servers › Create, with CPU threads and memory of their own on dedicated nodes. Players never see these plans: they build their own size on the Paid page, priced in Admin › Settings › Hosting › Paid Servers.",
           "titleCreateDedicated": "Create Paid Plan",
           "table": {
             "cpu": "CPU",
             "public": "Public",
             "threads": "CPU Threads",
-            "threadsValue": "{threads} threads",
-            "price": "Price a Month"
+            "threadsValue": "{threads} threads"
           },
           "form": {
             "cpu": "CPU (%)",
@@ -6452,9 +6487,6 @@
             "sortDescription": "Order on the create page, lowest first.",
             "public": "Public",
             "publicDescription": "Players can pick this plan when they create a server.",
-            "publicDedicatedDescription": "Players see this plan with its price on their Paid page and order it there (through support without Zaleris). Off: a custom plan only admins use, for one customer.",
-            "price": "Price (EUR a month)",
-            "priceDescription": "Taken every month from the player's Zaleris Funds. Empty: no price, and the plan is ordered through support.",
             "locations": "Locations",
             "locationsDescription": "Where its servers can go. Empty: any location with a dedicated node.",
             "nodes": "Nodes",

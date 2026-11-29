@@ -227,8 +227,7 @@ export const planTableColumns = (dedicated = false): string[] => {
     dedicated ? t('pages.admin.plans.table.threads', {}) : t('pages.admin.plans.table.cpu', {}),
     t('common.form.memory', {}),
     t('common.form.disk', {}),
-    ...(dedicated ? [t('pages.admin.plans.table.price', {})] : []), // plugged.host: docs/features/dedicated.md
-    t('pages.admin.plans.table.public', {}),
+    ...(dedicated ? [] : [t('pages.admin.plans.table.public', {})]), // plugged.host: a paid plan is never shown to players
     t('common.table.columns.created', {}),
   ];
 };

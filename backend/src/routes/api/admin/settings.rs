@@ -493,6 +493,10 @@ mod put {
         #[schema(inline)]
         #[garde(dive)]
         upgrades: Option<shared::settings::upgrades::PayloadUpgrades>,
+        // plugged.host: docs/features/dedicated.md
+        #[schema(inline)]
+        #[garde(dive)]
+        paid: Option<shared::settings::paid::PayloadPaid>,
         #[schema(inline)]
         #[garde(dive)]
         updates: Option<PayloadUpdates>,
@@ -1127,6 +1131,14 @@ mod put {
         // plugged.host: server upgrades
         if let Some(upgrades) = data.upgrades {
             upgrades.apply(&mut settings.upgrades);
+        }
+        // plugged.host: paid servers
+        if let Some(paid) = data.paid
+            && let Err(error) = paid.apply(&mut settings.paid)
+        {
+            return ApiResponse::error(error)
+                .with_status(StatusCode::BAD_REQUEST)
+                .ok();
         }
 
         if !settings.app.password_login_enabled {

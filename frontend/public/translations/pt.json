@@ -2284,7 +2284,7 @@
           }
         },
         "dedicated": {
-          "description": "Os planos {name} são pagos: as threads de CPU e a memória são só do seu servidor. Peça um e a equipe configura para você.",
+          "description": "Os servidores {name} têm threads de CPU e memória só deles. Monte o seu abaixo, envie o pedido e a equipe configura para você.",
           "subtitle": "Servidores com threads de CPU e memória próprios, pagos todo mês com seus Funds do Zaleris.",
           "benefits": {
             "title": "O que você ganha",
@@ -2296,41 +2296,48 @@
           "funds": {
             "title": "Seus Funds",
             "note": "Cada mês é descontado dos seus Funds quando o anterior termina. Cancele quando quiser.",
-            "support": "Planos pagos são pedidos pelo suporte: escolha um plano, envie o ticket e a equipe prepara seu servidor."
+            "support": "Servidores pagos são pedidos pelo suporte: monte seu servidor, envie o ticket e a equipe configura para você."
           },
           "servers": {
             "title": "Seus servidores pagos"
           },
-          "plans": {
-            "title": "Planos"
-          },
           "perMonth": "{price} / mês",
-          "size": "{threads} threads de CPU dedicadas · {memory} MB de Memória · {disk} MB de Espaço em Disco",
-          "spec": {
-            "threads": "{threads} threads de CPU dedicados",
-            "threadOne": "{threads} thread de CPU dedicado",
-            "memory": "{memory} de memória dedicada",
-            "disk": "{disk} de disco"
+          "sizeOf": "{threads} threads · {memory} GB · {disk} GB",
+          "sizeOfOne": "{threads} thread · {memory} GB · {disk} GB",
+          "build": {
+            "title": "Monte seu servidor",
+            "description": "Escolha o tamanho. O preço abaixo segue a sua escolha.",
+            "threads": "Threads de CPU",
+            "memory": "Memória",
+            "disk": "Armazenamento",
+            "threadsValue": "{threads} threads",
+            "threadOne": "{threads} thread",
+            "gb": "{gb} GB",
+            "perThread": "{price} por thread",
+            "perGb": "{price} por GB",
+            "free": "os primeiros {free} grátis",
+            "extra": "{percent}% a mais para cada um acima de {min}",
+            "diskShared": "As threads de CPU e a memória são só do seu servidor. O armazenamento é compartilhado com o node, como em todo servidor.",
+            "soldOut": "Esgotado neste tamanho",
+            "noLocations": "Nenhuma localização tem servidores pagos agora.",
+            "noPrice": "Este tamanho ainda não tem preço."
           },
-          "soldOut": "Esgotado",
-          "soldOutAt": "{location} (esgotado)",
           "order": "Pedir pelo suporte",
-          "orderPaid": "Pedir",
-          "orderSubject": "Pedido {name}: {plan}",
-          "orderBody": "Gostaria de pedir o plano {name} {plan}.",
-          "orderLocations": "Locais: {locations}. O que eu quero:",
-          "empty": "Não há planos para sua conta agora. Abra um ticket de suporte se precisar de um.",
+          "orderSubject": "Pedido {name}: {size}",
+          "orderBody": "Quero pedir um servidor {name}: {size} por {price} ao mês.",
+          "orderLocation": "Localização: {location}",
+          "orderGame": "Jogo: {game}",
+          "empty": "Servidores pagos não estão à venda agora. Abra um ticket de suporte se precisar de um.",
           "history": "Histórico de pagamentos no Zaleris",
           "addFunds": "Adicionar Funds",
           "upsell": {
             "card": "Threads de CPU e memória só seus. Sem fila de início, sem sala de espera.",
             "from": "A partir de {price} / mês",
-            "seePlans": "Ver planos",
+            "build": "Monte o seu",
             "wait": "Servidores pagos nunca esperam aqui. {name} a partir de {price} / mês.",
             "waitNoPrice": "Servidores pagos nunca esperam aqui."
           },
           "modal": {
-            "title": "Pedir {plan}",
             "funds": "Seus Funds: {funds}",
             "fundsLoading": "Verificando seus Funds…",
             "left": "Sobra depois de pagar: {rest}",

@@ -2283,7 +2283,7 @@
           }
         },
         "dedicated": {
-          "description": "{name}-Pläne sind kostenpflichtig: ihre CPU-Threads und ihr Arbeitsspeicher gehören nur deinem Server. Bestell einen, und das Team richtet ihn für dich ein.",
+          "description": "{name}-Server haben eigene CPU-Threads und eigenen Arbeitsspeicher. Stell dir unten deinen zusammen, schick die Bestellung ab, und das Team richtet ihn für dich ein.",
           "subtitle": "Server mit eigenen CPU-Threads und eigenem Arbeitsspeicher, monatlich aus deinen Zaleris-Funds bezahlt.",
           "benefits": {
             "title": "Was du bekommst",
@@ -2295,41 +2295,48 @@
           "funds": {
             "title": "Deine Funds",
             "note": "Jeder Monat wird von deinen Funds abgebucht, wenn der letzte endet. Jederzeit kündbar.",
-            "support": "Bezahlte Pläne werden über den Support bestellt: Wähl einen Plan, schick das Ticket ab, und das Team richtet deinen Server ein."
+            "support": "Bezahlte Server werden über den Support bestellt: Stell deinen Server zusammen, schick das Ticket ab, und das Team richtet ihn für dich ein."
           },
           "servers": {
             "title": "Deine bezahlten Server"
           },
-          "plans": {
-            "title": "Pläne"
-          },
           "perMonth": "{price} / Monat",
-          "size": "{threads} dedizierte CPU-Threads · {memory} MB Arbeitsspeicher · {disk} MB Speicherplatz",
-          "spec": {
-            "threads": "{threads} eigene CPU-Threads",
-            "threadOne": "{threads} eigener CPU-Thread",
-            "memory": "{memory} eigener Arbeitsspeicher",
-            "disk": "{disk} Speicherplatz"
+          "sizeOf": "{threads} Threads · {memory} GB · {disk} GB",
+          "sizeOfOne": "{threads} Thread · {memory} GB · {disk} GB",
+          "build": {
+            "title": "Stell deinen Server zusammen",
+            "description": "Wähl seine Größe. Der Preis unten ergibt sich daraus.",
+            "threads": "CPU-Threads",
+            "memory": "Arbeitsspeicher",
+            "disk": "Speicherplatz",
+            "threadsValue": "{threads} Threads",
+            "threadOne": "{threads} Thread",
+            "gb": "{gb} GB",
+            "perThread": "{price} pro Thread",
+            "perGb": "{price} pro GB",
+            "free": "die ersten {free} kostenlos",
+            "extra": "{percent} % mehr für jeden über {min}",
+            "diskShared": "CPU-Threads und Arbeitsspeicher gehören nur deinem Server. Den Speicherplatz teilt er sich mit dem Node, wie jeder Server.",
+            "soldOut": "In dieser Größe ausverkauft",
+            "noLocations": "Gerade hat kein Standort bezahlte Server.",
+            "noPrice": "Für diese Größe gibt es noch keinen Preis."
           },
-          "soldOut": "Ausverkauft",
-          "soldOutAt": "{location} (ausverkauft)",
           "order": "Über den Support bestellen",
-          "orderPaid": "Bestellen",
-          "orderSubject": "{name}-Bestellung: {plan}",
-          "orderBody": "Ich möchte den {name}-Plan {plan} bestellen.",
-          "orderLocations": "Standorte: {locations}. Welchen ich möchte:",
-          "empty": "Gerade gibt es keine Pläne für dein Konto. Eröffne ein Support-Ticket, wenn du einen brauchst.",
+          "orderSubject": "{name}-Bestellung: {size}",
+          "orderBody": "Ich möchte einen {name}-Server bestellen: {size} für {price} im Monat.",
+          "orderLocation": "Standort: {location}",
+          "orderGame": "Spiel: {game}",
+          "empty": "Bezahlte Server gibt es gerade nicht zu kaufen. Eröffne ein Support-Ticket, wenn du einen brauchst.",
           "history": "Zahlungsverlauf auf Zaleris",
           "addFunds": "Funds aufladen",
           "upsell": {
             "card": "Eigene CPU-Threads und eigener Arbeitsspeicher. Keine Startwarteschlange, kein Warteraum.",
             "from": "Ab {price} / Monat",
-            "seePlans": "Pläne ansehen",
+            "build": "Stell deinen zusammen",
             "wait": "Bezahlte Server warten hier nie. {name} ab {price} / Monat.",
             "waitNoPrice": "Bezahlte Server warten hier nie."
           },
           "modal": {
-            "title": "{plan} bestellen",
             "funds": "Deine Funds: {funds}",
             "fundsLoading": "Deine Funds werden geprüft…",
             "left": "Danach übrig: {rest}",
@@ -4946,6 +4953,35 @@
                 }
               }
             },
+            "paid": {
+              "title": "Bezahlte Server",
+              "page": {
+                "title": "Einstellungen für bezahlte Server",
+                "form": {
+                  "enabled": "Bezahlte Server verkaufen",
+                  "enabledDescription": "Spieler stellen auf der Paid-Seite ihre eigene Größe zusammen und zahlen jeden Monat aus ihren Funds. Dafür braucht es einen Node mit der Rolle Dedicated. Ohne Zaleris bestellen sie über den Support.",
+                  "help": "Jede Ressource kostet ihren Preis pro Einheit. Das Minimum bekommt jeder bezahlte Server; jede Einheit darüber kostet den Aufschlag mehr. Kostenlose Einheiten gehören zum Minimum und kosten nichts. Der Monatspreis ist die Summe der drei, einmal auf den Cent gerundet. Bezahlte Server behalten Preis und Größe ihrer Bestellung.",
+                  "cpu": "CPU-Threads",
+                  "memory": "Arbeitsspeicher (GB)",
+                  "disk": "Speicherplatz (GB)",
+                  "price": "Preis pro Einheit",
+                  "priceThread": "Euro pro Thread im Monat, bis zu vier Nachkommastellen.",
+                  "priceGb": "Euro pro GB im Monat, bis zu vier Nachkommastellen.",
+                  "extra": "Aufschlag über dem Minimum",
+                  "extraDescription": "Prozent, die auf jede Einheit über dem Minimum aufgeschlagen werden.",
+                  "min": "Minimum",
+                  "max": "Maximum",
+                  "step": "Schrittweite",
+                  "free": "Inklusive",
+                  "freeDescription": "Einheiten des Minimums, die nichts kosten, höchstens das Minimum.",
+                  "examples": "Beispiele",
+                  "example": "{threads} Threads · {memory} GB · {disk} GB: {price} / Monat"
+                },
+                "toast": {
+                  "updated": "Einstellungen für bezahlte Server aktualisiert."
+                }
+              }
+            },
             "limbo": {
               "title": "Limbo",
               "page": {
@@ -6440,14 +6476,13 @@
           "titleCreate": "Paket erstellen",
           "titleUpdate": "{name} bearbeiten",
           "dedicatedTitle": "Bezahlte Pläne",
-          "dedicatedSubtitle": "Pläne, deren CPU-Threads und Arbeitsspeicher nur dem Server gehören, auf dedizierten Nodes. Mit Zaleris bestellen Spieler einen öffentlichen Plan mit Preis auf ihrer Paid-Seite und bezahlen ihn monatlich aus ihren Funds; ohne bestellen sie über den Support, und ein Admin erstellt den Server unter Admin › Server.",
+          "dedicatedSubtitle": "Größen für bezahlte Server, die ein Admin unter Admin › Server › Erstellen anlegt, mit eigenen CPU-Threads und eigenem Arbeitsspeicher auf Dedicated-Nodes. Spieler sehen diese Pläne nie: Sie stellen ihre eigene Größe auf der Paid-Seite zusammen, bepreist unter Admin › Einstellungen › Hosting › Bezahlte Server.",
           "titleCreateDedicated": "Bezahlten Plan erstellen",
           "table": {
             "cpu": "CPU",
             "public": "Öffentlich",
             "threads": "CPU-Threads",
-            "threadsValue": "{threads} Threads",
-            "price": "Preis pro Monat"
+            "threadsValue": "{threads} Threads"
           },
           "form": {
             "cpu": "CPU (%)",
@@ -6458,9 +6493,6 @@
             "sortDescription": "Reihenfolge auf der Erstellen-Seite, die niedrigste zuerst.",
             "public": "Öffentlich",
             "publicDescription": "Spieler können dieses Paket wählen, wenn sie einen Server erstellen.",
-            "publicDedicatedDescription": "Spieler sehen diesen Plan mit seinem Preis auf ihrer Paid-Seite und bestellen ihn dort (ohne Zaleris über den Support). Aus: ein eigener Plan, den nur Admins für einen Kunden nutzen.",
-            "price": "Preis (EUR pro Monat)",
-            "priceDescription": "Wird jeden Monat von den Zaleris-Funds des Spielers abgebucht. Leer: kein Preis, und der Plan wird über den Support bestellt.",
             "locations": "Standorte",
             "locationsDescription": "Wo seine Server hinkommen können. Leer: jeder Standort mit einer dedizierten Node.",
             "nodes": "Nodes",

@@ -145,7 +145,7 @@ function PaidCard({ offered }: { offered: boolean }) {
         </div>
         <div className='theme-row-action sm:justify-end'>
           <Button variant='default' onClick={() => navigate('/account/dedicated')}>
-            {t('pages.account.dedicated.upsell.seePlans', {})}
+            {t('pages.account.dedicated.upsell.build', {})}
           </Button>
         </div>
       </div>

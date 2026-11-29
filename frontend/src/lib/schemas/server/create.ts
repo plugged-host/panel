@@ -54,31 +54,46 @@ export const serverCreatePlanSchema = z.object({
   available: z.boolean(),
 });
 
-// plugged.host: a paid plan ordered from the team (docs/features/dedicated.md)
-export const serverCreateDedicatedPlanSchema = z.object({
-  uuid: z.string(),
-  name: z.string(),
-  description: z.string().nullable(),
-  threads: z.number(),
-  memory: z.number(),
-  disk: z.number(),
-  price: z.number().nullable(),
-  locations: z.array(
-    z.object({ uuid: z.string(), name: z.string(), flag: z.string().nullable(), available: z.boolean() }),
-  ),
+// plugged.host: paid servers built by the player (docs/features/dedicated.md). One resource's price:
+// ten-thousandths of a euro per unit, sizes from min to max in steps (src/lib/paidPricing.ts)
+const unitPriceSchema = z.object({
+  price: z.number(),
+  min: z.number(),
+  step: z.number(),
+  max: z.number(),
+  extra: z.number(),
+  free: z.number(),
 });
 
-// the plans, whether those with a price are ordered here and paid with noprofit.space Funds, and
-// the account's own paid servers with their months
-export const serverCreateDedicatedPlansSchema = z.object({
-  plans: z.array(serverCreateDedicatedPlanSchema),
+// what one dedicated node of a location still has (MiB; disk null: no limit)
+const dedicatedRoomSchema = z.object({
+  threads: z.number(),
+  memory: z.number(),
+  disk: z.number().nullable(),
+});
+
+export const serverCreateDedicatedLocationSchema = z.object({
+  uuid: z.string(),
+  name: z.string(),
+  flag: z.string().nullable(),
+  rooms: z.array(dedicatedRoomSchema),
+});
+
+// the per-unit prices (null while paid servers are not on sale), where they can go, whether they are
+// ordered here and paid with noprofit.space Funds, and the account's own paid servers with their months
+export const serverCreateDedicatedOptionsSchema = z.object({
+  pricing: z.object({ cpu: unitPriceSchema, memory: unitPriceSchema, disk: unitPriceSchema }).nullable(),
+  locations: z.array(serverCreateDedicatedLocationSchema).default([]),
   selfService: z.boolean().default(false),
   servers: z.array(paidServerSchema).default([]),
 });
 
-// a paid plan ordered here: its first month comes from the account's noprofit.space Funds
+// a paid server ordered here (memory and disk in MiB, whole GB): its first month comes from the
+// account's noprofit.space Funds, priced by the panel
 export const serverCreateDedicatedOrderSchema = z.object({
-  planUuid: z.string(),
+  cpuThreads: z.number().int().min(1),
+  memory: z.number().int().min(1024),
+  disk: z.number().int().min(1024),
   locationUuid: z.string(),
   name: z.string().trim().min(1).max(191),
   eggUuid: z.string(),

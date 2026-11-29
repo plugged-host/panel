@@ -2284,7 +2284,7 @@
           }
         },
         "dedicated": {
-          "description": "{name} planları ücretlidir: CPU iş parçacıkları ve belleği yalnızca sunucuna aittir. Bir tane sipariş et, ekip senin için kursun.",
+          "description": "{name} sunucularının kendine ait CPU iş parçacıkları ve belleği vardır. Aşağıda kendi sunucunu oluştur, siparişi gönder, ekip senin için kursun.",
           "subtitle": "Kendi CPU iş parçacıkları ve belleği olan sunucular, her ay Zaleris Funds bakiyenden ödenir.",
           "benefits": {
             "title": "Neler alırsın",
@@ -2296,41 +2296,48 @@
           "funds": {
             "title": "Funds bakiyen",
             "note": "Her ay, bir önceki bittiğinde Funds bakiyenden alınır. İstediğin zaman iptal edebilirsin.",
-            "support": "Ücretli planlar destek üzerinden sipariş edilir: bir plan seç, talebi gönder, ekip sunucunu kursun."
+            "support": "Ücretli sunucular destek üzerinden sipariş edilir: sunucunu oluştur, talebi gönder, ekip senin için kursun."
           },
           "servers": {
             "title": "Ücretli sunucuların"
           },
-          "plans": {
-            "title": "Planlar"
-          },
           "perMonth": "{price} / ay",
-          "size": "{threads} ayrılmış CPU iş parçacığı · {memory} MB Bellek · {disk} MB Disk Alanı",
-          "spec": {
-            "threads": "{threads} ayrılmış CPU iş parçacığı",
-            "threadOne": "{threads} ayrılmış CPU iş parçacığı",
-            "memory": "{memory} ayrılmış bellek",
-            "disk": "{disk} disk"
+          "sizeOf": "{threads} iş parçacığı · {memory} GB · {disk} GB",
+          "sizeOfOne": "{threads} iş parçacığı · {memory} GB · {disk} GB",
+          "build": {
+            "title": "Sunucunu oluştur",
+            "description": "Boyutunu seç. Aşağıdaki fiyat buna göre belirlenir.",
+            "threads": "CPU iş parçacıkları",
+            "memory": "Bellek",
+            "disk": "Depolama",
+            "threadsValue": "{threads} iş parçacığı",
+            "threadOne": "{threads} iş parçacığı",
+            "gb": "{gb} GB",
+            "perThread": "iş parçacığı başına {price}",
+            "perGb": "GB başına {price}",
+            "free": "ilk {free} ücretsiz",
+            "extra": "{min} üzerindeki her biri için %{percent} daha fazla",
+            "diskShared": "CPU iş parçacıkları ve bellek yalnızca sunucuna aittir. Depolama, her sunucuda olduğu gibi düğümle paylaşılır.",
+            "soldOut": "Bu boyutta tükendi",
+            "noLocations": "Şu anda hiçbir konumda ücretli sunucu yok.",
+            "noPrice": "Bu boyutun henüz fiyatı yok."
           },
-          "soldOut": "Tükendi",
-          "soldOutAt": "{location} (tükendi)",
           "order": "Destek üzerinden sipariş ver",
-          "orderPaid": "Sipariş ver",
-          "orderSubject": "{name} siparişi: {plan}",
-          "orderBody": "{name} planı {plan} sipariş etmek istiyorum.",
-          "orderLocations": "Konumlar: {locations}. İstediğim:",
-          "empty": "Şu anda hesabın için plan yok. Gerekirse bir destek talebi aç.",
+          "orderSubject": "{name} siparişi: {size}",
+          "orderBody": "Bir {name} sunucusu sipariş etmek istiyorum: ayda {price} karşılığında {size}.",
+          "orderLocation": "Konum: {location}",
+          "orderGame": "Oyun: {game}",
+          "empty": "Ücretli sunucular şu anda satışta değil. Gerekirse bir destek talebi aç.",
           "history": "Zaleris üzerinde ödeme geçmişi",
           "addFunds": "Funds ekle",
           "upsell": {
             "card": "Sana ait CPU iş parçacıkları ve bellek. Başlatma kuyruğu yok, bekleme odası yok.",
             "from": "{price} / ay başlayan fiyatlarla",
-            "seePlans": "Planları gör",
+            "build": "Kendininkini oluştur",
             "wait": "Ücretli sunucular burada asla beklemez. {name} {price} / ay başlayan fiyatlarla.",
             "waitNoPrice": "Ücretli sunucular burada asla beklemez."
           },
           "modal": {
-            "title": "{plan} siparişi",
             "funds": "Funds bakiyen: {funds}",
             "fundsLoading": "Funds bakiyen kontrol ediliyor…",
             "left": "Ödemeden sonra kalan: {rest}",

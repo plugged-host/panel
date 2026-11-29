@@ -138,7 +138,7 @@ const routes: RouteDefinition[] = [
     icon: faMicrochip,
     path: '/dedicated',
     element: DashboardDedicated,
-    // while a plan is on sale, and for the owners of paid servers in any case
+    // while Paid is on sale, and for the owners of paid servers in any case
     filter: () => !!useGlobalStore.getState().settings.games?.dedicatedOffered || useUserStore.getState().paidServers,
   },
   {

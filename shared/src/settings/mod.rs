@@ -36,6 +36,7 @@ pub mod metadata;
 pub mod neo; // plugged.host
 pub mod neo_discord; // plugged.host
 pub mod noprofit; // plugged.host
+pub mod paid; // plugged.host
 pub mod partners; // plugged.host
 pub mod placement; // plugged.host
 pub mod queue; // plugged.host
@@ -484,6 +485,9 @@ pub struct AppSettings {
     // plugged.host: what users buy for one server with tokens (docs/features/server-upgrades.md)
     #[schema(inline)]
     pub upgrades: upgrades::AppSettingsUpgrades,
+    // plugged.host: paid servers and their per-unit prices (docs/features/dedicated.md)
+    #[schema(inline)]
+    pub paid: paid::AppSettingsPaid,
     #[schema(inline)]
     pub updates: updates::AppSettingsUpdates,
 
@@ -810,6 +814,8 @@ impl SettingsSerializeExt for AppSettings {
             .nest("partners", &self.partners) // plugged.host
             .await?
             .nest("upgrades", &self.upgrades) // plugged.host
+            .await?
+            .nest("paid", &self.paid) // plugged.host
             .await?
             .nest("updates", &self.updates)
             .await?;
@@ -1149,6 +1155,9 @@ impl SettingsDeserializeExt for AppSettingsDeserializer {
                 .await?,
             upgrades: deserializer // plugged.host
                 .nest("upgrades", &upgrades::AppSettingsUpgradesDeserializer)
+                .await?,
+            paid: deserializer // plugged.host
+                .nest("paid", &paid::AppSettingsPaidDeserializer)
                 .await?,
             updates: deserializer
                 .nest("updates", &updates::AppSettingsUpdatesDeserializer)

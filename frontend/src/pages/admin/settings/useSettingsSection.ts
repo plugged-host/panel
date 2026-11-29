@@ -37,6 +37,7 @@ type SettingsStoreKey =
   | 'queue' // plugged.host
   | 'limbo' // plugged.host
   | 'upgrades' // plugged.host
+  | 'paid' // plugged.host
   | 'ads' // plugged.host
   | 'subdomains' // plugged.host
   | 'discord' // plugged.host

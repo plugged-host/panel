@@ -225,7 +225,13 @@ mod post {
                 };
 
                 let lock = shared::dedicated::lock(&state, node.uuid).await?;
-                match shared::dedicated::reserve(&state, &plan, &node).await {
+                match shared::dedicated::reserve(
+                    &state,
+                    &shared::dedicated::Spec::of_plan(&plan),
+                    &node,
+                )
+                .await
+                {
                     Ok(pinned) => {
                         data.pinned_cpus = pinned;
                         data.limits.cpu = plan.cpu;

@@ -1,32 +1,25 @@
-// plugged.host: the Paid page, apart from the free plans: what Paid adds, the account's Funds, its
-// paid servers with their months, and the plans. With noprofit.space connected a plan with a price is
-// ordered here and paid with Funds (DedicatedOrderModal.tsx), else ordered from the team with a support
-// ticket and set up by an admin (docs/features/dedicated.md)
+// plugged.host: the Paid page, apart from the free servers: what Paid adds, the account's Funds, its
+// paid servers with their months, and "Build your server" (PaidBuilder.tsx): the player picks the size,
+// the price follows from the per-unit prices. With noprofit.space connected it is ordered here and paid
+// with Funds, else ordered from the team with a support ticket and set up by an admin
+// (docs/features/dedicated.md)
 import { faCircleCheck } from '@fortawesome/free-solid-svg-icons';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { useQuery } from '@tanstack/react-query';
-import { useState } from 'react';
-import { Link, useNavigate } from 'react-router';
-import { z } from 'zod';
+import { Link } from 'react-router';
 import getBalance from '@/api/me/economy/getBalance.ts';
-import getDedicatedPlans from '@/api/server/getDedicatedPlans.ts';
+import getDedicatedOptions from '@/api/server/getDedicatedOptions.ts';
 import AddFundsLink, { formatEuro } from '@/elements/AddFundsLink.tsx';
-import Button from '@/elements/buttons/Button.tsx';
 import AccountContentContainer from '@/elements/containers/AccountContentContainer.tsx';
-import Tooltip from '@/elements/overlays/Tooltip.tsx';
 import ResourceView from '@/elements/ResourceView.tsx';
 import Text from '@/elements/typography/Text.tsx';
-import { bytesToString, mbToBytes } from '@/lib/format/size.ts';
 import { queryKeys } from '@/lib/queryKeys.ts';
 import { PaidServer } from '@/lib/schemas/server/billing.ts';
-import { serverCreateDedicatedPlanSchema } from '@/lib/schemas/server/create.ts';
 import { useResource } from '@/plugins/resource/useResource.ts';
 import { useTranslations } from '@/providers/TranslationProvider.tsx';
 import { useGlobalStore } from '@/stores/global.ts';
-import DedicatedOrderModal from './DedicatedOrderModal.tsx';
-import { PaidBillingActions, PaidStatus } from './PaidBilling.tsx';
-
-type DedicatedPlan = z.infer<typeof serverCreateDedicatedPlanSchema>;
+import { PaidBillingActions, PaidStatus, paidSizeLabel } from './PaidBilling.tsx';
+import PaidBuilder from './PaidBuilder.tsx';
 
 const page = 'pages.account.dedicated';
 
@@ -89,7 +82,9 @@ function PaidServers({ servers }: { servers: PaidServer[] }) {
                   <Link to={`/server/${server.uuidShort}`} className='theme-row-title theme-eco-link'>
                     {server.name}
                   </Link>
-                  <p className='theme-row-body'>{server.plan ? `${server.plan} · ${price}` : price}</p>
+                  <p className='theme-row-body'>
+                    {paidSizeLabel(t, server.threads, server.memory, server.disk)} · {price}
+                  </p>
                   <PaidStatus subscription={server} />
                 </div>
                 <div className='theme-row-actions'>
@@ -105,58 +100,24 @@ function PaidServers({ servers }: { servers: PaidServer[] }) {
 }
 
 export default function DashboardDedicated() {
-  const { t, language } = useTranslations();
-  const navigate = useNavigate();
+  const { t } = useTranslations();
   const name = useGlobalStore((state) => state.settings.games?.dedicatedName) || 'Paid';
   const accountsUrl = useGlobalStore((state) => state.settings.noprofit?.accountsUrl);
 
   const resource = useResource({
     queryKey: queryKeys.user.servers.dedicated(),
-    queryFn: getDedicatedPlans,
+    queryFn: getDedicatedOptions,
   });
 
-  // the plan being ordered here, paid with Funds
-  const [ordering, setOrdering] = useState<{ plan: DedicatedPlan; price: number } | null>(null);
   const selfService = resource.data?.selfService ?? false;
-
-  const price = (cents: number) => formatEuro(cents, language);
-
-  const size = (plan: DedicatedPlan) =>
-    t(`${page}.size`, {
-      threads: String(plan.threads),
-      memory: String(plan.memory),
-      disk: String(plan.disk),
-    });
-
-  const order = (plan: DedicatedPlan) => {
-    if (selfService && plan.price !== null) {
-      setOrdering({ plan, price: plan.price });
-      return;
-    }
-
-    const body = [
-      t(`${page}.orderBody`, { name, plan: plan.name }),
-      size(plan),
-      plan.price !== null ? t(`${page}.perMonth`, { price: price(plan.price) }) : null,
-      t(`${page}.orderLocations`, { locations: plan.locations.map((location) => location.name).join(', ') }),
-    ]
-      .filter(Boolean)
-      .join('\n');
-
-    const params = new URLSearchParams({ subject: t(`${page}.orderSubject`, { name, plan: plan.name }), body });
-    navigate(`/account/support?${params.toString()}`);
-  };
 
   return (
     <AccountContentContainer
       title={name}
       subtitle={t(selfService ? `${page}.subtitle` : `${page}.description`, { name })}
     >
-      {ordering && (
-        <DedicatedOrderModal plan={ordering.plan} price={ordering.price} onClose={() => setOrdering(null)} />
-      )}
       <ResourceView resource={resource}>
-        {({ plans, servers }) => (
+        {({ pricing, locations, servers }) => (
           <div className='flex flex-col gap-6'>
             <section className='theme-eco-card'>
               <h2 className='theme-eco-heading'>{t(`${page}.benefits.title`, {})}</h2>
@@ -178,59 +139,11 @@ export default function DashboardDedicated() {
 
             <PaidServers servers={servers} />
 
-            <section className='flex flex-col gap-3'>
-              <h2 className='theme-eco-heading'>{t(`${page}.plans.title`, {})}</h2>
-              {plans.length === 0 ? (
-                <Text c='dimmed'>{t(`${page}.empty`, {})}</Text>
-              ) : (
-                <div className='theme-choice-grid theme-choice-grid-3'>
-                  {plans.map((plan) => {
-                    const available = plan.locations.some((location) => location.available);
-
-                    return (
-                      <section key={plan.uuid} className='theme-eco-card justify-between'>
-                        <div className='flex flex-col gap-2'>
-                          <h3 className='theme-eco-heading'>{plan.name}</h3>
-                          {plan.description && <p className='theme-eco-text'>{plan.description}</p>}
-                          {plan.price !== null && (
-                            <p className='text-2xl font-semibold'>
-                              {t(`${page}.perMonth`, { price: price(plan.price) })}
-                            </p>
-                          )}
-                          <ul className='theme-eco-text flex flex-col gap-1'>
-                            <li>
-                              {t(plan.threads === 1 ? `${page}.spec.threadOne` : `${page}.spec.threads`, {
-                                threads: String(plan.threads),
-                              })}
-                            </li>
-                            <li>{t(`${page}.spec.memory`, { memory: bytesToString(mbToBytes(plan.memory)) })}</li>
-                            <li>{t(`${page}.spec.disk`, { disk: bytesToString(mbToBytes(plan.disk)) })}</li>
-                            {plan.locations.length > 0 && (
-                              <li>
-                                {plan.locations
-                                  .map((location) =>
-                                    location.available
-                                      ? location.name
-                                      : t(`${page}.soldOutAt`, { location: location.name }),
-                                  )
-                                  .join(' · ')}
-                              </li>
-                            )}
-                          </ul>
-                        </div>
-                        <Tooltip label={t(`${page}.soldOut`, {})} disabled={available} innerClassName='w-full'>
-                          <div>
-                            <Button fullWidth disabled={!available} onClick={() => order(plan)}>
-                              {selfService && plan.price !== null ? t(`${page}.orderPaid`, {}) : t(`${page}.order`, {})}
-                            </Button>
-                          </div>
-                        </Tooltip>
-                      </section>
-                    );
-                  })}
-                </div>
-              )}
-            </section>
+            {pricing ? (
+              <PaidBuilder pricing={pricing} locations={locations} selfService={selfService} productName={name} />
+            ) : (
+              <Text c='dimmed'>{t(`${page}.empty`, {})}</Text>
+            )}
 
             {selfService && accountsUrl && (
               <a

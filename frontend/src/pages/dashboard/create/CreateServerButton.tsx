@@ -1,5 +1,5 @@
 // plugged.host: the server list's way to the create page, while players may create servers, and to
-// the Paid page with its lowest price while a paid plan is on sale (docs/features/dedicated.md)
+// the Paid page with the smallest size's price while Paid is on sale (docs/features/dedicated.md)
 import { useNavigate } from 'react-router';
 import Button from '@/elements/buttons/Button.tsx';
 import usePaidOffer from '@/pages/dashboard/dedicated/usePaidOffer.ts';

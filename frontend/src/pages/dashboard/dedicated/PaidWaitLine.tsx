@@ -29,7 +29,7 @@ export default function PaidWaitLine({ leave }: { leave?: (path: string) => void
             }
           : { target: '_blank', rel: 'noopener' })}
       >
-        {t('pages.account.dedicated.upsell.seePlans', {})}
+        {t('pages.account.dedicated.upsell.build', {})}
       </a>
     </p>
   );

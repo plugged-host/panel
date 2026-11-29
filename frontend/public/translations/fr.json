@@ -2284,7 +2284,7 @@
           }
         },
         "dedicated": {
-          "description": "Les offres {name} sont payantes : leurs threads CPU et leur mémoire sont réservés à ton serveur. Commande-en une et l'équipe la met en place pour toi.",
+          "description": "Les serveurs {name} ont leurs propres threads CPU et leur propre mémoire. Compose le tien ci-dessous, envoie la commande, et l'équipe le met en place pour toi.",
           "subtitle": "Des serveurs avec leurs propres threads CPU et leur propre mémoire, payés chaque mois avec tes Funds Zaleris.",
           "benefits": {
             "title": "Ce que tu obtiens",
@@ -2296,41 +2296,48 @@
           "funds": {
             "title": "Tes Funds",
             "note": "Chaque mois est pris sur tes Funds quand le précédent se termine. Annulable à tout moment.",
-            "support": "Les offres payantes se commandent via le support : choisis une offre, envoie le ticket, et l’équipe prépare ton serveur."
+            "support": "Les serveurs payants se commandent via le support : compose ton serveur, envoie le ticket, et l'équipe le met en place pour toi."
           },
           "servers": {
             "title": "Tes serveurs payants"
           },
-          "plans": {
-            "title": "Offres"
-          },
           "perMonth": "{price} / mois",
-          "size": "{threads} threads CPU dédiés · {memory} Mo de mémoire · {disk} Mo d'espace disque",
-          "spec": {
-            "threads": "{threads} threads CPU dédiés",
-            "threadOne": "{threads} thread CPU dédié",
-            "memory": "{memory} de mémoire dédiée",
-            "disk": "{disk} de disque"
+          "sizeOf": "{threads} threads · {memory} Go · {disk} Go",
+          "sizeOfOne": "{threads} thread · {memory} Go · {disk} Go",
+          "build": {
+            "title": "Compose ton serveur",
+            "description": "Choisis sa taille. Le prix ci-dessous en découle.",
+            "threads": "Threads CPU",
+            "memory": "Mémoire",
+            "disk": "Stockage",
+            "threadsValue": "{threads} threads",
+            "threadOne": "{threads} thread",
+            "gb": "{gb} Go",
+            "perThread": "{price} par thread",
+            "perGb": "{price} par Go",
+            "free": "les {free} premiers offerts",
+            "extra": "{percent} % de plus pour chacun au-delà de {min}",
+            "diskShared": "Les threads CPU et la mémoire sont réservés à ton serveur. Le stockage est partagé avec le node, comme pour tout serveur.",
+            "soldOut": "Épuisé pour cette taille",
+            "noLocations": "Aucun emplacement ne propose de serveurs payants pour le moment.",
+            "noPrice": "Cette taille n'a pas encore de prix."
           },
-          "soldOut": "Épuisé",
-          "soldOutAt": "{location} (épuisé)",
           "order": "Commander via le support",
-          "orderPaid": "Commander",
-          "orderSubject": "Commande {name} : {plan}",
-          "orderBody": "Je voudrais commander l'offre {name} {plan}.",
-          "orderLocations": "Emplacements : {locations}. Celui que je veux :",
-          "empty": "Aucune offre pour ton compte pour le moment. Ouvre un ticket au support si tu en as besoin.",
+          "orderSubject": "Commande {name} : {size}",
+          "orderBody": "Je voudrais commander un serveur {name} : {size} pour {price} par mois.",
+          "orderLocation": "Emplacement : {location}",
+          "orderGame": "Jeu : {game}",
+          "empty": "Les serveurs payants ne sont pas en vente pour le moment. Ouvre un ticket au support si tu en as besoin.",
           "history": "Historique des paiements sur Zaleris",
           "addFunds": "Ajouter des Funds",
           "upsell": {
             "card": "Des threads CPU et de la mémoire rien qu’à toi. Pas de file de démarrage, pas de salle d’attente.",
             "from": "À partir de {price} / mois",
-            "seePlans": "Voir les offres",
+            "build": "Compose le tien",
             "wait": "Les serveurs payants n’attendent jamais ici. {name} à partir de {price} / mois.",
             "waitNoPrice": "Les serveurs payants n’attendent jamais ici."
           },
           "modal": {
-            "title": "Commander {plan}",
             "funds": "Tes Funds : {funds}",
             "fundsLoading": "Vérification de tes Funds…",
             "left": "Reste après paiement : {rest}",

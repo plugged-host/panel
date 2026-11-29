@@ -5,14 +5,13 @@ import TableLink from '@/elements/data-display/TableLink.tsx';
 import FormattedTimestamp from '@/elements/time/FormattedTimestamp.tsx';
 import Code from '@/elements/typography/Code.tsx';
 import { bytesToString, mbToBytes } from '@/lib/format/size.ts';
-import { intlLocale } from '@/lib/languages.ts';
 import { adminPlanSchema } from '@/lib/schemas/admin/plans.ts';
 import { useTranslations } from '@/providers/TranslationProvider.tsx';
 
 export const planBasePath = (dedicated: boolean) => (dedicated ? '/admin/dedicated-plans' : '/admin/plans');
 
 export default ({ plan, dedicated }: { plan: z.infer<typeof adminPlanSchema>; dedicated: boolean }) => {
-  const { t, language } = useTranslations();
+  const { t } = useTranslations();
 
   return (
     <TableRow>
@@ -33,17 +32,7 @@ export default ({ plan, dedicated }: { plan: z.infer<typeof adminPlanSchema>; de
 
       <TableData>{bytesToString(mbToBytes(plan.disk))}</TableData>
 
-      {dedicated && (
-        <TableData>
-          {plan.price === null
-            ? '-'
-            : new Intl.NumberFormat(intlLocale(language), { style: 'currency', currency: 'EUR' }).format(
-                plan.price / 100,
-              )}
-        </TableData>
-      )}
-
-      <TableData>{plan.public ? t('common.yes', {}) : t('common.no', {})}</TableData>
+      {!dedicated && <TableData>{plan.public ? t('common.yes', {}) : t('common.no', {})}</TableData>}
 
       <TableData>
         <FormattedTimestamp timestamp={plan.created} />

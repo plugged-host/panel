@@ -2284,7 +2284,7 @@
           }
         },
         "dedicated": {
-          "description": "Gói {name} là gói trả phí: luồng CPU và bộ nhớ chỉ dành riêng cho máy chủ của bạn. Đặt một gói và đội ngũ sẽ thiết lập cho bạn.",
+          "description": "Máy chủ {name} có luồng CPU và bộ nhớ riêng. Hãy tự chọn cấu hình bên dưới, gửi đơn và đội ngũ sẽ thiết lập cho bạn.",
           "subtitle": "Máy chủ có luồng CPU và bộ nhớ riêng, thanh toán hằng tháng từ Funds trên Zaleris của bạn.",
           "benefits": {
             "title": "Bạn nhận được gì",
@@ -2296,41 +2296,48 @@
           "funds": {
             "title": "Funds của bạn",
             "note": "Mỗi tháng được trừ từ Funds của bạn khi tháng trước kết thúc. Hủy bất cứ lúc nào.",
-            "support": "Gói trả phí được đặt qua hỗ trợ: chọn gói, gửi yêu cầu, và đội ngũ sẽ thiết lập máy chủ cho bạn."
+            "support": "Máy chủ trả phí được đặt qua hỗ trợ: chọn cấu hình, gửi yêu cầu, và đội ngũ sẽ thiết lập cho bạn."
           },
           "servers": {
             "title": "Máy chủ trả phí của bạn"
           },
-          "plans": {
-            "title": "Gói"
-          },
           "perMonth": "{price} / tháng",
-          "size": "{threads} luồng CPU riêng · {memory} MB Bộ nhớ · {disk} MB Dung lượng đĩa",
-          "spec": {
-            "threads": "{threads} luồng CPU riêng",
-            "threadOne": "{threads} luồng CPU riêng",
-            "memory": "{memory} bộ nhớ riêng",
-            "disk": "{disk} ổ đĩa"
+          "sizeOf": "{threads} luồng · {memory} GB · {disk} GB",
+          "sizeOfOne": "{threads} luồng · {memory} GB · {disk} GB",
+          "build": {
+            "title": "Tự chọn cấu hình máy chủ",
+            "description": "Chọn kích thước. Giá bên dưới sẽ tính theo lựa chọn của bạn.",
+            "threads": "Luồng CPU",
+            "memory": "Bộ nhớ",
+            "disk": "Lưu trữ",
+            "threadsValue": "{threads} luồng",
+            "threadOne": "{threads} luồng",
+            "gb": "{gb} GB",
+            "perThread": "{price} mỗi luồng",
+            "perGb": "{price} mỗi GB",
+            "free": "{free} đầu tiên miễn phí",
+            "extra": "đắt hơn {percent}% cho mỗi đơn vị trên {min}",
+            "diskShared": "Luồng CPU và bộ nhớ chỉ dành riêng cho máy chủ của bạn. Lưu trữ được dùng chung với node, như mọi máy chủ khác.",
+            "soldOut": "Hết hàng với cấu hình này",
+            "noLocations": "Hiện không có vị trí nào có máy chủ trả phí.",
+            "noPrice": "Cấu hình này chưa có giá."
           },
-          "soldOut": "Hết hàng",
-          "soldOutAt": "{location} (hết hàng)",
           "order": "Đặt qua hỗ trợ",
-          "orderPaid": "Đặt mua",
-          "orderSubject": "Đơn {name}: {plan}",
-          "orderBody": "Tôi muốn đặt gói {name} {plan}.",
-          "orderLocations": "Vị trí: {locations}. Vị trí tôi muốn:",
-          "empty": "Hiện chưa có gói nào cho tài khoản của bạn. Hãy mở yêu cầu hỗ trợ nếu bạn cần.",
+          "orderSubject": "Đơn {name}: {size}",
+          "orderBody": "Tôi muốn đặt một máy chủ {name}: {size} với giá {price} mỗi tháng.",
+          "orderLocation": "Vị trí: {location}",
+          "orderGame": "Trò chơi: {game}",
+          "empty": "Máy chủ trả phí hiện chưa mở bán. Hãy mở yêu cầu hỗ trợ nếu bạn cần.",
           "history": "Lịch sử thanh toán trên Zaleris",
           "addFunds": "Nạp Funds",
           "upsell": {
             "card": "Luồng CPU và bộ nhớ của riêng bạn. Không hàng chờ khởi động, không phòng chờ.",
             "from": "Từ {price} / tháng",
-            "seePlans": "Xem các gói",
+            "build": "Tự chọn cấu hình",
             "wait": "Máy chủ trả phí không bao giờ phải chờ ở đây. {name} từ {price} / tháng.",
             "waitNoPrice": "Máy chủ trả phí không bao giờ phải chờ ở đây."
           },
           "modal": {
-            "title": "Đặt mua {plan}",
             "funds": "Funds của bạn: {funds}",
             "fundsLoading": "Đang kiểm tra Funds của bạn…",
             "left": "Còn lại sau khi thanh toán: {rest}",

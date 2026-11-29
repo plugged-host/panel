@@ -60,7 +60,7 @@ export default ({ contextPlan, dedicated }: { contextPlan?: z.infer<typeof admin
   const form = useFormEngine<PlanFormValues>('admin.plans.createOrUpdate', {
     schema: adminPlanUpdateSchema,
     initialValues: dedicated
-      ? { ...planEmptyFormValues, cpu: 200, memory: 4096, dedicated: true }
+      ? { ...planEmptyFormValues, cpu: 200, memory: 4096, dedicated: true, public: false }
       : planEmptyFormValues,
   });
 
@@ -76,8 +76,8 @@ export default ({ contextPlan, dedicated }: { contextPlan?: z.infer<typeof admin
 
   useHydrateForm(form, contextPlan, planToFormValues);
 
-  // a dedicated plan (docs/features/dedicated.md) is sized in whole threads and has a price, its
-  // locations and nodes; a free plan has none of them
+  // a dedicated plan (docs/features/dedicated.md) is sized in whole threads and has its locations
+  // and nodes; a free plan has none of them
   const fields: FieldDef<PlanFormValues>[] = [
     { type: 'text', name: 'name', label: t('common.form.name', {}), required: true },
     { type: 'textarea', name: 'description', label: t('common.form.description', {}), rows: 3 },
@@ -108,37 +108,20 @@ export default ({ contextPlan, dedicated }: { contextPlan?: z.infer<typeof admin
     { type: 'size', name: 'memory', label: t('common.form.memory', {}), required: true, mode: 'mb', min: 1 },
     { type: 'size', name: 'disk', label: t('common.form.disk', {}), required: true, mode: 'mb', min: 1 },
     {
-      type: 'custom',
-      name: 'price',
-      when: () => dedicated,
-      render: (f) => (
-        <NumberInput
-          label={t('pages.admin.plans.form.price', {})}
-          description={t('pages.admin.plans.form.priceDescription', {})}
-          min={0}
-          decimalScale={2}
-          fixedDecimalScale
-          value={f.getValues().price === null ? '' : f.getValues().price! / 100}
-          onChange={(value) =>
-            f.setFieldValue('price', value === '' || value === null ? null : Math.round(Number(value) * 100))
-          }
-        />
-      ),
-    },
-    {
       type: 'number',
       name: 'sort',
       label: t('pages.admin.plans.form.sort', {}),
       description: t('pages.admin.plans.form.sortDescription', {}),
       required: true,
     },
+    // a paid plan is an admin's size for Admin › Servers › Create: players build their own on the
+    // Paid page, priced by Admin › Settings › Hosting › Paid Servers
     {
       type: 'switch',
       name: 'public',
+      when: () => !dedicated,
       label: t('pages.admin.plans.form.public', {}),
-      description: dedicated
-        ? t('pages.admin.plans.form.publicDedicatedDescription', {})
-        : t('pages.admin.plans.form.publicDescription', {}),
+      description: t('pages.admin.plans.form.publicDescription', {}),
     },
     {
       type: 'custom',

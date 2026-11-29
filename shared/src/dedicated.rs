@@ -1,8 +1,10 @@
-//! plugged.host: paid servers on dedicated plans: CPU threads and memory of their own on a node
-//! kept for them (docs/features/dedicated.md).
+//! plugged.host: paid servers: CPU threads and memory of their own on a node kept for them
+//! (docs/features/dedicated.md).
 //!
-//! A dedicated plan's `cpu` is whole threads (100 each). Its server goes on a node with the
-//! `dedicated` role that the plan allows, is pinned to threads no other server of that node is
+//! Players build their own size (threads, memory, storage) and pay what the per-unit prices of the
+//! paid settings make of it ([`Pricing`]); admins can still make one from a dedicated plan. Either
+//! way the size is a [`Spec`]: `cpu` is whole threads (100 each), the server goes on a node with the
+//! `dedicated` role (one the plan allows), is pinned to threads no other server of that node is
 //! pinned to (whole cores first: a thread and its sibling), and only goes where the node's memory
 //! is not handed out yet: the servers of a dedicated node never add up to more than its memory.
 //! Disk is shared like on any node.
@@ -18,9 +20,169 @@ pub const NODE_ROLE: &str = "dedicated";
 /// Threads at the start of a node left to the system (Wings, Docker, the kernel's own work).
 pub const SYSTEM_THREADS: usize = 1;
 
+/// MiB in one GB of the paid sizes.
+pub const GB: i64 = 1024;
+
+/// The size of a paid server and where it may go: a dedicated plan's (made by an admin), or one a
+/// player built on the Paid page (any dedicated node).
+#[derive(Debug, Clone)]
+pub struct Spec {
+    /// Whole threads, 100 each.
+    pub cpu: i32,
+    /// MiB.
+    pub memory: i64,
+    /// MiB.
+    pub disk: i64,
+    /// The plan it came from, kept on the server.
+    pub plan_uuid: Option<uuid::Uuid>,
+    /// Empty: any location.
+    pub location_uuids: Vec<uuid::Uuid>,
+    /// Empty: any dedicated node of those locations.
+    pub node_uuids: Vec<uuid::Uuid>,
+}
+
+impl Spec {
+    pub fn of_plan(plan: &Plan) -> Self {
+        Self {
+            cpu: plan.cpu,
+            memory: plan.memory,
+            disk: plan.disk,
+            plan_uuid: Some(plan.uuid),
+            location_uuids: plan.location_uuids.clone(),
+            node_uuids: plan.node_uuids.clone(),
+        }
+    }
+
+    /// A size a player built: `threads`, memory and disk in GB.
+    pub fn built(size: Size) -> Self {
+        Self {
+            cpu: size.threads * 100,
+            memory: size.memory as i64 * GB,
+            disk: size.disk as i64 * GB,
+            plan_uuid: None,
+            location_uuids: Vec::new(),
+            node_uuids: Vec::new(),
+        }
+    }
+
+    pub fn threads(&self) -> usize {
+        threads(self.cpu)
+    }
+}
+
+/// A size a player picks on the Paid page: CPU threads, memory and disk in GB.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Size {
+    pub threads: i32,
+    pub memory: i32,
+    pub disk: i32,
+}
+
+impl Size {
+    /// "2 threads · 6 GB · 200 GB", as players read it in payments.
+    pub fn label(&self) -> String {
+        format!(
+            "{} {} · {} GB · {} GB",
+            self.threads,
+            if self.threads == 1 {
+                "thread"
+            } else {
+                "threads"
+            },
+            self.memory,
+            self.disk
+        )
+    }
+}
+
+/// The price of one resource: `price` per unit (ten-thousandths of a euro), from `min` to `max` in
+/// steps of `step`. The first `free` units cost nothing, the rest of the minimum costs `price` each,
+/// and every unit above the minimum costs `extra` percent more.
+#[derive(
+    Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize, utoipa::ToSchema,
+)]
+pub struct UnitPrice {
+    /// Ten-thousandths of a euro per unit (10000 = €1.00).
+    pub price: i64,
+    pub min: i32,
+    pub step: i32,
+    pub max: i32,
+    /// Percent added to each unit above the minimum.
+    pub extra: i32,
+    /// Units of the minimum that cost nothing (at most `min`).
+    pub free: i32,
+}
+
+impl UnitPrice {
+    /// Whether `units` is one of the sizes offered: from `min` to `max`, `min` plus whole steps.
+    pub fn offers(&self, units: i32) -> bool {
+        self.step > 0
+            && units >= self.min
+            && units <= self.max
+            && (units - self.min) % self.step == 0
+    }
+
+    /// What `units` cost, in millionths of a euro (exact: no rounding yet).
+    fn micros(&self, units: i32) -> i64 {
+        let paid_min = (self.min - self.free.min(self.min)).max(0) as i64;
+        let above = (units - self.min).max(0) as i64;
+
+        paid_min * self.price * 100 + above * self.price * (100 + self.extra.max(0) as i64)
+    }
+
+    /// Whether the settings make sense together (checked when an admin saves them).
+    pub fn valid(&self) -> bool {
+        self.price >= 0
+            && self.min >= 1
+            && self.step >= 1
+            && self.max >= self.min
+            && self.extra >= 0
+            && (0..=self.min).contains(&self.free)
+    }
+}
+
+/// The per-unit prices of a paid server (the paid settings).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, utoipa::ToSchema)]
+pub struct Pricing {
+    /// Per CPU thread.
+    pub cpu: UnitPrice,
+    /// Per GB of memory.
+    pub memory: UnitPrice,
+    /// Per GB of disk.
+    pub disk: UnitPrice,
+}
+
+impl Pricing {
+    /// Whether every resource offers its part of `size`.
+    pub fn offers(&self, size: Size) -> bool {
+        self.cpu.offers(size.threads)
+            && self.memory.offers(size.memory)
+            && self.disk.offers(size.disk)
+    }
+
+    /// The price of `size` a month in euro cents, rounded half up once at the end:
+    /// `(min - free) * price + (units - min) * price * (1 + extra / 100)` for each resource.
+    pub fn price(&self, size: Size) -> i64 {
+        let micros = self.cpu.micros(size.threads)
+            + self.memory.micros(size.memory)
+            + self.disk.micros(size.disk);
+
+        (micros + 5_000) / 10_000
+    }
+
+    /// The smallest size offered.
+    pub fn smallest(&self) -> Size {
+        Size {
+            threads: self.cpu.min,
+            memory: self.memory.min,
+            disk: self.disk.min,
+        }
+    }
+}
+
 #[derive(Debug)]
 pub enum DedicatedError {
-    /// The plan is not a dedicated plan.
+    /// The size is not whole CPU threads.
     NotDedicated,
     /// The node is not a dedicated node, or not one the plan allows.
     NodeNotAllowed,
@@ -36,7 +198,7 @@ pub enum DedicatedError {
 impl DedicatedError {
     pub fn message(&self) -> &'static str {
         match self {
-            Self::NotDedicated => "the plan is not a dedicated plan",
+            Self::NotDedicated => "the size is not whole CPU threads",
             Self::NodeNotAllowed => "the node is not a dedicated node of the plan",
             Self::UnknownThreads => "the node has not reported its CPU threads yet",
             Self::NoThreads => "the node has no free CPU threads for the plan",
@@ -64,11 +226,11 @@ pub fn valid_cpu(cpu: i32) -> bool {
     cpu >= 100 && cpu % 100 == 0
 }
 
-/// Whether the plan may put its server on `node`.
-pub fn allows(plan: &Plan, node: &Node) -> bool {
+/// Whether a server of `spec` may go on `node`.
+pub fn allows(spec: &Spec, node: &Node) -> bool {
     node.role == NODE_ROLE
-        && (plan.node_uuids.is_empty() || plan.node_uuids.contains(&node.uuid))
-        && (plan.location_uuids.is_empty() || plan.location_uuids.contains(&node.location.uuid))
+        && (spec.node_uuids.is_empty() || spec.node_uuids.contains(&node.uuid))
+        && (spec.location_uuids.is_empty() || spec.location_uuids.contains(&node.location.uuid))
 }
 
 /// Picks `wanted` threads of a node with `total` threads that are not in `used`, leaving the first
@@ -129,17 +291,17 @@ pub async fn lock(
         .await
 }
 
-/// The threads a new server of `plan` gets on `node`, after checking the node is one of the plan's
-/// and has the memory. Call it under [`lock`].
+/// The threads a new server of `spec` gets on `node`, after checking the node may take it and has
+/// the memory. Call it under [`lock`].
 pub async fn reserve(
     state: &crate::State,
-    plan: &Plan,
+    spec: &Spec,
     node: &Node,
 ) -> Result<Vec<i16>, DedicatedError> {
-    if !plan.dedicated || !valid_cpu(plan.cpu) {
+    if !valid_cpu(spec.cpu) {
         return Err(DedicatedError::NotDedicated);
     }
-    if !allows(plan, node) {
+    if !allows(spec, node) {
         return Err(DedicatedError::NodeNotAllowed);
     }
 
@@ -170,42 +332,72 @@ pub async fn reserve(
         memory += row.try_get::<i64, _>("memory")?;
     }
 
-    if memory + plan.memory > node.memory {
+    if memory + spec.memory > node.memory {
         return Err(DedicatedError::NoMemory);
     }
 
-    pick_threads(total, &used, threads(plan.cpu)).ok_or(DedicatedError::NoThreads)
+    pick_threads(total, &used, spec.threads()).ok_or(DedicatedError::NoThreads)
 }
 
-/// What a dedicated node still has: free threads (beyond the system's) and memory not handed out.
-#[derive(serde::Serialize, utoipa::ToSchema)]
+/// What one dedicated node still has for a new server: free threads (beyond the system's), memory
+/// not handed out and disk left (`None`: the node sets no disk limit).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, utoipa::ToSchema)]
 pub struct Room {
-    pub threads_total: Option<i32>,
-    pub threads_free: i32,
-    pub memory_free: i64,
+    pub threads: i32,
+    /// MiB.
+    pub memory: i64,
+    /// MiB.
+    pub disk: Option<i64>,
 }
 
-/// [`Room`] of every dedicated node, for Admin › Plans and Admin › Servers.
-pub async fn room(
-    state: &crate::State,
-) -> Result<std::collections::HashMap<uuid::Uuid, Room>, anyhow::Error> {
+impl Room {
+    /// Whether a server of `spec` fits.
+    pub fn fits(&self, spec: &Spec) -> bool {
+        self.threads as usize >= spec.threads()
+            && self.memory >= spec.memory
+            && self.disk.is_none_or(|disk| disk >= spec.disk)
+    }
+}
+
+/// A public location with dedicated nodes that take new servers, and the [`Room`] of each.
+#[derive(serde::Serialize, utoipa::ToSchema)]
+pub struct ApiDedicatedLocation {
+    pub uuid: uuid::Uuid,
+    pub name: compact_str::CompactString,
+    pub flag: Option<compact_str::CompactString>,
+    pub rooms: Vec<Room>,
+}
+
+/// The public locations with dedicated nodes open to new servers (not paused, in maintenance or
+/// closed to deployments), each with the room of its nodes, in the locations' order.
+pub async fn locations(state: &crate::State) -> Result<Vec<ApiDedicatedLocation>, anyhow::Error> {
     let rows = sqlx::query(
-        "SELECT nodes.uuid, nodes.memory, node_telemetry.cpu_threads,
+        "SELECT locations.uuid, locations.name, locations.flag, nodes.memory, nodes.disk,
+            node_telemetry.cpu_threads,
             COALESCE((SELECT SUM(servers.memory + servers.memory_overhead) FROM servers
                 WHERE servers.node_uuid = nodes.uuid OR servers.destination_node_uuid = nodes.uuid), 0)::BIGINT
                 AS memory_used,
+            COALESCE((SELECT SUM(servers.disk) FROM servers
+                WHERE servers.node_uuid = nodes.uuid OR servers.destination_node_uuid = nodes.uuid), 0)::BIGINT
+                AS disk_used,
             COALESCE((SELECT COUNT(DISTINCT pinned) FROM servers, UNNEST(servers.pinned_cpus) AS pinned
                 WHERE servers.node_uuid = nodes.uuid OR servers.destination_node_uuid = nodes.uuid), 0)::BIGINT
                 AS threads_used
         FROM nodes
+        JOIN locations ON locations.uuid = nodes.location_uuid
         LEFT JOIN node_telemetry ON node_telemetry.node_uuid = nodes.uuid
-        WHERE nodes.role = $1",
+        WHERE nodes.role = $1
+            AND locations.public
+            AND nodes.deployment_enabled
+            AND NOT nodes.maintenance_enabled
+            AND NOT nodes.deployment_paused
+        ORDER BY locations.sort, locations.name",
     )
     .bind(NODE_ROLE)
     .fetch_all(state.database.read())
     .await?;
 
-    let mut room = std::collections::HashMap::new();
+    let mut locations: Vec<ApiDedicatedLocation> = Vec::new();
     for row in rows {
         let total: Option<i32> = row.try_get("cpu_threads")?;
         let used: i64 = row.try_get("threads_used")?;
@@ -213,52 +405,75 @@ pub async fn room(
             Some(total) if total > 2 => SYSTEM_THREADS as i64,
             _ => 0,
         };
-        room.insert(
-            row.try_get("uuid")?,
-            Room {
-                threads_total: total,
-                threads_free: total
-                    .map_or(0, |total| (total as i64 - reserved - used).max(0) as i32),
-                memory_free: (row.try_get::<i64, _>("memory")?
-                    - row.try_get::<i64, _>("memory_used")?)
+        let disk: i64 = row.try_get("disk")?;
+        let room = Room {
+            // a node that has not reported its threads takes nothing yet
+            threads: total.map_or(0, |total| (total as i64 - reserved - used).max(0) as i32),
+            memory: (row.try_get::<i64, _>("memory")? - row.try_get::<i64, _>("memory_used")?)
                 .max(0),
-            },
-        );
+            disk: (disk > 0)
+                .then(|| (disk - row.try_get::<i64, _>("disk_used").unwrap_or(0)).max(0)),
+        };
+
+        let uuid: uuid::Uuid = row.try_get("uuid")?;
+        match locations.iter_mut().find(|location| location.uuid == uuid) {
+            Some(location) => location.rooms.push(room),
+            None => locations.push(ApiDedicatedLocation {
+                uuid,
+                name: row.try_get("name")?,
+                flag: row
+                    .try_get::<Option<String>, _>("flag")?
+                    .map(|flag| flag.trim().into()),
+                rooms: vec![room],
+            }),
+        }
     }
 
-    Ok(room)
+    Ok(locations)
 }
 
-/// What the panel tells everyone about the paid plans (`/api/settings`): whether any public
-/// dedicated plan is offered (the Paid page, its sidebar entry and the spots that lead there) and
-/// the lowest monthly price among them ("from €4.99 / month").
+/// What the panel tells everyone about Paid (`/api/settings`): whether it is offered (the Paid
+/// page, its sidebar entry and the spots that lead there) and the price of the smallest size
+/// ("from €2.00 / month").
 #[derive(Debug, Default, Clone, Copy, serde::Serialize, serde::Deserialize)]
 pub struct Offer {
     pub offered: bool,
-    /// Euro cents a month, `None` when no public plan has a price.
+    /// Euro cents a month, `None` when the smallest size costs nothing.
     pub from: Option<i32>,
 }
 
-/// [`Offer`], cached for a minute; nothing offered when it cannot be told.
+/// [`Offer`]: Paid is on in the settings and a dedicated node exists (asked once a minute);
+/// nothing offered when it cannot be told.
 pub async fn offer(state: &crate::State) -> Offer {
-    let database = state.database.clone();
-    state
-        .cache
-        .cached("dedicated::offer", 60, || async move {
-            let (offered, from): (bool, Option<i32>) = sqlx::query_as(
-                "SELECT COUNT(*) > 0, MIN(price) FILTER (WHERE price > 0)
-                FROM plans WHERE plans.dedicated AND plans.public",
-            )
-            .fetch_one(database.read())
-            .await?;
+    let pricing = match state.settings.get().await {
+        Ok(settings) => settings.paid.enabled.then(|| settings.paid.pricing()),
+        Err(_) => None,
+    };
+    let Some(pricing) = pricing else {
+        return Offer::default();
+    };
 
-            Ok::<_, sqlx::Error>(Offer { offered, from })
+    let database = state.database.clone();
+    let nodes = state
+        .cache
+        .cached("dedicated::nodes", 60, || async move {
+            sqlx::query_scalar::<_, bool>("SELECT EXISTS (SELECT 1 FROM nodes WHERE role = $1)")
+                .bind(NODE_ROLE)
+                .fetch_one(database.read())
+                .await
         })
         .await
-        .unwrap_or_default()
+        .unwrap_or(false);
+
+    Offer {
+        offered: nodes,
+        from: i32::try_from(pricing.price(pricing.smallest()))
+            .ok()
+            .filter(|cents| *cents > 0),
+    }
 }
 
-/// Whether any public dedicated plan is offered ([`offer`]).
+/// Whether Paid is offered ([`offer`]).
 pub async fn offered(state: &crate::State) -> bool {
     offer(state).await.offered
 }
@@ -274,96 +489,6 @@ pub fn product_name(settings: &crate::settings::AppSettings) -> compact_str::Com
     }
 }
 
-/// A location a dedicated plan's servers can go to.
-#[derive(serde::Serialize, utoipa::ToSchema)]
-pub struct ApiDedicatedLocation {
-    pub uuid: uuid::Uuid,
-    pub name: compact_str::CompactString,
-    pub flag: Option<compact_str::CompactString>,
-    /// A node of the plan there has the threads and memory for one more server now.
-    pub available: bool,
-}
-
-/// A public dedicated plan as players see it. With a price and noprofit.space connected, players
-/// order it themselves and pay monthly with Funds ([`order`]); otherwise through a support ticket.
-#[derive(serde::Serialize, utoipa::ToSchema)]
-pub struct ApiDedicatedPlan {
-    pub uuid: uuid::Uuid,
-    pub name: compact_str::CompactString,
-    pub description: Option<compact_str::CompactString>,
-    pub threads: i32,
-    pub memory: i64,
-    pub disk: i64,
-    /// Cents a month.
-    pub price: Option<i32>,
-    pub locations: Vec<ApiDedicatedLocation>,
-}
-
-/// The public dedicated plans with where they can go and whether there is room.
-pub async fn offers(state: &crate::State) -> Result<Vec<ApiDedicatedPlan>, anyhow::Error> {
-    let plans = Plan::all_public_dedicated(&state.database).await?;
-    if plans.is_empty() {
-        return Ok(Vec::new());
-    }
-
-    let room = room(state).await?;
-    let nodes = sqlx::query(
-        "SELECT nodes.uuid AS node_uuid, locations.uuid, locations.name, locations.flag
-        FROM nodes
-        JOIN locations ON locations.uuid = nodes.location_uuid
-        WHERE nodes.role = $1
-        ORDER BY locations.sort, locations.name",
-    )
-    .bind(NODE_ROLE)
-    .fetch_all(state.database.read())
-    .await?;
-
-    let mut offers = Vec::with_capacity(plans.len());
-    for plan in plans {
-        let mut locations: Vec<ApiDedicatedLocation> = Vec::new();
-        for row in &nodes {
-            let node_uuid: uuid::Uuid = row.try_get("node_uuid")?;
-            let location_uuid: uuid::Uuid = row.try_get("uuid")?;
-            if !(plan.node_uuids.is_empty() || plan.node_uuids.contains(&node_uuid))
-                || !(plan.location_uuids.is_empty() || plan.location_uuids.contains(&location_uuid))
-            {
-                continue;
-            }
-
-            let fits = room.get(&node_uuid).is_some_and(|room| {
-                room.threads_free as usize >= threads(plan.cpu) && room.memory_free >= plan.memory
-            });
-            match locations
-                .iter_mut()
-                .find(|location| location.uuid == location_uuid)
-            {
-                Some(location) => location.available |= fits,
-                None => locations.push(ApiDedicatedLocation {
-                    uuid: location_uuid,
-                    name: row.try_get("name")?,
-                    flag: row
-                        .try_get::<Option<String>, _>("flag")?
-                        .map(|flag| flag.trim().into()),
-                    available: fits,
-                }),
-            }
-        }
-
-        offers.push(ApiDedicatedPlan {
-            uuid: plan.uuid,
-            name: plan.name,
-            description: plan.description,
-            threads: threads(plan.cpu) as i32,
-            memory: plan.memory,
-            disk: plan.disk,
-            price: plan.price,
-            locations,
-        });
-    }
-
-    Ok(offers)
-}
-
 // ---------------------------------------------------------------------------------------------
 // Paid by the player: ordered here, paid monthly with noprofit.space Funds
 
@@ -374,8 +499,10 @@ pub const GRACE_DAYS: i64 = 3;
 
 #[derive(Debug)]
 pub enum OrderError {
-    /// Not a public dedicated plan with a price.
+    /// Paid is off, or the size would cost nothing.
     NotOffered,
+    /// Not one of the sizes the paid settings offer.
+    InvalidSize,
     /// noprofit.space is not connected or the account is not linked to it: no Funds to pay with.
     NoFunds,
     /// The account has fewer Funds than a month costs.
@@ -390,18 +517,19 @@ pub enum OrderError {
 impl OrderError {
     pub fn message(&self) -> String {
         match self {
-            Self::NotOffered => "this plan cannot be ordered".into(),
-            Self::NoFunds => "paid plans are paid with Zaleris Funds".into(),
+            Self::NotOffered => "paid servers cannot be ordered right now".into(),
+            Self::InvalidSize => "pick a size the paid page offers".into(),
+            Self::NoFunds => "paid servers are paid with Zaleris Funds".into(),
             Self::Short => "not enough Funds: add Funds on Zaleris".into(),
             Self::Unavailable => "Zaleris did not answer, try again in a moment".into(),
-            Self::SoldOut => "this plan is sold out in this location".into(),
+            Self::SoldOut => "this size is sold out in this location".into(),
             Self::Create(err) => err.message(),
         }
     }
 
     pub fn status(&self) -> u16 {
         match self {
-            Self::NotOffered => 400,
+            Self::NotOffered | Self::InvalidSize => 400,
             Self::NoFunds | Self::Short => 402,
             Self::Unavailable => 503,
             Self::SoldOut => 409,
@@ -478,8 +606,10 @@ pub struct ApiPaidServer {
     pub uuid: uuid::Uuid,
     pub uuid_short: compact_str::CompactString,
     pub name: compact_str::CompactString,
-    /// The plan's name, while the plan exists.
-    pub plan: Option<compact_str::CompactString>,
+    /// Its size: CPU threads, memory and disk in MiB.
+    pub threads: i32,
+    pub memory: i64,
+    pub disk: i64,
     #[serde(flatten)]
     #[schema(inline)]
     pub subscription: ApiSubscription,
@@ -491,12 +621,11 @@ pub async fn servers_of(
     user_uuid: uuid::Uuid,
 ) -> Result<Vec<ApiPaidServer>, anyhow::Error> {
     let rows = sqlx::query(
-        "SELECT servers.uuid, servers.uuid_short, servers.name, plans.name AS plan,
-            server_subscriptions.price, server_subscriptions.paid_until,
+        "SELECT servers.uuid, servers.uuid_short, servers.name, servers.cpu, servers.memory,
+            servers.disk, server_subscriptions.price, server_subscriptions.paid_until,
             server_subscriptions.renews, server_subscriptions.unpaid_since
         FROM server_subscriptions
         JOIN servers ON servers.uuid = server_subscriptions.server_uuid
-        LEFT JOIN plans ON plans.uuid = server_subscriptions.plan_uuid
         WHERE servers.owner_uuid = $1
         ORDER BY server_subscriptions.paid_until, servers.name",
     )
@@ -514,7 +643,9 @@ pub async fn servers_of(
                 row.try_get::<i32, _>("uuid_short")?
             ),
             name: row.try_get("name")?,
-            plan: row.try_get("plan")?,
+            threads: threads(row.try_get("cpu")?) as i32,
+            memory: row.try_get("memory")?,
+            disk: row.try_get("disk")?,
             subscription: ApiSubscription {
                 price: row.try_get("price")?,
                 paid_until: row
@@ -580,30 +711,30 @@ fn euros(cents: i32) -> String {
     format!("€{}.{:02}", cents / 100, cents % 100)
 }
 
-/// Orders a public dedicated plan for `user`: takes the first month from their Funds, then makes
-/// the server (crate::server_creation::create_dedicated). A server that cannot be made gives the
-/// month back.
+/// Orders a paid server of `size` for `user`: the price comes from the paid settings (never from
+/// the client), the first month is taken from their Funds, then the server is made
+/// (crate::server_creation::create_dedicated). A server that cannot be made gives the month back.
 pub async fn order(
     state: &crate::State,
     user: &crate::models::user::User,
     request: crate::server_creation::CreateRequest,
+    size: Size,
 ) -> Result<crate::models::server::Server, OrderError> {
-    use crate::models::ByUuid;
     use crate::server_creation::CreateError;
 
-    let plan = match request.plan_uuid {
-        Some(plan_uuid) => Plan::by_uuid_optional(&state.database, plan_uuid)
-            .await
-            .map_err(anyhow::Error::from)?,
-        None => None,
+    let pricing = {
+        let settings = state.settings.get().await?;
+        settings.paid.enabled.then(|| settings.paid.pricing())
     };
-    let Some((plan, price)) = plan
-        .filter(|plan| plan.dedicated && plan.public)
-        .and_then(|plan| {
-            plan.price
-                .filter(|price| *price > 0)
-                .map(|price| (plan, price))
-        })
+    let Some(pricing) = pricing else {
+        return Err(OrderError::NotOffered);
+    };
+    if !pricing.offers(size) {
+        return Err(OrderError::InvalidSize);
+    }
+    let Some(price) = i32::try_from(pricing.price(size))
+        .ok()
+        .filter(|price| *price > 0)
     else {
         return Err(OrderError::NotOffered);
     };
@@ -619,12 +750,9 @@ pub async fn order(
     };
 
     // sold out: nothing is charged
-    let available = offers(state).await?.into_iter().any(|offer| {
-        offer.uuid == plan.uuid
-            && offer
-                .locations
-                .iter()
-                .any(|location| location.uuid == request.location_uuid && location.available)
+    let spec = Spec::built(size);
+    let available = locations(state).await?.into_iter().any(|location| {
+        location.uuid == request.location_uuid && location.rooms.iter().any(|room| room.fits(&spec))
     });
     if !available {
         return Err(OrderError::SoldOut);
@@ -634,7 +762,7 @@ pub async fn order(
     let description = format!(
         "{}: {} for {} days",
         request.name.trim(),
-        plan.name,
+        size.label(),
         MONTH_DAYS
     );
     match noprofit
@@ -655,7 +783,7 @@ pub async fn order(
         }
     }
 
-    let server = match crate::server_creation::create_dedicated(state, user, request, &plan).await {
+    let server = match crate::server_creation::create_dedicated(state, user, request, &spec).await {
         Ok(server) => server,
         Err(err) => {
             if let Err(refund) = noprofit
@@ -677,12 +805,11 @@ pub async fn order(
     };
 
     if let Err(err) = sqlx::query(
-        "INSERT INTO server_subscriptions (server_uuid, user_uuid, plan_uuid, price, paid_until)
-        VALUES ($1, $2, $3, $4, NOW() + make_interval(days => $5))",
+        "INSERT INTO server_subscriptions (server_uuid, user_uuid, price, paid_until)
+        VALUES ($1, $2, $3, NOW() + make_interval(days => $4))",
     )
     .bind(server.uuid)
     .bind(user.uuid)
-    .bind(plan.uuid)
     .bind(price)
     .bind(MONTH_DAYS as i32)
     .execute(state.database.write())
@@ -1089,6 +1216,171 @@ mod tests {
             now + chrono::Duration::days(MONTH_DAYS) + chrono::Duration::minutes(1),
             now
         ));
+    }
+
+    /// The defaults of the paid settings.
+    fn pricing() -> Pricing {
+        crate::settings::paid::AppSettingsPaid::default().pricing()
+    }
+
+    fn size(threads: i32, memory: i32, disk: i32) -> Size {
+        Size {
+            threads,
+            memory,
+            disk,
+        }
+    }
+
+    /// One resource's price in cents, rounded like a total.
+    fn cents(unit: UnitPrice, units: i32) -> i64 {
+        (unit.micros(units) + 5_000) / 10_000
+    }
+
+    #[test]
+    fn threads_cost_a_quarter_more_above_the_first() {
+        let cpu = pricing().cpu;
+        assert_eq!(cents(cpu, 1), 100);
+        assert_eq!(cents(cpu, 2), 225);
+        assert_eq!(cents(cpu, 3), 350);
+    }
+
+    #[test]
+    fn memory_costs_a_tenth_more_above_four_gb() {
+        let memory = pricing().memory;
+        assert_eq!(cents(memory, 4), 100);
+        assert_eq!(cents(memory, 6), 155);
+        assert_eq!(cents(memory, 8), 210);
+    }
+
+    #[test]
+    fn the_first_hundred_gb_of_disk_are_free() {
+        let disk = pricing().disk;
+        assert_eq!(cents(disk, 100), 0);
+        assert_eq!(cents(disk, 200), 100);
+        assert_eq!(cents(disk, 300), 200);
+        assert_eq!(cents(disk, 400), 300);
+    }
+
+    #[test]
+    fn the_total_is_the_sum_rounded_once() {
+        let pricing = pricing();
+        assert_eq!(pricing.price(pricing.smallest()), 200);
+        assert_eq!(pricing.price(size(2, 6, 200)), 225 + 155 + 100);
+
+        // three thirds of a cent: rounded at the end, not per resource
+        let third = UnitPrice {
+            price: 33,
+            min: 1,
+            step: 1,
+            max: 10,
+            extra: 0,
+            free: 0,
+        };
+        let thirds = Pricing {
+            cpu: third,
+            memory: third,
+            disk: third,
+        };
+        // 3 x 0.33 cents = 0.99 cents: 1 cent
+        assert_eq!(thirds.price(size(1, 1, 1)), 1);
+        // 0.5 cents rounds up
+        let half = Pricing {
+            cpu: UnitPrice { price: 50, ..third },
+            memory: UnitPrice { price: 0, ..third },
+            disk: UnitPrice { price: 0, ..third },
+        };
+        assert_eq!(half.price(size(1, 1, 1)), 1);
+    }
+
+    #[test]
+    fn only_the_offered_sizes_are_offered() {
+        let pricing = pricing();
+        assert!(pricing.offers(size(1, 4, 100)));
+        assert!(pricing.offers(size(16, 64, 1000)));
+        assert!(!pricing.offers(size(0, 4, 100)));
+        assert!(!pricing.offers(size(17, 4, 100)));
+        assert!(!pricing.offers(size(1, 5, 100)));
+        assert!(!pricing.offers(size(1, 2, 100)));
+        assert!(!pricing.offers(size(1, 4, 150)));
+        assert!(!pricing.offers(size(1, 4, 1100)));
+    }
+
+    #[test]
+    fn unit_prices_are_checked() {
+        let pricing = pricing();
+        assert!(pricing.cpu.valid() && pricing.memory.valid() && pricing.disk.valid());
+        assert!(
+            !UnitPrice {
+                free: 101,
+                ..pricing.disk
+            }
+            .valid()
+        );
+        assert!(
+            !UnitPrice {
+                step: 0,
+                ..pricing.disk
+            }
+            .valid()
+        );
+        assert!(
+            !UnitPrice {
+                max: 50,
+                ..pricing.disk
+            }
+            .valid()
+        );
+        assert!(
+            !UnitPrice {
+                min: 0,
+                free: 0,
+                ..pricing.cpu
+            }
+            .valid()
+        );
+    }
+
+    #[test]
+    fn built_sizes_are_whole_gb() {
+        let spec = Spec::built(size(2, 6, 200));
+        assert_eq!(spec.cpu, 200);
+        assert_eq!(spec.memory, 6 * 1024);
+        assert_eq!(spec.disk, 200 * 1024);
+        assert_eq!(size(1, 4, 100).label(), "1 thread · 4 GB · 100 GB");
+        assert_eq!(size(2, 6, 200).label(), "2 threads · 6 GB · 200 GB");
+    }
+
+    #[test]
+    fn a_room_fits_threads_memory_and_disk() {
+        let spec = Spec::built(size(2, 6, 200));
+        let room = Room {
+            threads: 2,
+            memory: 6 * 1024,
+            disk: None,
+        };
+        assert!(room.fits(&spec));
+        assert!(!Room { threads: 1, ..room }.fits(&spec));
+        assert!(
+            !Room {
+                memory: 6 * 1024 - 1,
+                ..room
+            }
+            .fits(&spec)
+        );
+        assert!(
+            !Room {
+                disk: Some(100 * 1024),
+                ..room
+            }
+            .fits(&spec)
+        );
+        assert!(
+            Room {
+                disk: Some(200 * 1024),
+                ..room
+            }
+            .fits(&spec)
+        );
     }
 
     #[test]

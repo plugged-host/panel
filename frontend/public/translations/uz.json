@@ -2284,7 +2284,7 @@
           }
         },
         "dedicated": {
-          "description": "{name} rejalari pullik: ularning CPU oqimlari va xotirasi faqat sizning serveringizga tegishli. Birini buyurtma qiling, jamoa uni siz uchun sozlaydi.",
+          "description": "{name} serverlarining CPU oqimlari va xotirasi faqat oʻziga tegishli. Quyida serveringizni yigʻing, buyurtmani yuboring, jamoa uni siz uchun sozlaydi.",
           "subtitle": "Oʻz CPU oqimlari va xotirasiga ega serverlar, har oy Zaleris’dagi Funds balansingizdan toʻlanadi.",
           "benefits": {
             "title": "Nimalarga ega boʻlasiz",
@@ -2296,41 +2296,48 @@
           "funds": {
             "title": "Funds balansingiz",
             "note": "Har oy oldingisi tugaganda Funds balansingizdan yechiladi. Istalgan vaqtda bekor qilish mumkin.",
-            "support": "Pullik tariflar qoʻllab-quvvatlash orqali buyurtma qilinadi: tarifni tanlang, murojaatni yuboring, jamoa serveringizni sozlaydi."
+            "support": "Pullik serverlar qoʻllab-quvvatlash orqali buyurtma qilinadi: serveringizni yigʻing, murojaatni yuboring, jamoa uni sozlaydi."
           },
           "servers": {
             "title": "Pullik serverlaringiz"
           },
-          "plans": {
-            "title": "Tariflar"
-          },
           "perMonth": "{price} / oy",
-          "size": "{threads} ta ajratilgan CPU oqimi · {memory} MB xotira · {disk} MB disk joyi",
-          "spec": {
-            "threads": "{threads} ta ajratilgan CPU oqimi",
-            "threadOne": "{threads} ta ajratilgan CPU oqimi",
-            "memory": "{memory} ajratilgan xotira",
-            "disk": "{disk} disk"
+          "sizeOf": "{threads} ta oqim · {memory} GB · {disk} GB",
+          "sizeOfOne": "{threads} ta oqim · {memory} GB · {disk} GB",
+          "build": {
+            "title": "Serveringizni yigʻing",
+            "description": "Hajmini tanlang. Quyidagi narx shunga qarab hisoblanadi.",
+            "threads": "CPU oqimlari",
+            "memory": "Xotira",
+            "disk": "Saqlash joyi",
+            "threadsValue": "{threads} ta oqim",
+            "threadOne": "{threads} ta oqim",
+            "gb": "{gb} GB",
+            "perThread": "oqim uchun {price}",
+            "perGb": "GB uchun {price}",
+            "free": "dastlabki {free} bepul",
+            "extra": "{min} dan ortiq har biri uchun {percent}% qimmatroq",
+            "diskShared": "CPU oqimlari va xotira faqat serveringizga tegishli. Saqlash joyi esa har bir serverdagi kabi node bilan umumiy.",
+            "soldOut": "Bu hajmda tugagan",
+            "noLocations": "Hozircha hech bir joylashuvda pullik serverlar yoʻq.",
+            "noPrice": "Bu hajm uchun hali narx yoʻq."
           },
-          "soldOut": "Tugagan",
-          "soldOutAt": "{location} (tugagan)",
           "order": "Qo'llab-quvvatlash orqali buyurtma berish",
-          "orderPaid": "Buyurtma berish",
-          "orderSubject": "{name} buyurtmasi: {plan}",
-          "orderBody": "Men {name} rejasi {plan} ni buyurtma qilmoqchiman.",
-          "orderLocations": "Joylashuvlar: {locations}. Men xohlagani:",
-          "empty": "Hozircha hisobingiz uchun tariflar yoʻq. Kerak boʻlsa, qoʻllab-quvvatlashga murojaat oching.",
+          "orderSubject": "{name} buyurtmasi: {size}",
+          "orderBody": "{name} serverini buyurtma qilmoqchiman: {size}, oyiga {price}.",
+          "orderLocation": "Joylashuv: {location}",
+          "orderGame": "Oʻyin: {game}",
+          "empty": "Pullik serverlar hozir sotuvda emas. Kerak boʻlsa, qoʻllab-quvvatlashga murojaat oching.",
           "history": "Zaleris’dagi toʻlovlar tarixi",
           "addFunds": "Funds qoʻshish",
           "upsell": {
             "card": "Oʻzingizga tegishli CPU oqimlari va xotira. Ishga tushirish navbati yoʻq, kutish xonasi yoʻq.",
             "from": "{price} / oydan boshlab",
-            "seePlans": "Tariflarni koʻrish",
+            "build": "Oʻzingiznikini yigʻing",
             "wait": "Pullik serverlar bu yerda hech qachon kutmaydi. {name} {price} / oydan boshlab.",
             "waitNoPrice": "Pullik serverlar bu yerda hech qachon kutmaydi."
           },
           "modal": {
-            "title": "{plan} buyurtmasi",
             "funds": "Funds balansingiz: {funds}",
             "fundsLoading": "Funds balansingiz tekshirilmoqda…",
             "left": "Toʻlovdan keyin qoladi: {rest}",

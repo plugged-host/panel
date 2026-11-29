@@ -295,9 +295,7 @@ pub async fn options(
         games,
         locations,
         plans,
-        dedicated_offered: !Plan::all_public_dedicated(&state.database)
-            .await?
-            .is_empty(),
+        dedicated_offered: crate::dedicated::offered(state).await,
         standing,
     })
 }
@@ -524,15 +522,15 @@ pub async fn create(
     create_locked(state, user, request, game, None).await
 }
 
-/// plugged.host: a server of a dedicated (paid) plan, made for the player who paid for it
-/// (crate::dedicated::order): the plan's size on a dedicated node of the plan in the location,
-/// pinned to threads of its own. Not limited by the allowance, the location's tier or whether
-/// players may create free servers. Call it under the player's [`crate::allowance::lock`].
+/// plugged.host: a paid server, made for the player who paid for it (crate::dedicated::order):
+/// the size they built on a dedicated node in the location, pinned to threads of its own. Not
+/// limited by the allowance, the location's tier or whether players may create free servers. Call
+/// it under the player's [`crate::allowance::lock`].
 pub async fn create_dedicated(
     state: &crate::State,
     user: &User,
     request: CreateRequest,
-    plan: &Plan,
+    spec: &crate::dedicated::Spec,
 ) -> Result<Server, CreateError> {
     let game = state
         .settings
@@ -548,7 +546,7 @@ pub async fn create_dedicated(
         return Err(CreateError::InvalidName);
     }
 
-    create_locked(state, user, request, game, Some(plan)).await
+    create_locked(state, user, request, game, Some(spec)).await
 }
 
 async fn create_locked(
@@ -556,7 +554,7 @@ async fn create_locked(
     user: &User,
     request: CreateRequest,
     game: Option<Game>,
-    dedicated: Option<&Plan>, // plugged.host: docs/features/dedicated.md
+    dedicated: Option<&crate::dedicated::Spec>, // plugged.host: docs/features/dedicated.md
 ) -> Result<Server, CreateError> {
     let game = game.ok_or(CreateError::UnknownGame)?;
     let egg = NestEgg::by_uuid_optional(&state.database, game.egg_uuid)
@@ -586,9 +584,9 @@ async fn create_locked(
         .filter(|location| location.public)
         .ok_or(CreateError::UnknownLocation)?;
     match dedicated {
-        // a paid server goes to the plan's locations, whatever their tier
-        Some(plan) => {
-            if !plan.location_uuids.is_empty() && !plan.location_uuids.contains(&location.uuid) {
+        // a paid server goes to its locations, whatever their tier
+        Some(spec) => {
+            if !spec.location_uuids.is_empty() && !spec.location_uuids.contains(&location.uuid) {
                 return Err(CreateError::UnknownLocation);
             }
         }
@@ -601,7 +599,7 @@ async fn create_locked(
 
     // a plan only fills in the size; without one the player's own values, within the allowance
     let size = match (dedicated, request.plan_uuid) {
-        (Some(plan), _) => Resources::new(plan.cpu as i64, plan.memory, plan.disk),
+        (Some(spec), _) => Resources::new(spec.cpu as i64, spec.memory, spec.disk),
         (None, Some(plan_uuid)) => {
             let plan = Plan::by_uuid_optional(&state.database, plan_uuid)
                 .await?
@@ -651,21 +649,21 @@ async fn create_locked(
     .await?
     .into_iter()
     .filter(|node| match dedicated {
-        Some(plan) => crate::dedicated::allows(plan, node),
+        Some(spec) => crate::dedicated::allows(spec, node),
         None => node.role == GAME_ROLE,
     })
     .collect::<Vec<_>>();
 
-    // plugged.host: a dedicated plan's server goes to the first of its nodes with the threads and
-    // memory, held (crate::dedicated::lock) until the server exists
+    // plugged.host: a paid server goes to the first of its nodes with the threads and memory, held
+    // (crate::dedicated::lock) until the server exists
     let mut held = None;
     let nodes = match dedicated {
-        Some(plan) => {
+        Some(spec) => {
             let mut picked = None;
             let mut reason = None;
             for node in &nodes {
                 let lock = crate::dedicated::lock(state, node.uuid).await?;
-                match crate::dedicated::reserve(state, plan, node).await {
+                match crate::dedicated::reserve(state, spec, node).await {
                     Ok(threads) => {
                         held = Some((lock, threads));
                         picked = Some(node.clone());
@@ -680,7 +678,7 @@ async fn create_locked(
                 Some(node) => vec![node],
                 None => {
                     return Err(CreateError::NoNode(
-                        reason.unwrap_or_else(|| "the plan has no node in this location".into()),
+                        reason.unwrap_or_else(|| "no paid node in this location".into()),
                     ));
                 }
             }
@@ -796,15 +794,15 @@ async fn create_locked(
 
     // plugged.host: docs/features/dedicated.md
     let mut server = server;
-    if let Some(plan) = dedicated {
+    if let Some(spec) = dedicated {
         sqlx::query("UPDATE servers SET dedicated = TRUE, plan_uuid = $2 WHERE uuid = $1")
             .bind(server.uuid)
-            .bind(plan.uuid)
+            .bind(spec.plan_uuid)
             .execute(state.database.write())
             .await
             .map_err(anyhow::Error::from)?;
         server.dedicated = true;
-        server.plan_uuid = Some(plan.uuid);
+        server.plan_uuid = spec.plan_uuid;
     }
     drop(held);
 
