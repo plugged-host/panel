@@ -17,6 +17,9 @@ export default async (data: RuxValues, managed = false): Promise<void> => {
     tokens_command: data.tokensCommand,
     announce_channel_id: data.announceChannelId,
     token_bonus_posts: data.tokenBonusPosts,
+    // the models rux tries first are the panel's too
+    order_model: data.orderModel,
+    check_model: data.checkModel,
   };
 
   await axiosInstance.put('/api/admin/settings', {

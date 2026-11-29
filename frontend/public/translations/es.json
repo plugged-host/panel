@@ -1848,7 +1848,8 @@
         },
         "models": {
           "multiplier": "{multiplier}x usage",
-          "ownLimit": "Own usage limit"
+          "ownLimit": "Own usage limit",
+          "featured": "Featured"
         },
         "history": {
           "empty": "No earlier chats here yet. When you start a new chat, the old one is kept here.",

@@ -1873,7 +1873,8 @@
         },
         "models": {
           "multiplier": "{multiplier}x kullanım",
-          "ownLimit": "Kendi kullanım sınırı"
+          "ownLimit": "Kendi kullanım sınırı",
+          "featured": "Öne çıkan"
         },
         "history": {
           "empty": "Burada henüz önceki sohbet yok. Yeni bir sohbet başlattığınızda eskisi burada saklanır.",

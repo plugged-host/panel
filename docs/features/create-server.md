@@ -24,6 +24,7 @@ Admin › Settings › Hosting › Games (`shared/src/settings/games.rs`):
 | Setting | Means |
 |---|---|
 | Players Create Servers | Turns the create page on |
+| Most Played Games First | The page lists the games that run the most servers first (`servers` per egg, counted on each page load); games with as many keep the catalog order. Off: the catalog order. On by default |
 | Players Resize Servers | Owners may change their servers' CPU, memory and disk within their allowance ([server-settings.md](server-settings.md)) |
 | Players Delete Servers | Owners may delete their own servers ([server-settings.md](server-settings.md)) |
 | Players Move Servers, Hours Between Moves, Nodes Tried per Move, Moves at Once per Node, Minutes Without Progress, Minutes to Finish | Owners may move their servers to another location; when a move's copy stalls ([transfers.md](transfers.md)) |
@@ -147,7 +148,9 @@ three counts, and a location's ping is its fastest node's. The answer is opaque 
 status will do. Each node is timed once per page load. The create page, the Transfer page and the
 limbo page show this ping; a node that does not answer shows none. The create page also selects
 the closest location that can take the server (unlocked, with room for the chosen size) until the
-user picks one. `latency` stays for neo's tools and for moves off a lapsed membership.
+user picks one. The create page, the Transfer page and the limbo page list the locations closest
+first (`sortByPing`): the ones that cannot be picked last, the ones without a ping yet after the
+timed ones in the panel's order. `latency` stays for neo's tools and for moves off a lapsed membership.
 
 ## Without noprofit.space
 
@@ -155,8 +158,10 @@ The allowance comes from the games settings, the same for every account. Nothing
 
 ## Check
 
-- The location cards show a ping a few seconds after the page opens, and the closest location that
-  can take the server is selected; picking another one keeps it.
+- The location cards show a ping a few seconds after the page opens, line up closest first, and
+  the closest location that can take the server is selected; picking another one keeps it.
+- With Most Played Games First on, the game with the most servers is the first card; turned off,
+  the catalog order is back.
 - Admin › Plans: create two plans, edit one, change the order; hide one and it is gone from the
   create page.
 - Admin › Settings › Hosting › Games: add a game with two variants and a variable, set a per-account

@@ -82,6 +82,9 @@ pub struct AppSettingsGames {
     pub create_enabled: bool,
     /// The games offered, in this order.
     pub catalog: Vec<Game>,
+    /// plugged.host: the create page lists the games that run the most servers first (ties in
+    /// the catalog's order); off, in the catalog's order.
+    pub sort_by_popularity: bool,
     /// What every new server may have.
     pub limit_allocations: i32,
     pub limit_databases: i32,
@@ -141,6 +144,7 @@ impl Default for AppSettingsGames {
     fn default() -> Self {
         Self {
             create_enabled: false,
+            sort_by_popularity: true,
             catalog: Vec::new(),
             limit_allocations: 1,
             limit_databases: 0,
@@ -190,6 +194,8 @@ impl AppSettingsGames {
 pub struct PayloadGames {
     #[garde(skip)]
     create_enabled: Option<bool>,
+    #[garde(skip)]
+    sort_by_popularity: Option<bool>,
     #[garde(length(max = 100), dive)]
     #[schema(max_items = 100)]
     catalog: Option<Vec<Game>>,
@@ -309,6 +315,7 @@ impl PayloadGames {
         }
         set!(
             create_enabled,
+            sort_by_popularity,
             limit_allocations,
             limit_databases,
             limit_backups,
@@ -400,6 +407,10 @@ impl SettingsSerializeExt for AppSettingsGames {
             .write_raw_setting("fivem_image", &*self.fivem_image)
             .write_raw_setting("fivem_enhanced", self.fivem_enhanced.to_compact_string())
             .write_raw_setting("create_enabled", self.create_enabled.to_compact_string())
+            .write_raw_setting(
+                "sort_by_popularity",
+                self.sort_by_popularity.to_compact_string(),
+            )
             .write_raw_setting("catalog", serde_json::to_string(&self.catalog)?)
             .write_raw_setting(
                 "limit_allocations",
@@ -472,6 +483,7 @@ impl SettingsDeserializeExt for AppSettingsGamesDeserializer {
 
         Ok(Box::new(AppSettingsGames {
             create_enabled: parsed!(create_enabled),
+            sort_by_popularity: parsed!(sort_by_popularity),
             catalog: deserializer
                 .take_raw_setting("catalog")
                 .and_then(|s| serde_json::from_str(&s).ok())
@@ -537,6 +549,7 @@ mod tests {
     fn payload(catalog: Vec<Game>) -> PayloadGames {
         PayloadGames {
             create_enabled: None,
+            sort_by_popularity: None,
             catalog: Some(catalog),
             limit_allocations: None,
             limit_databases: None,

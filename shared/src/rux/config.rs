@@ -460,6 +460,11 @@ struct AppSettingsRuxJson {
     messages_per_minute: i32,
     max_steps: i32,
     history_minutes: i32,
+    // plugged.host: rux's models are always the panel's
+    #[serde(default)]
+    order_model: i32,
+    #[serde(default)]
+    check_model: i32,
 }
 
 impl AppSettingsRuxJson {
@@ -542,6 +547,8 @@ impl AppSettingsRuxJson {
             messages_per_minute: self.messages_per_minute,
             max_steps: self.max_steps,
             history_minutes: self.history_minutes,
+            order_model: self.order_model,
+            check_model: self.check_model,
             noprofit_secret,
         }
     }

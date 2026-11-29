@@ -1873,7 +1873,8 @@
         },
         "models": {
           "multiplier": "{multiplier} barobar sarf",
-          "ownLimit": "Alohida foydalanish limiti"
+          "ownLimit": "Alohida foydalanish limiti",
+          "featured": "Tavsiya etilgan"
         },
         "history": {
           "empty": "Bu yerda hali oldingi suhbatlar yoʻq. Yangi suhbat boshlaganingizda eskisi shu yerda saqlanadi.",

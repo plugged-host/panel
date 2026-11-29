@@ -54,13 +54,17 @@ pub fn premium(provider: &NeoProvider) -> bool {
     provider.access != NeoAccess::Everyone
 }
 
-/// The slots a turn tries, in order: for orders the premium ones first, then the others; for
-/// checks only the others.
-pub fn order_of(settings: &AppSettingsNeo, purpose: Purpose) -> Vec<&NeoProvider> {
+/// The slots a turn tries, in order: the preferred one (rux's settings, 0: none) first when it
+/// can answer, then for orders the premium ones, then the others; for checks only the others.
+pub fn order_of(settings: &AppSettingsNeo, purpose: Purpose, preferred: i32) -> Vec<&NeoProvider> {
     let usable: Vec<&NeoProvider> = settings.usable_providers().collect();
+    let first = usable
+        .iter()
+        .copied()
+        .find(|p| preferred > 0 && i32::from(p.slot) == preferred);
     let others = usable.iter().copied().filter(|p| !premium(p));
 
-    match purpose {
+    let rest: Vec<&NeoProvider> = match purpose {
         Purpose::Order => usable
             .iter()
             .copied()
@@ -68,7 +72,26 @@ pub fn order_of(settings: &AppSettingsNeo, purpose: Purpose) -> Vec<&NeoProvider
             .chain(others)
             .collect(),
         Purpose::Check => others.collect(),
-    }
+    };
+    first
+        .into_iter()
+        .chain(
+            rest.into_iter()
+                .filter(|p| Some(p.slot) != first.map(|f| f.slot)),
+        )
+        .collect()
+}
+
+/// The slot rux's settings put first for `purpose` (0: none).
+pub async fn preferred(state: &crate::State, purpose: Purpose) -> i32 {
+    state
+        .settings
+        .get_as(|settings| match purpose {
+            Purpose::Order => settings.rux.order_model,
+            Purpose::Check => settings.rux.check_model,
+        })
+        .await
+        .unwrap_or(0)
 }
 
 /// A provider slot as noprofit.space sends it, made into the panel's shape: a `premium` flag
@@ -349,10 +372,38 @@ pub async fn turn(
     // reads "every provider failed", not "none set up")
     let mut premium_failed = 0;
 
+    // plugged.host: the model rux's settings name for this purpose goes first, then the usual order
+    let first = order_of(&settings, purpose, preferred(state, purpose).await)
+        .first()
+        .map(|provider| provider.slot)
+        .filter(|slot| {
+            let usual = order_of(&settings, purpose, 0);
+            usual.first().map(|provider| provider.slot) != Some(*slot)
+        });
+    if let Some(slot) = first {
+        let mut slot_settings = settings.clone();
+        slot_settings.deadline = remaining() as i32;
+        match chain
+            .turn(
+                state,
+                &slot_settings,
+                messages,
+                tools,
+                tool_choice,
+                Some(slot),
+            )
+            .await
+        {
+            Ok(turn) => return Ok(turn),
+            Err(ChainError::Busy { retry_after, .. }) => sooner(&mut busy, retry_after),
+            Err(_) => premium_failed += 1,
+        }
+    }
+
     if purpose == Purpose::Order {
         let premium_slots: Vec<u8> = settings
             .usable_providers()
-            .filter(|provider| premium(provider))
+            .filter(|provider| premium(provider) && Some(provider.slot) != first)
             .map(|provider| provider.slot)
             .collect();
         for slot in premium_slots {
@@ -423,8 +474,8 @@ fn sooner(busy: &mut Option<u64>, retry_after: u64) {
 }
 
 /// "Label (model)" of each slot a turn tries, for the settings page.
-pub fn chain_labels(settings: &AppSettingsNeo, purpose: Purpose) -> Vec<String> {
-    order_of(settings, purpose)
+pub fn chain_labels(settings: &AppSettingsNeo, purpose: Purpose, preferred: i32) -> Vec<String> {
+    order_of(settings, purpose, preferred)
         .into_iter()
         .map(|provider| format!("{} ({})", provider.label, provider.model))
         .collect()
@@ -485,21 +536,32 @@ mod tests {
         assert_eq!(settings.default_cooldown, 30);
         assert_eq!(settings.deadline, 3600);
 
-        let order: Vec<u8> = order_of(&settings, Purpose::Order)
+        let order: Vec<u8> = order_of(&settings, Purpose::Order, 0)
             .iter()
             .map(|p| p.slot)
             .collect();
         assert_eq!(order, vec![1, 3, 2]);
-        let check: Vec<u8> = order_of(&settings, Purpose::Check)
+        let check: Vec<u8> = order_of(&settings, Purpose::Check, 0)
             .iter()
             .map(|p| p.slot)
             .collect();
         assert_eq!(check, vec![2]);
         assert_eq!(
-            chain_labels(&settings, Purpose::Check),
+            chain_labels(&settings, Purpose::Check, 0),
             vec!["Model 2 (model-2)"]
         );
 
         assert!(settings_of(&json!({"providers": "x"})).is_none());
+
+        // a preferred slot goes first, once; one that cannot answer changes nothing
+        let slots = |purpose, preferred| -> Vec<u8> {
+            order_of(&settings, purpose, preferred)
+                .iter()
+                .map(|p| p.slot)
+                .collect()
+        };
+        assert_eq!(slots(Purpose::Order, 2), vec![2, 1, 3]);
+        assert_eq!(slots(Purpose::Check, 3), vec![3, 2]);
+        assert_eq!(slots(Purpose::Check, 9), vec![2]);
     }
 }

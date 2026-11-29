@@ -222,11 +222,12 @@ pub async fn options(
     user: &User,
     size: Option<Resources>,
 ) -> Result<ApiCreateOptions, anyhow::Error> {
-    let (enabled, catalog) = {
+    let (enabled, catalog, sort_by_popularity) = {
         let settings = state.settings.get().await?;
         (
             settings.games.create_enabled,
             settings.games.catalog.clone(),
+            settings.games.sort_by_popularity,
         )
     };
 
@@ -256,6 +257,12 @@ pub async fn options(
                 })
                 .collect(),
         });
+    }
+
+    // the page reads the games from its first ask, without a size
+    if sort_by_popularity && size.is_none() {
+        let counts = servers_per_egg(state).await?;
+        by_popularity(&mut games, &counts);
     }
 
     let locations = locations_for(state, user, size).await?;
@@ -293,6 +300,22 @@ pub async fn options(
             .is_empty(),
         standing,
     })
+}
+
+/// How many servers each egg runs.
+async fn servers_per_egg(
+    state: &crate::State,
+) -> Result<std::collections::HashMap<uuid::Uuid, i64>, sqlx::Error> {
+    let rows: Vec<(uuid::Uuid, i64)> =
+        sqlx::query_as("SELECT egg_uuid, COUNT(*) FROM servers GROUP BY egg_uuid")
+            .fetch_all(state.database.read())
+            .await?;
+    Ok(rows.into_iter().collect())
+}
+
+/// The games that run the most servers first; games with as many keep the catalog's order.
+fn by_popularity(games: &mut [ApiGame], counts: &std::collections::HashMap<uuid::Uuid, i64>) {
+    games.sort_by_key(|game| std::cmp::Reverse(counts.get(&game.egg_uuid).copied().unwrap_or(0)));
 }
 
 /// The public locations as players see them: whether their tier is theirs, whether a node there
@@ -940,6 +963,28 @@ pub async fn after_install(state: &crate::State, server: &Server, successful: bo
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn popular_games_first_ties_in_catalog_order() {
+        let game = |n: u128| ApiGame {
+            egg_uuid: uuid::Uuid::from_u128(n),
+            name: n.to_string().into(),
+            description: None,
+            icon: None,
+            eula: false,
+            setup: false,
+            variants: vec![],
+        };
+        let mut games = vec![game(1), game(2), game(3), game(4)];
+        let counts = std::collections::HashMap::from([
+            (uuid::Uuid::from_u128(3), 40),
+            (uuid::Uuid::from_u128(2), 5),
+            (uuid::Uuid::from_u128(4), 5),
+        ]);
+        by_popularity(&mut games, &counts);
+        let order: Vec<&str> = games.iter().map(|game| game.name.as_str()).collect();
+        assert_eq!(order, ["3", "2", "4", "1"]);
+    }
 
     #[test]
     fn variants_pick_by_name_or_take_the_value() {

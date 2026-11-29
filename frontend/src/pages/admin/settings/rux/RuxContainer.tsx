@@ -21,6 +21,7 @@ import { useHydrateForm } from '@/plugins/form/useHydrateForm.ts';
 import { useTranslations } from '@/providers/TranslationProvider.tsx';
 import { useAdminStore } from '@/stores/admin.tsx';
 import { useGlobalStore } from '@/stores/global.ts';
+import NeoModelSelect from '../neo/NeoModelSelect.tsx';
 import SettingsSaveButton from '../SettingsSaveButton.tsx';
 import { useSettingsSection } from '../useSettingsSection.ts';
 import RuxServersField from './RuxServersField.tsx';
@@ -69,6 +70,8 @@ const ruxEmptyFormValues: RuxValues = {
   messagesPerMinute: 6,
   maxSteps: 8,
   historyMinutes: 30,
+  orderModel: 0,
+  checkModel: 0,
   noprofitSecret: '',
 };
 
@@ -340,6 +343,21 @@ export default function RuxContainer() {
     },
   ];
 
+  // the models rux tries first: always the panel's, editable while noprofit.space keeps the rest
+  const models: FieldDef<RuxValues>[] = (['orderModel', 'checkModel'] as const).map((name) => ({
+    type: 'custom',
+    name,
+    render: (target) => (
+      <NeoModelSelect
+        label={t(`${page}.form.${name}`, {})}
+        description={t(`${page}.form.${name}Description`, {})}
+        defaultLabel={t(`${page}.form.modelUsual`, {})}
+        value={target.getValues()[name]}
+        onChange={(slot) => target.setFieldValue(name, slot)}
+      />
+    ),
+  }));
+
   // plugged.host: tokens and memberships are always the panel's, so these stay editable while
   // noprofit.space keeps the rest
   const tokens: FieldDef<RuxValues>[] = [
@@ -407,10 +425,10 @@ export default function RuxContainer() {
               <fieldset disabled className='contents'>
                 <FormEngine form={shown} fields={body} />
               </fieldset>
-              <FormEngine form={form} fields={[...tokens, ...tail]} />
+              <FormEngine form={form} fields={[...models, ...tokens, ...tail]} />
             </Stack>
           ) : (
-            <FormEngine form={form} fields={[...head, ...body, ...tokens, ...tail]} />
+            <FormEngine form={form} fields={[...head, ...body, ...models, ...tokens, ...tail]} />
           )}
 
           <Group mt='md'>

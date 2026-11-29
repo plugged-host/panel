@@ -19,7 +19,7 @@ import {
 } from '@/lib/domain/transfer.ts';
 import { tierName } from '@/lib/economy.ts';
 import { bytesToString } from '@/lib/format/size.ts';
-import { useLocationPings } from '@/lib/locationPing.ts';
+import { sortByPing, useLocationPings } from '@/lib/locationPing.ts';
 import { serverTransferOptionsSchema } from '@/lib/schemas/server/transfer.ts';
 import { useToast } from '@/providers/ToastProvider.tsx';
 import { useTranslations } from '@/providers/TranslationProvider.tsx';
@@ -144,7 +144,7 @@ export default function TransferIdle({ options, refresh }: { options: Options; r
         {blocked && <p className='theme-transfer-blocked'>{blocked}</p>}
 
         <div className='theme-location-list'>
-          {options.locations.map((option) => {
+          {sortByPing(options.locations, pings, (option) => option.available && option.unlocked).map((option) => {
             const current = option.uuid === options.currentLocationUuid;
             const pickable = option.available && option.unlocked && !blocked;
             const selected = option.uuid === locationUuid;

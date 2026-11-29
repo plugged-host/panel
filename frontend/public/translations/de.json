@@ -1873,7 +1873,8 @@
         },
         "models": {
           "multiplier": "{multiplier}x Verbrauch",
-          "ownLimit": "Eigenes Nutzungslimit"
+          "ownLimit": "Eigenes Nutzungslimit",
+          "featured": "Empfohlen"
         },
         "history": {
           "empty": "Hier gibt es noch keine früheren Chats. Wenn du einen neuen Chat beginnst, bleibt der alte hier erhalten.",
@@ -4474,6 +4475,8 @@
                 "form": {
                   "createEnabled": "Spieler erstellen Server",
                   "createEnabledDescription": "Spieler können selbst Server aus den angebotenen Spielen, Standorten und Paketen erstellen, im Rahmen ihres Kontingents.",
+                  "sortByPopularity": "Meistgespielte Spiele zuerst",
+                  "sortByPopularityDescription": "Die Erstellen-Seite zeigt die Spiele mit den meisten Servern zuerst; Spiele mit gleich vielen behalten die Reihenfolge des Katalogs. Aus: die Reihenfolge des Katalogs.",
                   "allowResizing": "Spieler ändern Servergrößen",
                   "allowResizingDescription": "Besitzer können CPU, Arbeitsspeicher und Speicherplatz ihrer Server in den Servereinstellungen ändern, innerhalb ihres Kontingents.",
                   "allowDeleting": "Spieler löschen Server",
@@ -4726,6 +4729,11 @@
                   "maxStepsDescription": "Wie viele Modellaufrufe ein Auftrag brauchen darf.",
                   "historyMinutes": "Verlauf",
                   "historyMinutesDescription": "Minuten des vorherigen Gesprächs, an die sich ein Auftrag erinnert.",
+                  "orderModel": "Modell für Aufträge",
+                  "orderModelDescription": "Wird zuerst für das versucht, worum Mitglieder rux bitten. Kann es nicht antworten, folgt die übliche Reihenfolge.",
+                  "checkModel": "Modell für Prüfungen",
+                  "checkModelDescription": "Wird zuerst zum Prüfen von Nachrichten in beobachteten Kanälen versucht. Kann es nicht antworten, folgen die Modelle, die allen offenstehen.",
+                  "modelUsual": "Die übliche Reihenfolge",
                   "giveaways": "Giveaways und Moderation",
                   "giveawayChannelId": "ID des Standard-Giveaway-Kanals",
                   "giveawayChannelIdDescription": "Auf dem Hauptserver. Gilt, wenn ein Auftrag keinen Kanal nennt.",

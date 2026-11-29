@@ -99,6 +99,7 @@ function ModelPicker({ usage, info, disabled }: { usage: NeoUsage; info: Info; d
         {usage.models.map((model) => {
           const locked = !model.allowed;
           const hint = [
+            model.featured ? t('elements.neo.models.featured', {}) : null,
             model.description,
             usage.mode === 'all' && model.multiplier > 1
               ? t('elements.neo.models.multiplier', { multiplier: model.multiplier })

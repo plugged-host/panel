@@ -271,6 +271,7 @@ pub fn catalog(neo: &AppSettingsNeo, plan: NeoPlan) -> (Vec<Model>, Option<Strin
             allowed: provider.access.allows(plan),
             limited: false,
             multiplier: provider.multiplier(),
+            featured: false,
             vision: provider.sees_images(),
             thinking: false,
             window: None,

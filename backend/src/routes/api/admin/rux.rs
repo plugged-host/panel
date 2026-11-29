@@ -69,8 +69,17 @@ mod status {
             };
             let config = config::load(&state).await?;
             let (neo, ai_source) = ai::providers(&state).await?;
-            let order_models = ai::chain_labels(&neo, Purpose::Order);
-            let check_models = ai::chain_labels(&neo, Purpose::Check);
+            // plugged.host: the models rux's settings put first
+            let order_models = ai::chain_labels(
+                &neo,
+                Purpose::Order,
+                ai::preferred(&state, Purpose::Order).await,
+            );
+            let check_models = ai::chain_labels(
+                &neo,
+                Purpose::Check,
+                ai::preferred(&state, Purpose::Check).await,
+            );
 
             let application_id = discord
                 .moderation_bot_token

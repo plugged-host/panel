@@ -303,6 +303,10 @@ Admin › Settings › AI › neo is one page in Pelican's order (`frontend/src/
 
 ### Status and test
 
+- `GET /api/admin/system/neo/models` (`settings.read`): `{source, models: [{slot, label,
+  access}]}`, the models neo and rux run on that can answer (the panel's, or noprofit.space's
+  while it runs neo, image models left out). *Model for Tickets* and rux's model fields pick from
+  it, so they list noprofit.space's models while it runs neo.
 - `GET /api/admin/system/neo/providers` (`settings.read`): per saved slot, whether it is usable,
   until when it is skipped after a failure, its tokens today (UTC) and its last error of the
   past day. The page shows it under the slot's title while the slot has no unsaved changes.
@@ -349,7 +353,8 @@ top-left corner (double-click resets); its size and whether it is open are remem
   waiting for approval as a card with its risk, its preview ("Show change"), Approve and Decline,
   and "Approve all (n)" when more than one waits. Notices are worded from their codes, with "Try
   again" on the last one while the chat is `error`, `limited` or `unlinked` (not after `refused`).
-- **The foot** has the model picker (only with two models or more: each with its description, its
+- **The foot** has the model picker (only with two models or more, in the order noprofit.space
+  sends them, with "Featured" on the ones it features: each with its description, its
   usage multiplier, its own limit, the membership it needs; a locked one leads to the membership
   page when memberships are sold), the usage bars of the windows that apply (the shared windows,
   or only the picked model's own in limits by model), images waiting to be sent (picked, pasted or

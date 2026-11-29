@@ -137,6 +137,7 @@ export const neoModelSchema = z.object({
   allowed: z.boolean(),
   limited: z.boolean(),
   multiplier: z.number(),
+  featured: z.boolean().default(false), // listed first in the picker, with a label
   vision: z.boolean(),
   thinking: z.boolean(),
   window: neoWindowSchema.nullable(),

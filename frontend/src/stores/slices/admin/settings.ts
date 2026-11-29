@@ -219,6 +219,7 @@ export const createSettingsSlice: StateCreator<AdminStore, [], [], SettingsSlice
   // plugged.host: what players may create, the deployment pause
   games: {
     createEnabled: false,
+    sortByPopularity: true,
     catalog: [],
     limitAllocations: 1,
     limitDatabases: 0,
@@ -396,6 +397,8 @@ export const createSettingsSlice: StateCreator<AdminStore, [], [], SettingsSlice
     messagesPerMinute: 6,
     maxSteps: 8,
     historyMinutes: 30,
+    orderModel: 0,
+    checkModel: 0,
     noprofitSecret: null,
   },
   devboxes: {

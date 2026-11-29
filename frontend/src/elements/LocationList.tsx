@@ -3,7 +3,7 @@
 // Transfer page draws its rows with the same classes.
 import { ReactNode } from 'react';
 import { z } from 'zod';
-import { useLocationPings } from '@/lib/locationPing.ts';
+import { sortByPing, useLocationPings } from '@/lib/locationPing.ts';
 import { serverCreateLocationSchema } from '@/lib/schemas/server/create.ts';
 import { useTranslations } from '@/providers/TranslationProvider.tsx';
 
@@ -25,7 +25,7 @@ export default function LocationList({ locations, selected, onSelect, badges, di
 
   return (
     <div className='theme-location-list'>
-      {locations.map((location) => (
+      {sortByPing(locations, pings, (location) => !(disabled?.(location) ?? false)).map((location) => (
         <button
           key={location.uuid}
           type='button'

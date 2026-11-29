@@ -1711,6 +1711,7 @@ const baseTranslations = defineTranslations({
         models: {
           multiplier: '{multiplier}x usage',
           ownLimit: 'Own usage limit',
+          featured: 'Featured',
         },
         history: {
           empty: 'No earlier chats here yet. When you start a new chat, the old one is kept here.',
@@ -4468,6 +4469,9 @@ const baseTranslations = defineTranslations({
                   createEnabled: 'Players Create Servers',
                   createEnabledDescription:
                     'Players can create servers themselves from the games, locations and plans offered, within their allowance.',
+                  sortByPopularity: 'Most Played Games First',
+                  sortByPopularityDescription:
+                    'The create page lists the games that run the most servers first; games with as many keep the catalog order. Off: the catalog order.',
                   allowResizing: 'Players Resize Servers',
                   allowResizingDescription:
                     "Owners can change their servers' CPU, memory and disk within their allowance, from the server settings.",
@@ -4768,6 +4772,13 @@ const baseTranslations = defineTranslations({
                   maxStepsDescription: 'How many model calls one order may take.',
                   historyMinutes: 'History',
                   historyMinutesDescription: 'Minutes an order remembers of the conversation before it.',
+                  orderModel: 'Model for Orders',
+                  orderModelDescription:
+                    'Tried first for what members ask rux to do. If it cannot answer, the usual order follows.',
+                  checkModel: 'Model for Checks',
+                  checkModelDescription:
+                    'Tried first for checking messages in watched channels. If it cannot answer, the models open to everyone follow.',
+                  modelUsual: 'The usual order',
                   giveaways: 'Giveaways and Moderation',
                   giveawayChannelId: 'Default Giveaway Channel ID',
                   giveawayChannelIdDescription: 'On the main server. Used when an order names no channel.',

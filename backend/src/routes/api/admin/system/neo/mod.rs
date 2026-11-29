@@ -4,6 +4,7 @@ use super::State;
 use shared::settings::neo::{NeoProvider, header_is_secret};
 use utoipa_axum::router::OpenApiRouter;
 
+mod models;
 mod providers;
 mod test;
 
@@ -45,6 +46,7 @@ fn excerpt(text: &str, provider: &NeoProvider) -> String {
 
 pub fn router(state: &State) -> OpenApiRouter<State> {
     OpenApiRouter::new()
+        .nest("/models", models::router(state))
         .nest("/providers", providers::router(state))
         .nest("/test", test::router(state))
         .with_state(state.clone())

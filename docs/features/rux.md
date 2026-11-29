@@ -124,6 +124,10 @@ cooldowns, daily counts and tool probes), called directly, so no neo limits appl
 - **Orders** try the premium models first (the ones neo opens only to members), then the others.
 - **Message checks** (watched channels, standing rules) never reach the premium models: when the
   other models cannot answer, the message is not checked.
+- **Model for Orders** and **Model for Checks** (`rux::order_model`, `rux::check_model`, 0: none)
+  put one slot first for each; if it cannot answer, the order above follows. A slot picked for
+  checks is used even when it is premium. Both are always the panel's settings, also while
+  noprofit.space keeps the rest, and the slots are those of the providers below.
 
 The providers are the panel's (Admin › Settings › neo), or, while noprofit.space runs neo (its neo
 secret is set), the ones noprofit.space runs neo on (`GET /api/v1/internal/neo/providers`, reused

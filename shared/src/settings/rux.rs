@@ -91,6 +91,11 @@ pub struct AppSettingsRux {
     pub max_steps: i32,
     /// How far back an order remembers the conversation.
     pub history_minutes: i32,
+    /// The model slot tried first for orders, and for the checks of members' messages; 0: the
+    /// usual order (orders: models not open to everyone first; checks: only models open to
+    /// everyone). Slots are neo's, noprofit.space's while it runs neo. Never kept by noprofit.space.
+    pub order_model: i32,
+    pub check_model: i32,
     /// The secret noprofit.space's rux routes are signed with; empty: the noprofit.space API
     /// secret. Stored encrypted, shown as a placeholder.
     #[serde(serialize_with = "super::noprofit::serialize_secret")]
@@ -135,6 +140,8 @@ impl Default for AppSettingsRux {
             messages_per_minute: 6,
             max_steps: 8,
             history_minutes: 30,
+            order_model: 0,
+            check_model: 0,
             noprofit_secret: None,
         }
     }
@@ -294,6 +301,10 @@ pub struct PayloadRux {
     max_steps: Option<i32>,
     #[garde(inner(range(min = 1, max = 1440)))]
     history_minutes: Option<i32>,
+    #[garde(inner(range(min = 0, max = 99)))]
+    order_model: Option<i32>,
+    #[garde(inner(range(min = 0, max = 99)))]
+    check_model: Option<i32>,
     #[garde(inner(inner(length(chars, max = 255))))]
     #[serde(default, with = "::serde_with::rust::double_option")]
     #[schema(value_type = Option<String>)]
@@ -534,7 +545,9 @@ impl PayloadRux {
             spam_emoji,
             messages_per_minute,
             max_steps,
-            history_minutes
+            history_minutes,
+            order_model,
+            check_model
         );
         macro_rules! set_checked {
             ($($field:ident),*) => {
@@ -654,7 +667,9 @@ impl SettingsSerializeExt for AppSettingsRux {
                 self.messages_per_minute.to_compact_string(),
             )
             .write_raw_setting("max_steps", self.max_steps.to_compact_string())
-            .write_raw_setting("history_minutes", self.history_minutes.to_compact_string()))
+            .write_raw_setting("history_minutes", self.history_minutes.to_compact_string())
+            .write_raw_setting("order_model", self.order_model.to_compact_string())
+            .write_raw_setting("check_model", self.check_model.to_compact_string()))
     }
 }
 
@@ -742,6 +757,8 @@ impl SettingsDeserializeExt for AppSettingsRuxDeserializer {
             messages_per_minute: read!(messages_per_minute),
             max_steps: read!(max_steps),
             history_minutes: read!(history_minutes),
+            order_model: read!(order_model),
+            check_model: read!(check_model),
             noprofit_secret,
         }))
     }
@@ -790,6 +807,8 @@ mod tests {
             messages_per_minute: None,
             max_steps: None,
             history_minutes: None,
+            order_model: None,
+            check_model: None,
             noprofit_secret: None,
         }
     }

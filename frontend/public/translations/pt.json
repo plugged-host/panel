@@ -1873,7 +1873,8 @@
         },
         "models": {
           "multiplier": "{multiplier}x de uso",
-          "ownLimit": "Limite de uso próprio"
+          "ownLimit": "Limite de uso próprio",
+          "featured": "Destaque"
         },
         "history": {
           "empty": "Ainda não há conversas anteriores aqui. Quando você começa uma nova conversa, a antiga fica guardada aqui.",

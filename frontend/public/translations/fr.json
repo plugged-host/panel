@@ -1873,7 +1873,8 @@
         },
         "models": {
           "multiplier": "Utilisation x{multiplier}",
-          "ownLimit": "Limite d'utilisation propre"
+          "ownLimit": "Limite d'utilisation propre",
+          "featured": "En vedette"
         },
         "history": {
           "empty": "Aucune discussion précédente pour l'instant. Quand vous commencez une nouvelle discussion, l'ancienne est conservée ici.",

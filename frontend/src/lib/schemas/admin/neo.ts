@@ -28,3 +28,15 @@ export const adminNeoProviderTestSchema = z.object({
   status: z.number().nullable(),
   error: z.string().nullable(),
 });
+
+// the models neo and rux run on (the panel's, or noprofit.space's while it runs neo), to pick one
+export const adminNeoModelsSchema = z.object({
+  source: z.enum(['panel', 'noprofit']),
+  models: z.array(
+    z.object({
+      slot: z.number(),
+      label: z.string(),
+      access: z.string(),
+    }),
+  ),
+});

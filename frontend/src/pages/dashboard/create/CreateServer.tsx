@@ -25,7 +25,7 @@ import ResourceView from '@/elements/ResourceView.tsx';
 import Text from '@/elements/typography/Text.tsx';
 import { bytesToString, mbToBytes } from '@/lib/format/size.ts';
 import { formatDateTime } from '@/lib/format/time.ts';
-import { closestLocation, useLocationPings } from '@/lib/locationPing.ts';
+import { closestLocation, sortByPing, useLocationPings } from '@/lib/locationPing.ts';
 import { queryKeys } from '@/lib/queryKeys.ts';
 import { randomWord } from '@/lib/randomWord.ts';
 import { serverCreateLocationSchema, serverCreateOptionsSchema } from '@/lib/schemas/server/create.ts';
@@ -479,7 +479,7 @@ function CreateServerForm({ options }: { options: Options }) {
             </Text>
           ) : (
             <div className='theme-choice-grid theme-choice-grid-3'>
-              {locations.map((option) => {
+              {sortByPing(locations, pings, (option) => option.available).map((option) => {
                 // a location that cannot take the server (full, no room) is dimmed and cannot be
                 // picked; a locked one shows how to open it
                 const disabled = !option.available;

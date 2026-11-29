@@ -81,6 +81,23 @@ export function useLocationPings(locations: { uuid: string; probes: string[] }[]
   return pings;
 }
 
+/**
+ * The locations by the visitor's ping, closest first. Those that cannot be picked (`usable` false:
+ * full, no room) go last; locations without a ping yet keep their order after the timed ones.
+ */
+export function sortByPing<T extends { uuid: string }>(
+  locations: T[],
+  pings: Record<string, number>,
+  usable: (location: T) => boolean = () => true,
+): T[] {
+  const rank = (location: T) => [usable(location) ? 0 : 1, pings[location.uuid] ?? Number.POSITIVE_INFINITY];
+
+  return locations
+    .map((location, index) => ({ location, index, rank: rank(location) }))
+    .sort((a, b) => a.rank[0] - b.rank[0] || a.rank[1] - b.rank[1] || a.index - b.index)
+    .map(({ location }) => location);
+}
+
 /** The closest location that can take the server now, or null before any has a ping. */
 export function closestLocation(
   locations: { uuid: string; unlocked: boolean; available: boolean }[],

@@ -406,6 +406,7 @@ export const adminSettingsGameSchema = z.object({
 
 export const adminSettingsGamesSchema = z.object({
   createEnabled: z.boolean(),
+  sortByPopularity: z.boolean(), // plugged.host
   catalog: z.array(adminSettingsGameSchema).max(100),
   limitAllocations: z.number().int().min(1).max(100),
   limitDatabases: z.number().int().min(0).max(100),
@@ -562,6 +563,9 @@ export const adminSettingsRuxSchema = z.object({
   messagesPerMinute: z.number().int().min(1).max(120),
   maxSteps: z.number().int().min(2).max(30),
   historyMinutes: z.number().int().min(1).max(1440),
+  // plugged.host: the model slots tried first for orders and checks, 0: the usual order
+  orderModel: z.number().int().min(0).max(99),
+  checkModel: z.number().int().min(0).max(99),
   // noprofit.space's secrets are 32 characters at least
   noprofitSecret: z.union([z.literal(''), z.string().min(32).max(255)]),
 });

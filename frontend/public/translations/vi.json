@@ -1873,7 +1873,8 @@
         },
         "models": {
           "multiplier": "{multiplier}x mức sử dụng",
-          "ownLimit": "Giới hạn sử dụng riêng"
+          "ownLimit": "Giới hạn sử dụng riêng",
+          "featured": "Nổi bật"
         },
         "history": {
           "empty": "Chưa có cuộc trò chuyện nào trước đây. Khi bạn bắt đầu cuộc trò chuyện mới, cuộc trò chuyện cũ sẽ được lưu ở đây.",

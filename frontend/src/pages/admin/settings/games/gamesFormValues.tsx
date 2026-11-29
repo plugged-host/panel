@@ -10,6 +10,7 @@ type GamesFormValues = z.infer<typeof adminSettingsGamesSchema>;
 
 export const gamesEmptyFormValues: GamesFormValues = {
   createEnabled: false,
+  sortByPopularity: true,
   catalog: [],
   limitAllocations: 1,
   limitDatabases: 0,
@@ -52,6 +53,12 @@ export function useGamesFormFields(
       name: 'createEnabled',
       label: t(`${page}.createEnabled`, {}),
       description: t(`${page}.createEnabledDescription`, {}),
+    },
+    {
+      type: 'switch',
+      name: 'sortByPopularity',
+      label: t(`${page}.sortByPopularity`, {}),
+      description: t(`${page}.sortByPopularityDescription`, {}),
     },
     {
       type: 'switch',

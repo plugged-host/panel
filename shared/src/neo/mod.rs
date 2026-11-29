@@ -83,6 +83,8 @@ pub struct Model {
     /// It has a window of its own (noprofit.space's limits mode `models`).
     pub limited: bool,
     pub multiplier: i64,
+    /// Listed first in the picker, with a Featured label (noprofit.space's model settings).
+    pub featured: bool,
     pub vision: bool,
     pub thinking: bool,
     pub window: Option<Window>,

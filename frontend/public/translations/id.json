@@ -1873,7 +1873,8 @@
         },
         "models": {
           "multiplier": "penggunaan {multiplier}x",
-          "ownLimit": "Batas penggunaan tersendiri"
+          "ownLimit": "Batas penggunaan tersendiri",
+          "featured": "Unggulan"
         },
         "history": {
           "empty": "Belum ada obrolan sebelumnya di sini. Saat Anda memulai obrolan baru, obrolan lama disimpan di sini.",
