@@ -1,7 +1,6 @@
-// plugged.host: "Build your server" on the Paid page: the player picks CPU threads, memory and storage, the location, then the create page's order fields; the price follows from the per-unit prices and is paid with noprofit.space Funds, or the size goes to support as a ticket (docs/features/dedicated.md)
+// plugged.host: the create page with Paid (dedicated) picked: the create page's sections in its order (details, game, software, location, resources, EULA, the deploy row), with the dedicated locations, CPU threads, memory and storage picked from lists that say what each adds to the price, and the price paid with noprofit.space Funds, or the size sent to support as a ticket (docs/features/dedicated.md)
 import { faDiceFive, faGamepad } from '@fortawesome/free-solid-svg-icons';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
-import { Slider } from '@mantine/core';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { ReactNode, useState } from 'react';
 import { useNavigate } from 'react-router';
@@ -17,6 +16,7 @@ import TitleCard from '@/elements/data-display/TitleCard.tsx';
 import Spinner from '@/elements/feedback/Spinner.tsx';
 import Checkbox from '@/elements/input/Checkbox.tsx';
 import Choice from '@/elements/input/Choice.tsx';
+import Select from '@/elements/input/Select.tsx';
 import TextInput from '@/elements/input/TextInput.tsx';
 import Tooltip from '@/elements/overlays/Tooltip.tsx';
 import Text from '@/elements/typography/Text.tsx';
@@ -30,6 +30,7 @@ import {
   paidPrice,
   smallestSize,
   UnitPrice,
+  unitPrice,
   unitSteps,
 } from '@/lib/paidPricing.ts';
 import { queryKeys } from '@/lib/queryKeys.ts';
@@ -59,8 +60,8 @@ function fits(location: DedicatedLocation, size: PaidSize): boolean {
   );
 }
 
-/** One resource: its name and the size picked, a slider over the sizes offered, and its price per unit. */
-function ResourceSlider({
+/** One resource: a list of the sizes offered, each with what it adds to the monthly price, and its price per unit under it. */
+function ResourceSelect({
   resource,
   unit,
   value,
@@ -72,12 +73,21 @@ function ResourceSlider({
   onChange: (value: number) => void;
 }) {
   const { t, language } = useTranslations();
-  const steps = unitSteps(unit);
-  const last = steps[steps.length - 1] ?? unit.min;
-  const amount =
+  const amount = (units: number) =>
     resource === 'threads'
-      ? t(value === 1 ? `${page}.build.threadOne` : `${page}.build.threadsValue`, { threads: String(value) })
-      : t(`${page}.build.gb`, { gb: String(value) });
+      ? t(units === 1 ? `${page}.build.threadOne` : `${page}.build.threadsValue`, { threads: String(units) })
+      : t(`${page}.build.gb`, { gb: String(units) });
+  const data = unitSteps(unit).map((units) => {
+    const cents = unitPrice(unit, units);
+
+    return {
+      value: String(units),
+      label: t(`${page}.build.option`, {
+        size: amount(units),
+        price: cents > 0 ? formatEuro(cents, language) : t(`${page}.build.included`, {}),
+      }),
+    };
+  });
 
   const notes = [
     t(resource === 'threads' ? `${page}.build.perThread` : `${page}.build.perGb`, {
@@ -88,25 +98,15 @@ function ResourceSlider({
   ].filter(Boolean);
 
   return (
-    <div className='flex flex-col gap-2'>
-      <div className='flex items-baseline justify-between gap-3'>
-        <span className='font-semibold'>{t(`${page}.build.${resource}`, {})}</span>
-        <span className='font-semibold'>{amount}</span>
-      </div>
-      <Slider
-        min={unit.min}
-        max={last}
-        step={Math.max(unit.step, 1)}
-        value={value}
-        onChange={onChange}
-        label={null}
-        disabled={steps.length < 2}
-        aria-label={t(`${page}.build.${resource}`, {})}
-      />
-      <Text size='sm' c='dimmed'>
-        {notes.join(' · ')}
-      </Text>
-    </div>
+    <Select
+      label={t(`${page}.build.${resource}`, {})}
+      required
+      data={data}
+      value={String(value)}
+      onChange={(picked) => picked && onChange(Number(picked))}
+      description={notes.join(' · ')}
+      inputWrapperOrder={['label', 'input', 'description']}
+    />
   );
 }
 
@@ -115,7 +115,10 @@ export default function PaidBuilder({
   locations,
   selfService,
   productName,
+  kindPicker,
 }: {
+  /** The create page's Free / Paid choice, shown first. */
+  kindPicker?: ReactNode;
   pricing: Pricing;
   locations: DedicatedLocation[];
   /** Ordered here and paid with Funds; otherwise sent to support. */
@@ -255,66 +258,8 @@ export default function PaidBuilder({
   };
 
   return (
-    <div className='flex flex-col gap-6'>
-      <TitleCard title={t(`${page}.build.title`, {})} description={t(`${page}.build.description`, {})}>
-        <div className='flex flex-col gap-6'>
-          <ResourceSlider
-            resource='threads'
-            unit={pricing.cpu}
-            value={size.threads}
-            onChange={(value) => setResource('threads', value)}
-          />
-          <ResourceSlider
-            resource='memory'
-            unit={pricing.memory}
-            value={size.memory}
-            onChange={(value) => setResource('memory', value)}
-          />
-          <ResourceSlider
-            resource='disk'
-            unit={pricing.disk}
-            value={size.disk}
-            onChange={(value) => setResource('disk', value)}
-          />
-          <Text size='sm' c='dimmed'>
-            {t(`${page}.build.diskShared`, {})}
-          </Text>
-        </div>
-      </TitleCard>
-
-      <TitleCard title={t(`${create}.location`, {})}>
-        {locations.length === 0 ? (
-          <Text size='sm' c='dimmed'>
-            {t(`${page}.build.noLocations`, {})}
-          </Text>
-        ) : (
-          <div className='theme-choice-grid theme-choice-grid-3'>
-            {locations.map((option) => {
-              const room = fits(option, size);
-
-              return (
-                <Choice
-                  key={option.uuid}
-                  radio
-                  disabled={!room}
-                  selected={option.uuid === location?.uuid}
-                  onSelect={() => setLocationUuid(option.uuid)}
-                  media={
-                    option.flag ? (
-                      <span className='theme-choice-flag' aria-hidden>
-                        <img src={`/flags/${option.flag}.svg`} alt='' loading='lazy' />
-                      </span>
-                    ) : undefined
-                  }
-                >
-                  <span className='theme-choice-title'>{option.name}</span>
-                  {!room && <span className='theme-choice-text'>{t(`${page}.build.soldOut`, {})}</span>}
-                </Choice>
-              );
-            })}
-          </div>
-        )}
-      </TitleCard>
+    <div className='theme-create-page'>
+      {kindPicker}
 
       <TitleCard title={t(`${create}.details`, {})}>
         <TextInput
@@ -387,6 +332,68 @@ export default function PaidBuilder({
         </TitleCard>
       )}
 
+      <TitleCard title={t(`${create}.location`, {})}>
+        {locations.length === 0 ? (
+          <Text size='sm' c='dimmed'>
+            {t(`${page}.build.noLocations`, {})}
+          </Text>
+        ) : (
+          <div className='theme-choice-grid theme-choice-grid-3'>
+            {locations.map((option) => {
+              const room = fits(option, size);
+
+              return (
+                <Choice
+                  key={option.uuid}
+                  radio
+                  disabled={!room}
+                  selected={option.uuid === location?.uuid}
+                  onSelect={() => setLocationUuid(option.uuid)}
+                  media={
+                    option.flag ? (
+                      <span className='theme-choice-flag' aria-hidden>
+                        <img src={`/flags/${option.flag}.svg`} alt='' loading='lazy' />
+                      </span>
+                    ) : undefined
+                  }
+                >
+                  <span className='theme-choice-title'>{option.name}</span>
+                  {!room && <span className='theme-choice-text'>{t(`${page}.build.soldOut`, {})}</span>}
+                </Choice>
+              );
+            })}
+          </div>
+        )}
+      </TitleCard>
+
+      <TitleCard title={t(`${create}.resources`, {})} description={t(`${page}.build.description`, {})}>
+        <div className='flex flex-col gap-4'>
+          <div className='grid grid-cols-1 gap-6 sm:grid-cols-3'>
+            <ResourceSelect
+              resource='threads'
+              unit={pricing.cpu}
+              value={size.threads}
+              onChange={(value) => setResource('threads', value)}
+            />
+            <ResourceSelect
+              resource='memory'
+              unit={pricing.memory}
+              value={size.memory}
+              onChange={(value) => setResource('memory', value)}
+            />
+            <ResourceSelect
+              resource='disk'
+              unit={pricing.disk}
+              value={size.disk}
+              onChange={(value) => setResource('disk', value)}
+            />
+          </div>
+          <Text size='sm' c='dimmed'>
+            {t(`${page}.build.diskShared`, {})}
+          </Text>
+        </div>
+      </TitleCard>
+
       {game?.eula && (
         <TitleCard title={t(`${create}.eula`, {})}>
           <Checkbox
@@ -398,49 +405,40 @@ export default function PaidBuilder({
         </TitleCard>
       )}
 
-      {/* the summary: the size and its price, the Funds, what is left or missing, and how renewal works */}
-      <section className='theme-eco-card'>
-        <div className='flex flex-col gap-1'>
-          <h3 className='theme-eco-heading'>{sizeText}</h3>
-          <span className='theme-eco-value'>{t(`${page}.perMonth`, { price: priceText })}</span>
-        </div>
-        <div className='flex flex-col items-start gap-2'>
+      {/* the create page's deploy row: the size, its price and the Funds on the left, the one button on the right */}
+      <div className='theme-deploy'>
+        <div className='theme-deploy-summary'>
+          <span>
+            {sizeText} · {t(`${page}.perMonth`, { price: priceText })}
+          </span>
           {selfService && (
             <>
-              <p className='theme-eco-text'>
+              <span>
                 {funds === null
                   ? t(`${page}.modal.fundsLoading`, {})
                   : t(`${page}.modal.funds`, { funds: formatEuro(funds, language) })}
-              </p>
+              </span>
               {funds !== null && !short && (
-                <p className='theme-eco-text'>
-                  {t(`${page}.modal.left`, { rest: formatEuro(funds - price, language) })}
-                </p>
+                <span>{t(`${page}.modal.left`, { rest: formatEuro(funds - price, language) })}</span>
               )}
-              {short && (
-                <>
-                  <p className='theme-eco-text'>
-                    {t(`${page}.modal.short`, { missing: formatEuro(price - (funds ?? 0), language) })}
-                  </p>
-                  <AddFundsLink />
-                </>
-              )}
-              <p className='theme-eco-text'>{t(`${page}.modal.renewal`, {})}</p>
+              <span>{t(`${page}.modal.renewal`, {})}</span>
             </>
           )}
-          <Tooltip label={reason} disabled={!reason}>
-            <span>
-              <Button
-                disabled={!!reason || (selfService && funds === null) || options.isLoading}
-                loading={loading}
-                onClick={submit}
-              >
-                {selfService ? t(`${page}.modal.pay`, { price: priceText }) : t(`${page}.order`, {})}
-              </Button>
-            </span>
-          </Tooltip>
+          {reason && <span className='theme-deploy-reason'>{reason}</span>}
+          {short && <AddFundsLink />}
         </div>
-      </section>
+        <Tooltip label={reason} disabled={!reason}>
+          <span>
+            <Button
+              disabled={!!reason || (selfService && funds === null) || options.isLoading}
+              loading={loading}
+              onClick={submit}
+            >
+              {selfService ? t(`${page}.modal.pay`, { price: priceText }) : t(`${page}.order`, {})}
+            </Button>
+          </span>
+        </Tooltip>
+      </div>
     </div>
   );
 }

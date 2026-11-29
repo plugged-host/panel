@@ -368,6 +368,7 @@ pub async fn locations_for(
         LEFT JOIN node_telemetry telemetry ON telemetry.node_uuid = nodes.uuid
         WHERE locations.public
         GROUP BY locations.uuid
+        HAVING COUNT(nodes.uuid) FILTER (WHERE nodes.role = 'game') > 0
         ORDER BY locations.sort, locations.name
         "#,
     )

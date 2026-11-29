@@ -2071,7 +2071,13 @@ const baseTranslations = defineTranslations({
           title: 'Create server',
           subtitle: 'Choose your setup, then create the server.',
           button: 'Create server',
-          paidButton: 'Get a paid server', // plugged.host: docs/features/dedicated.md
+          // plugged.host: Free or Paid first on the page while Paid is on sale (docs/features/dedicated.md)
+          kind: {
+            title: 'Server type',
+            free: 'Free',
+            freeText: 'Uses your free allowance.',
+            paid: '{name} (dedicated)',
+          },
           disabled: 'Creating servers is turned off.',
           noPlan: 'Your account has no plan to create servers with.',
           nothingOffered: 'There are no games you can deploy right now. Please contact the panel admin.',
@@ -2178,6 +2184,8 @@ const baseTranslations = defineTranslations({
             soldOut: 'Sold out at this size',
             noLocations: 'No location has paid servers right now.',
             noPrice: 'This size has no price yet.',
+            option: '{size} · {price}',
+            included: 'included',
           },
           order: 'Order through support',
           orderSubject: '{name} order: {size}',

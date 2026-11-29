@@ -2221,7 +2221,12 @@
           "title": "Create server",
           "subtitle": "Choose your setup, then create the server.",
           "button": "Create server",
-          "paidButton": "Get a paid server",
+          "kind": {
+            "title": "Server type",
+            "free": "Free",
+            "freeText": "Uses your free allowance.",
+            "paid": "{name} (dedicated)"
+          },
           "disabled": "Creating servers is turned off.",
           "noPlan": "Your account has no plan to create servers with.",
           "nothingOffered": "There are no games you can deploy right now. Please contact the panel admin.",
@@ -2319,7 +2324,9 @@
             "diskShared": "CPU threads and memory are your server's alone. Storage is shared with the node, like on every server.",
             "soldOut": "Sold out at this size",
             "noLocations": "No location has paid servers right now.",
-            "noPrice": "This size has no price yet."
+            "noPrice": "This size has no price yet.",
+            "option": "{size} · {price}",
+            "included": "included"
           },
           "order": "Order through support",
           "orderSubject": "{name} order: {size}",

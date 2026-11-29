@@ -73,3 +73,8 @@ export function formatUnitEuro(tenThousandths: number, locale: string): string {
     maximumFractionDigits: 4,
   }).format(tenThousandths / 10_000);
 }
+
+/** What `units` of one resource add to the monthly price in euro cents, rounded on their own (the size lists). */
+export function unitPrice(unit: UnitPrice, units: number): number {
+  return Math.floor((micros(unit, units) + 5_000) / 10_000);
+}

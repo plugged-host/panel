@@ -23,7 +23,7 @@ Code: `shared/src/ads.rs` (zones, unit documents, who sees ads, in-game messages
 | `everyone` | everybody else, admins included | all |
 
 In-game messages skip only accounts with the second membership running, whatever the audience:
-Plus members get them like free accounts (since 3.0.6).
+Plus members get them like free accounts (since 3.0.6). Paid servers never get them (since 3.2.3).
 
 Admin pages never show ads. Dashboard pages and server pages each have their own switch.
 
@@ -187,7 +187,7 @@ The console never asks while "Not on the Console" is on, and a parked server's p
 
 With **In-Game Messages** on, whatever Show Ads says, the `send_in_game_ads` task (every minute, at
 second 30) sends `say <message>` to running servers of eggs with the `eula` feature (Minecraft)
-whose owner is neither an admin nor has the second membership (the first membership, Plus from the
+that are not paid servers (`servers.dedicated`) and whose owner is neither an admin nor has the second membership (the first membership, Plus from the
 bundle included, gets it). Each server gets it once per `in_game_interval` minutes, spread by its id over
 the interval so a node never gets them all at once. The default message is "This server is hosted
 on" and the panel's name.

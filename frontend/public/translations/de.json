@@ -2221,7 +2221,12 @@
           "title": "Server erstellen",
           "subtitle": "Wähle deine Konfiguration und erstelle den Server.",
           "button": "Server erstellen",
-          "paidButton": "Bezahlten Server holen",
+          "kind": {
+            "title": "Servertyp",
+            "free": "Kostenlos",
+            "freeText": "Nutzt dein kostenloses Kontingent.",
+            "paid": "{name} (dediziert)"
+          },
           "disabled": "Das Erstellen von Servern ist ausgeschaltet.",
           "noPlan": "Dein Konto hat kein Paket, um Server zu erstellen.",
           "nothingOffered": "Es gibt derzeit keine Spiele, die du erstellen kannst. Bitte wende dich an einen Panel Admin.",
@@ -2319,7 +2324,9 @@
             "diskShared": "CPU-Threads und Arbeitsspeicher gehören nur deinem Server. Den Speicherplatz teilt er sich mit dem Node, wie jeder Server.",
             "soldOut": "In dieser Größe ausverkauft",
             "noLocations": "Gerade hat kein Standort bezahlte Server.",
-            "noPrice": "Für diese Größe gibt es noch keinen Preis."
+            "noPrice": "Für diese Größe gibt es noch keinen Preis.",
+            "option": "{size} · {price}",
+            "included": "inklusive"
           },
           "order": "Über den Support bestellen",
           "orderSubject": "{name}-Bestellung: {size}",

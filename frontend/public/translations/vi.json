@@ -2222,7 +2222,12 @@
           "title": "Tạo máy chủ",
           "subtitle": "Chọn cấu hình của bạn, rồi tạo máy chủ.",
           "button": "Tạo máy chủ",
-          "paidButton": "Lấy máy chủ trả phí",
+          "kind": {
+            "title": "Loại máy chủ",
+            "free": "Miễn phí",
+            "freeText": "Dùng hạn mức miễn phí của bạn.",
+            "paid": "{name} (chuyên dụng)"
+          },
           "disabled": "Tính năng tạo máy chủ đang bị tắt.",
           "noPlan": "Tài khoản của bạn không có gói nào để tạo máy chủ.",
           "nothingOffered": "Hiện không có game nào bạn có thể triển khai. Vui lòng liên hệ quản trị viên panel.",
@@ -2320,7 +2325,9 @@
             "diskShared": "Luồng CPU và bộ nhớ chỉ dành riêng cho máy chủ của bạn. Lưu trữ được dùng chung với node, như mọi máy chủ khác.",
             "soldOut": "Hết hàng với cấu hình này",
             "noLocations": "Hiện không có vị trí nào có máy chủ trả phí.",
-            "noPrice": "Cấu hình này chưa có giá."
+            "noPrice": "Cấu hình này chưa có giá.",
+            "option": "{size} · {price}",
+            "included": "đã bao gồm"
           },
           "order": "Đặt qua hỗ trợ",
           "orderSubject": "Đơn {name}: {size}",

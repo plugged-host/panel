@@ -539,6 +539,7 @@ pub async fn send_in_game(state: &crate::State) -> Result<(), anyhow::Error> {
         JOIN users ON users.uuid = servers.owner_uuid
         WHERE servers.status IS NULL
             AND NOT servers.suspended
+            AND NOT servers.dedicated
             AND servers.destination_node_uuid IS NULL
             AND (servers.limbo_state IS NULL OR servers.limbo_state = 'stopped')
             AND 'eula' = ANY(nest_eggs.features)

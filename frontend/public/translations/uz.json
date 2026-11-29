@@ -2222,7 +2222,12 @@
           "title": "Server yaratish",
           "subtitle": "Sozlamalarni tanlang, soʻng serverni yarating.",
           "button": "Server yaratish",
-          "paidButton": "Pullik server olish",
+          "kind": {
+            "title": "Server turi",
+            "free": "Bepul",
+            "freeText": "Bepul limitingizdan foydalanadi.",
+            "paid": "{name} (ajratilgan)"
+          },
           "disabled": "Server yaratish oʻchirilgan.",
           "noPlan": "Hisobingizda server yaratish uchun tarif yoʻq.",
           "nothingOffered": "Hozir joylashtira oladigan oʻyinlar yoʻq. Iltimos, panel administratoriga murojaat qiling.",
@@ -2320,7 +2325,9 @@
             "diskShared": "CPU oqimlari va xotira faqat serveringizga tegishli. Saqlash joyi esa har bir serverdagi kabi node bilan umumiy.",
             "soldOut": "Bu hajmda tugagan",
             "noLocations": "Hozircha hech bir joylashuvda pullik serverlar yoʻq.",
-            "noPrice": "Bu hajm uchun hali narx yoʻq."
+            "noPrice": "Bu hajm uchun hali narx yoʻq.",
+            "option": "{size} · {price}",
+            "included": "kiritilgan"
           },
           "order": "Qo'llab-quvvatlash orqali buyurtma berish",
           "orderSubject": "{name} buyurtmasi: {size}",

@@ -1,7 +1,7 @@
 // plugged.host: the start queue's and the waiting room's line about Paid, whose servers never wait (docs/features/dedicated.md)
 import usePaidOffer from './usePaidOffer.ts';
 
-const PATH = '/account/dedicated';
+const PATH = '/create?paid=1';
 
 /** `leave` takes the page away (the queue); without it the link opens in a new tab (the waiting room holds the page). */
 export default function PaidWaitLine({ leave }: { leave?: (path: string) => void }) {

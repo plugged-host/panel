@@ -2222,7 +2222,12 @@
           "title": "Buat server",
           "subtitle": "Pilih konfigurasi Anda, lalu buat server.",
           "button": "Buat server",
-          "paidButton": "Dapatkan server berbayar",
+          "kind": {
+            "title": "Jenis server",
+            "free": "Gratis",
+            "freeText": "Memakai jatah gratis kamu.",
+            "paid": "{name} (dedicated)"
+          },
           "disabled": "Pembuatan server dinonaktifkan.",
           "noPlan": "Akun Anda tidak memiliki paket untuk membuat server.",
           "nothingOffered": "Saat ini tidak ada game yang bisa Anda deploy. Silakan hubungi admin panel.",
@@ -2320,7 +2325,9 @@
             "diskShared": "Thread CPU dan memori hanya milik servermu. Penyimpanan dibagi dengan node, seperti pada setiap server.",
             "soldOut": "Habis untuk ukuran ini",
             "noLocations": "Saat ini tidak ada lokasi dengan server berbayar.",
-            "noPrice": "Ukuran ini belum punya harga."
+            "noPrice": "Ukuran ini belum punya harga.",
+            "option": "{size} · {price}",
+            "included": "termasuk"
           },
           "order": "Pesan lewat dukungan",
           "orderSubject": "Pesanan {name}: {size}",

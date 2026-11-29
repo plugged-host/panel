@@ -2222,7 +2222,12 @@
           "title": "Sunucu oluştur",
           "subtitle": "Yapılandırmanızı seçin, ardından sunucunuzu oluşturun.",
           "button": "Sunucu oluştur",
-          "paidButton": "Ücretli sunucu al",
+          "kind": {
+            "title": "Sunucu türü",
+            "free": "Ücretsiz",
+            "freeText": "Ücretsiz kotanı kullanır.",
+            "paid": "{name} (ayrılmış)"
+          },
           "disabled": "Sunucu oluşturma kapalı.",
           "noPlan": "Hesabınızın sunucu oluşturabileceği bir planı yok.",
           "nothingOffered": "Şu anda oluşturabileceğiniz bir oyun yok. Lütfen panel yöneticisiyle iletişime geçin.",
@@ -2320,7 +2325,9 @@
             "diskShared": "CPU iş parçacıkları ve bellek yalnızca sunucuna aittir. Depolama, her sunucuda olduğu gibi düğümle paylaşılır.",
             "soldOut": "Bu boyutta tükendi",
             "noLocations": "Şu anda hiçbir konumda ücretli sunucu yok.",
-            "noPrice": "Bu boyutun henüz fiyatı yok."
+            "noPrice": "Bu boyutun henüz fiyatı yok.",
+            "option": "{size} · {price}",
+            "included": "dahil"
           },
           "order": "Destek üzerinden sipariş ver",
           "orderSubject": "{name} siparişi: {size}",

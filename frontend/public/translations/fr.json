@@ -2222,7 +2222,12 @@
           "title": "Créer un serveur",
           "subtitle": "Choisissez votre configuration, puis créez le serveur.",
           "button": "Créer un serveur",
-          "paidButton": "Obtenir un serveur payant",
+          "kind": {
+            "title": "Type de serveur",
+            "free": "Gratuit",
+            "freeText": "Utilise ton quota gratuit.",
+            "paid": "{name} (dédié)"
+          },
           "disabled": "La création de serveurs est désactivée.",
           "noPlan": "Votre compte n'a aucune offre permettant de créer des serveurs.",
           "nothingOffered": "Aucun jeu ne peut être déployé pour le moment. Veuillez contacter l'administrateur du panel.",
@@ -2320,7 +2325,9 @@
             "diskShared": "Les threads CPU et la mémoire sont réservés à ton serveur. Le stockage est partagé avec le node, comme pour tout serveur.",
             "soldOut": "Épuisé pour cette taille",
             "noLocations": "Aucun emplacement ne propose de serveurs payants pour le moment.",
-            "noPrice": "Cette taille n'a pas encore de prix."
+            "noPrice": "Cette taille n'a pas encore de prix.",
+            "option": "{size} · {price}",
+            "included": "inclus"
           },
           "order": "Commander via le support",
           "orderSubject": "Commande {name} : {size}",

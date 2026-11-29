@@ -1,15 +1,18 @@
 // plugged.host: a player creating a server, laid out like the Pelican panel's create page: Details,
-// Game, Location, Resources, the EULA for Minecraft, then the deploy row (docs/features/create-server.md)
+// Game, Location, Resources, the EULA for Minecraft, then the deploy row (docs/features/create-server.md).
+// While Paid is on sale, Free or Paid (dedicated) comes first; Paid (`?paid=1`) shows the same page with
+// the dedicated locations and a priced size (PaidBuilder.tsx, docs/features/dedicated.md)
 import { faCircleInfo, faDiceFive, faGamepad } from '@fortawesome/free-solid-svg-icons';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { Loader, Button as MantineButton } from '@mantine/core';
 import { useDebouncedValue, useHotkeys } from '@mantine/hooks';
 import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ReactNode, useEffect, useState } from 'react';
-import { Link, useNavigate } from 'react-router';
+import { Link, useNavigate, useSearchParams } from 'react-router';
 import { z } from 'zod';
 import { httpErrorToHuman } from '@/api/axios.ts';
 import createServer from '@/api/server/createServer.ts';
+import getDedicatedOptions from '@/api/server/getDedicatedOptions.ts';
 import getServerCreateOptions from '@/api/server/getServerCreateOptions.ts';
 import { AdPageSlot } from '@/elements/ads/AdPlacements.tsx';
 import ActionIcon from '@/elements/buttons/ActionIcon.tsx';
@@ -30,6 +33,7 @@ import { queryKeys } from '@/lib/queryKeys.ts';
 import { randomWord } from '@/lib/randomWord.ts';
 import { serverCreateLocationSchema, serverCreateOptionsSchema } from '@/lib/schemas/server/create.ts';
 import { standingLevelKey } from '@/lib/standing.ts';
+import PaidBuilder from '@/pages/dashboard/dedicated/PaidBuilder.tsx';
 import usePaidOffer from '@/pages/dashboard/dedicated/usePaidOffer.ts';
 import { SETUP_PATH } from '@/pages/server/minecraft/setup/useMinecraftSetup.ts';
 import { useResource } from '@/plugins/resource/useResource.ts';
@@ -123,33 +127,64 @@ function isAmount(value: Amount): value is number {
   return typeof value === 'number' && Number.isInteger(value) && value >= 1;
 }
 
-/** The paid plans live on their own page; one line points there (docs/features/dedicated.md). */
-function PaidCard({ offered }: { offered: boolean }) {
+/** Free or Paid (dedicated), first on the page while Paid is on sale; Paid is `?paid=1` (docs/features/dedicated.md). */
+function KindPicker({ paid, onPick }: { paid: boolean; onPick: (paid: boolean) => void }) {
   const { t } = useTranslations();
-  const navigate = useNavigate();
-  const paid = usePaidOffer();
+  const offer = usePaidOffer();
 
-  if (!offered || !paid.offered) {
+  if (!offer.offered) {
     return null;
   }
 
   return (
-    <section className='theme-eco-card'>
-      <div className='theme-row'>
-        <div className='flex min-w-0 flex-col gap-1'>
-          <h3 className='theme-eco-heading'>{paid.name}</h3>
-          <p className='theme-row-body'>{t('pages.account.dedicated.upsell.card', {})}</p>
-          {paid.from && (
-            <p className='theme-row-body'>{t('pages.account.dedicated.upsell.from', { price: paid.from })}</p>
+    <TitleCard title={t(`${page}.kind.title`, {})}>
+      <div className='theme-choice-grid theme-choice-grid-3'>
+        <Choice radio selected={!paid} onSelect={() => onPick(false)}>
+          <span className='theme-choice-title'>{t(`${page}.kind.free`, {})}</span>
+          <span className='theme-choice-text'>{t(`${page}.kind.freeText`, {})}</span>
+        </Choice>
+        <Choice radio selected={paid} onSelect={() => onPick(true)}>
+          <span className='theme-choice-title'>{t(`${page}.kind.paid`, { name: offer.name })}</span>
+          <span className='theme-choice-text'>{t('pages.account.dedicated.upsell.card', {})}</span>
+          {offer.from && (
+            <span className='theme-choice-meta'>{t('pages.account.dedicated.upsell.from', { price: offer.from })}</span>
           )}
-        </div>
-        <div className='theme-row-action sm:justify-end'>
-          <Button variant='default' onClick={() => navigate('/account/dedicated')}>
-            {t('pages.account.dedicated.upsell.build', {})}
-          </Button>
-        </div>
+        </Choice>
       </div>
-    </section>
+    </TitleCard>
+  );
+}
+
+/** The page with Paid picked: the dedicated locations and prices, then PaidBuilder. */
+function PaidCreate({ kindPicker }: { kindPicker: ReactNode }) {
+  const { t } = useTranslations();
+  const name = useGlobalStore((state) => state.settings.games?.dedicatedName) || 'Paid';
+  const resource = useResource({
+    queryKey: queryKeys.user.servers.dedicated(),
+    queryFn: getDedicatedOptions,
+  });
+
+  return (
+    <AccountContentContainer title={t(`${page}.title`, {})} subtitle={t(`${page}.subtitle`, {})}>
+      <ResourceView resource={resource}>
+        {({ pricing, locations, selfService }) =>
+          pricing ? (
+            <PaidBuilder
+              kindPicker={kindPicker}
+              pricing={pricing}
+              locations={locations}
+              selfService={selfService}
+              productName={name}
+            />
+          ) : (
+            <div className='theme-create-page'>
+              {kindPicker}
+              <Text c='dimmed'>{t('pages.account.dedicated.empty', {})}</Text>
+            </div>
+          )
+        }
+      </ResourceView>
+    </AccountContentContainer>
   );
 }
 
@@ -183,7 +218,7 @@ function StandingNotice({ standing }: { standing: Standing }) {
   );
 }
 
-function CreateServerForm({ options }: { options: Options }) {
+function CreateServerForm({ options, kindPicker }: { options: Options; kindPicker: ReactNode }) {
   const { t } = useTranslations();
   const { addToast } = useToast();
   const navigate = useNavigate();
@@ -406,7 +441,7 @@ function CreateServerForm({ options }: { options: Options }) {
   return (
     <AccountContentContainer title={t(`${page}.title`, {})} subtitle={t(`${page}.subtitle`, {})}>
       <div className='theme-create-page'>
-        <PaidCard offered={options.dedicatedOffered} />
+        {kindPicker}
 
         <TitleCard title={t(`${page}.details`, {})}>
           <TextInput
@@ -605,6 +640,11 @@ function CreateServerForm({ options }: { options: Options }) {
 
 export default function CreateServer() {
   const { t } = useTranslations();
+  const offer = usePaidOffer();
+  const [params, setParams] = useSearchParams();
+  const paid = offer.offered && params.get('paid') === '1';
+  const pick = (next: boolean) => setParams(next ? { paid: '1' } : {}, { replace: true });
+  const kindPicker = <KindPicker paid={paid} onPick={pick} />;
 
   const resource = useResource({
     queryKey: queryKeys.user.servers.createOptions(),
@@ -625,8 +665,11 @@ export default function CreateServer() {
           ? t(`${page}.nothingOffered`, {})
           : null;
 
+  if (paid) {
+    return <PaidCreate kindPicker={kindPicker} />;
+  }
   if (options && !blocked && !standing) {
-    return <CreateServerForm options={options} />;
+    return <CreateServerForm options={options} kindPicker={kindPicker} />;
   }
 
   return (
@@ -636,7 +679,7 @@ export default function CreateServer() {
       ) : blocked ? (
         <div className='flex flex-col gap-6'>
           <Text c='dimmed'>{blocked}</Text>
-          {options && <PaidCard offered={options.dedicatedOffered} />}
+          {kindPicker}
         </div>
       ) : (
         <ResourceView resource={resource}>{() => null}</ResourceView>

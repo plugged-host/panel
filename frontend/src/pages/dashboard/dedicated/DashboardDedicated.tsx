@@ -1,15 +1,15 @@
 // plugged.host: the Paid page, apart from the free servers: what Paid adds, the account's Funds, its
-// paid servers with their months, and "Build your server" (PaidBuilder.tsx): the player picks the size,
-// the price follows from the per-unit prices. With noprofit.space connected it is ordered here and paid
-// with Funds, else ordered from the team with a support ticket and set up by an admin
+// paid servers with their months, and "Build your server", which opens the create page with Paid picked
+// (PaidBuilder.tsx): the player picks the size, the price follows from the per-unit prices
 // (docs/features/dedicated.md)
 import { faCircleCheck } from '@fortawesome/free-solid-svg-icons';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { useQuery } from '@tanstack/react-query';
-import { Link } from 'react-router';
+import { Link, useNavigate } from 'react-router';
 import getBalance from '@/api/me/economy/getBalance.ts';
 import getDedicatedOptions from '@/api/server/getDedicatedOptions.ts';
 import AddFundsLink, { formatEuro } from '@/elements/AddFundsLink.tsx';
+import Button from '@/elements/buttons/Button.tsx';
 import AccountContentContainer from '@/elements/containers/AccountContentContainer.tsx';
 import ResourceView from '@/elements/ResourceView.tsx';
 import Text from '@/elements/typography/Text.tsx';
@@ -19,7 +19,7 @@ import { useResource } from '@/plugins/resource/useResource.ts';
 import { useTranslations } from '@/providers/TranslationProvider.tsx';
 import { useGlobalStore } from '@/stores/global.ts';
 import { PaidBillingActions, PaidStatus, paidSizeLabel } from './PaidBilling.tsx';
-import PaidBuilder from './PaidBuilder.tsx';
+import usePaidOffer from './usePaidOffer.ts';
 
 const page = 'pages.account.dedicated';
 
@@ -99,6 +99,26 @@ function PaidServers({ servers }: { servers: PaidServer[] }) {
   );
 }
 
+/** "Build your server" with the smallest size's price: the create page with Paid picked. */
+function BuildCard() {
+  const { t } = useTranslations();
+  const navigate = useNavigate();
+  const offer = usePaidOffer();
+
+  return (
+    <section className='theme-eco-card'>
+      <div className='flex flex-col gap-1'>
+        <h3 className='theme-eco-heading'>{t(`${page}.build.title`, {})}</h3>
+        <p className='theme-eco-text'>{t(`${page}.upsell.card`, {})}</p>
+      </div>
+      <div className='flex flex-wrap items-center justify-between gap-3'>
+        {offer.from && <span className='theme-eco-value'>{t(`${page}.upsell.from`, { price: offer.from })}</span>}
+        <Button onClick={() => navigate('/create?paid=1')}>{t(`${page}.upsell.build`, {})}</Button>
+      </div>
+    </section>
+  );
+}
+
 export default function DashboardDedicated() {
   const { t } = useTranslations();
   const name = useGlobalStore((state) => state.settings.games?.dedicatedName) || 'Paid';
@@ -117,7 +137,7 @@ export default function DashboardDedicated() {
       subtitle={t(selfService ? `${page}.subtitle` : `${page}.description`, { name })}
     >
       <ResourceView resource={resource}>
-        {({ pricing, locations, servers }) => (
+        {({ pricing, servers }) => (
           <div className='flex flex-col gap-6'>
             <section className='theme-eco-card'>
               <h2 className='theme-eco-heading'>{t(`${page}.benefits.title`, {})}</h2>
@@ -139,11 +159,7 @@ export default function DashboardDedicated() {
 
             <PaidServers servers={servers} />
 
-            {pricing ? (
-              <PaidBuilder pricing={pricing} locations={locations} selfService={selfService} productName={name} />
-            ) : (
-              <Text c='dimmed'>{t(`${page}.empty`, {})}</Text>
-            )}
+            {pricing ? <BuildCard /> : <Text c='dimmed'>{t(`${page}.empty`, {})}</Text>}
 
             {selfService && accountsUrl && (
               <a

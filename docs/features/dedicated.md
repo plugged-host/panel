@@ -6,7 +6,7 @@ Name (`games::dedicated_name`); empty, its default, it is the panel's name and "
 ("plugged.host Paid", `dedicated::product_name`). Migration `paid_name` dropped the old default,
 "Dedicated". A paid server is badged **Paid** in the server list.
 
-Players **build their own size** on the Paid page: CPU threads, memory and storage, each from a
+Players **build their own size** on the create page with **Paid (dedicated)** picked: CPU threads, memory and storage, each from a
 minimum to a maximum in steps, and the price follows from per-unit prices the admin sets
 ([Pricing](#pricing)). There are no plans for players to pick.
 
@@ -14,8 +14,9 @@ minimum to a maximum in steps, and the price follows from per-unit prices the ad
   each resource its price per unit, minimum, maximum, step, the extra percentage above the minimum
   and the units included free. The tab shows the price of the smallest size and of the size one
   step above it while the fields change.
-- **Players** get the Paid page (`/account/dedicated`, [below](#the-paid-page)), in the sidebar right
-  after Servers (as on switched.cloud) while Paid is offered or the account owns a paid server
+- **Players** pick Free or Paid (dedicated) at the top of the create page
+  ([below](#the-create-page-with-paid-picked)), and manage their paid servers on the Paid page
+  (`/account/dedicated`, [below](#the-paid-page)), in the sidebar right after Servers (as on switched.cloud) while Paid is offered or the account owns a paid server
   (`paid_servers` on the account).
 - With noprofit.space connected, players **order the size they built themselves** and pay it
   monthly with their noprofit.space Funds ([Paid by the player](#paid-by-the-player)). Without
@@ -59,12 +60,13 @@ Each spot shows while Paid is offered (`games.dedicated_offered` in `/api/settin
 Servers is on and a node has the Dedicated role, asked once a minute, `dedicated::offer`) with the
 price of the smallest size (`games.dedicated_from`):
 
-- **Server list**: **Get a paid server** beside Create server, always enabled; the empty list shows
-  both buttons.
-- **Create page**: a card at the top: the product name, "CPU threads and memory of your own. No
-  start queue, no waiting room.", "From {price} / month", **Build yours**.
+- **Server list**: only **Create server** (it opens the create page with Paid picked when free
+  creating is off); the type is chosen on the create page.
+- **Create page**: **Server type** first, two cards: **Free** ("Uses your free allowance.") and
+  **{name} (dedicated)** ("CPU threads and memory of your own. No start queue, no waiting room.",
+  "From {price} / month"). Paid is the page's `?paid=1`, so a link can open it picked.
 - **Start queue and waiting room**: "Paid servers never wait here. {name} from {price} / month."
-  and **Build yours** (a new tab in the waiting room, which holds the page).
+  and **Build yours** (`/create?paid=1`; a new tab in the waiting room, which holds the page).
 
 ## The Paid page
 
@@ -75,22 +77,33 @@ Cancel any time." (without noprofit.space: paid servers are ordered through supp
 servers** (`servers` of `GET /api/client/servers/create/dedicated`, those the account owns): name,
 size ("2 threads · 6 GB · 200 GB") and price, the status ("Paid until …", "Ends on …", in red "Not
 paid since …: deleted on … unless paid"), **Renewal: On/Off** (off asks first) and **Pay next month
-now** (asks first with the price); then **Build your server** (`PaidBuilder.tsx`):
+now** (asks first with the price); then **Build your server** with "From {price} / month" and
+**Build yours**, which opens the create page with Paid picked. With Paid off, the page says paid
+servers are not on sale (and still lists the account's paid servers).
 
-1. A slider each for CPU threads, memory and storage over the sizes the settings offer, with the
-   size picked and the price per unit, the free units and the extra percentage under it.
-2. The locations with dedicated nodes. One is marked "Sold out at this size" and cannot be picked
-   when no dedicated node there has the threads, memory and disk for the size now (the page knows
-   the room of each node: `rooms` of each location). The first that fits is picked.
-3. The create page's fields: name, game, software, EULA.
-4. The summary: the size, the price a month, the account's Funds, what is left after paying or
-   "You need {missing} more Funds." with Add Funds (the button is disabled then), and how renewal
-   works. **Pay {price} and create** pays and opens the new server.
+## The create page with Paid picked
 
-Without noprofit.space the same form ends in **Order through support**, which opens a billing
-ticket filled in with the size, its price, the location and the game
-(`/account/support?subject=…&body=…`). With Paid off, the page says paid servers are not on sale
-(and still lists the account's paid servers).
+`PaidBuilder.tsx`, under the Server type cards, in the free page's order and with its sections:
+
+1. **Details**: the name (a random word, the dice for another).
+2. **Game** and **Software**: the same games, eggs and software versions as a free server
+   (`GET /api/client/servers/create`), so everything a free server can run, a paid one can.
+3. **Location**: the locations with dedicated nodes. One is marked "Sold out at this size" and
+   cannot be picked when no dedicated node there has the threads, memory and disk for the size now
+   (the page knows the room of each node: `rooms` of each location). The first that fits is picked.
+4. **Resources**: a list each for CPU threads, memory and storage over the sizes the settings offer,
+   each option with what it adds to the monthly price ("2 threads · €2.25", "100 GB · included"),
+   and the price per unit, the free units and the extra percentage under it.
+5. **EULA** for Minecraft.
+6. The deploy row: the size and its price a month, the account's Funds, what is left after paying
+   (or the reason the button is off, with Add Funds when the Funds are short) and how renewal
+   works; **Pay {price} and create** pays and opens the new server (a Minecraft server its setup).
+
+Without noprofit.space the button is **Order through support**, which opens a billing ticket filled
+in with the size, its price, the location and the game (`/account/support?subject=…&body=…`).
+
+The Free side lists only locations with at least one node with the role `game`: a location whose
+nodes are all Dedicated is not offered to free servers (nor on the transfer page).
 
 ## Nodes
 
@@ -211,18 +224,19 @@ neo knows the per-unit prices and how the price is made (`neo/prompt.rs`, `paid_
 
 ## Without noprofit.space
 
-Paid servers still work: players build the size on the Paid page and send it as a support ticket,
+Paid servers still work: players build the size on the create page and send it as a support ticket,
 and an admin creates the server (Admin › Servers › Create, by hand or from a dedicated plan);
 nothing is charged by the panel.
 
 ## Check
 
-- Admin › Nodes: set a node's role to Dedicated. It takes no new free servers.
+- Admin › Nodes: set a node's role to Dedicated. It takes no new free servers; a location with only
+  Dedicated nodes leaves the Free side of the create page.
 - Admin › Settings › Hosting › Paid Servers: turn on Sell Paid Servers and save with the defaults.
   The examples read 1 thread · 4 GB · 100 GB: €2.00 / month and 2 threads · 6 GB · 200 GB: €4.80 /
-  month. Within a minute the sidebar gets the Paid page and the server list, create page, start
-  queue and waiting room show "from €2.00".
-- The Paid page: move the sliders. 2 threads, 6 GB and 200 GB read €4.80 / month; a location whose
+  month. Within a minute the sidebar gets the Paid page, the create page shows Server type with
+  Free and Paid (dedicated) "From €2.00 / month", and the start queue and waiting room show it too.
+- Create page, Paid (dedicated): pick 2 threads, 6 GB and 200 GB from the lists; it reads €4.80 / month; a location whose
   dedicated nodes lack the threads or memory reads "Sold out at this size". Without noprofit.space,
   Order through support opens the support form filled in with the size.
 - With noprofit.space and Funds on the account: pay and create. The price leaves the Funds
@@ -240,3 +254,5 @@ nothing is charged by the panel.
   a second press says the next month is paid already.
 - The owner's allowance does not count the server; it has the Paid badge in the server list; its
   settings page offers no resize; its transfer page says moves are off.
+- A running Minecraft paid server never gets the in-game ad line, while a free one of the same
+  account does ([ads.md](ads.md#in-game-messages)).

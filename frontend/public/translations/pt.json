@@ -2222,7 +2222,12 @@
           "title": "Criar servidor",
           "subtitle": "Escolha sua configuração e depois crie o servidor.",
           "button": "Criar servidor",
-          "paidButton": "Ter um servidor pago",
+          "kind": {
+            "title": "Tipo de servidor",
+            "free": "Grátis",
+            "freeText": "Usa a tua cota gratuita.",
+            "paid": "{name} (dedicado)"
+          },
           "disabled": "A criação de servidores está desativada.",
           "noPlan": "Sua conta não tem um plano para criar servidores.",
           "nothingOffered": "Não há jogos que você possa implantar no momento. Por favor, entre em contato com o administrador do painel.",
@@ -2320,7 +2325,9 @@
             "diskShared": "As threads de CPU e a memória são só do seu servidor. O armazenamento é compartilhado com o node, como em todo servidor.",
             "soldOut": "Esgotado neste tamanho",
             "noLocations": "Nenhuma localização tem servidores pagos agora.",
-            "noPrice": "Este tamanho ainda não tem preço."
+            "noPrice": "Este tamanho ainda não tem preço.",
+            "option": "{size} · {price}",
+            "included": "incluído"
           },
           "order": "Pedir pelo suporte",
           "orderSubject": "Pedido {name}: {size}",
