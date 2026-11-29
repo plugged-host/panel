@@ -1,4 +1,5 @@
-// plugged.host: which game pages a server shows, from its egg (docs/features/minecraft.md, fivem.md)
+// plugged.host: which game pages a server shows, from its egg (docs/features/minecraft.md, fivem.md,
+// subdomains.md)
 
 /** What of a server's egg decides its game pages. */
 export interface GameEgg {
@@ -21,8 +22,13 @@ const gameRoutes: [prefix: string, matches: (egg: GameEgg) => boolean][] = [
   ['/minecraft', isMinecraftServer],
   // FiveM and RedM eggs carry `cfx`
   ['/fivem', (egg) => egg.features.includes('cfx')],
-  // Subdomains is not here: every egg gets one (shared/src/subdomains/records.rs falls back to a
-  // plain A record), and a server without an address sees why on the page itself.
+  // as shared/src/subdomains/records.rs decides: a known game, an `srv-*` feature or `subdomain`
+  [
+    '/subdomains',
+    (egg) =>
+      isMinecraftServer(egg) ||
+      egg.features.some((feature) => feature === 'cfx' || feature === 'subdomain' || feature.startsWith('srv-')),
+  ],
 ];
 
 /** Whether a server route belongs to a game the server's egg does not run. */
