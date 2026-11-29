@@ -267,7 +267,7 @@ const routes: ServerRouteDefinition[] = [
     element: ServerNetwork,
     permission: 'allocations.read',
   },
-  // plugged.host: servers whose game gets subdomains (lib/domain/games.ts, docs/features/subdomains.md)
+  // plugged.host: every server's subdomains (docs/features/subdomains.md)
   {
     name: () => getTranslations().t('pages.server.subdomains.title', {}),
     icon: faGlobe,
