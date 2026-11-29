@@ -115,7 +115,7 @@ mod custom_domain {
             permissions: GetPermissionManager,
             server: GetServer,
             activity_logger: GetServerActivityLogger,
-            Path((_server_uuid, custom_uuid)): Path<(uuid::Uuid, uuid::Uuid)>,
+            Path((_server, custom_uuid)): Path<(String, uuid::Uuid)>,
         ) -> ApiResponseResult {
             permissions.has_server_permission("subdomains.custom")?;
 
@@ -166,7 +166,7 @@ mod custom_domain {
             permissions: GetPermissionManager,
             server: GetServer,
             activity_logger: GetServerActivityLogger,
-            Path((_server_uuid, custom_uuid)): Path<(uuid::Uuid, uuid::Uuid)>,
+            Path((_server, custom_uuid)): Path<(String, uuid::Uuid)>,
         ) -> ApiResponseResult {
             permissions.has_server_permission("subdomains.custom")?;
 

@@ -26,7 +26,7 @@ mod delete {
         permissions: GetPermissionManager,
         server: GetServer,
         activity_logger: GetAdminActivityLogger,
-        Path((_server_uuid, custom_uuid)): Path<(uuid::Uuid, uuid::Uuid)>,
+        Path((_server, custom_uuid)): Path<(String, uuid::Uuid)>,
     ) -> ApiResponseResult {
         permissions.has_admin_permission("servers.subdomains")?;
 
