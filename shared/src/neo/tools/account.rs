@@ -526,6 +526,10 @@ fn create_refusal(err: &CreateError, names: &Names) -> String {
         ),
         CreateError::UnknownPlan => "Unknown plan id; use list_create_options.".into(),
         CreateError::Standing(standing) => standing_refusal(standing),
+        CreateError::DiscordGate(gate) => format!(
+            "Zaleris refuses a free server for this account: {}. Tell the user what to do; a paid server is not limited by this.",
+            gate.refusal()
+        ),
         CreateError::InvalidName | CreateError::InvalidSize => format!("That was refused: {}.", err.message()),
         CreateError::Allowance(refusal) => format!(
             "That does not fit the account's allowance ({}); check account_overview and pick a smaller plan.",
@@ -1106,6 +1110,11 @@ impl Tool for UnsuspendServerTool {
             crate::models::server::suspension::SuspensionKind::Noprofit => {
                 return Ok(ToolResult::error(
                     "This server is suspended because the owner's Zaleris account is suspended or deleted. That has to be resolved at Zaleris; I can't lift it here.",
+                ));
+            }
+            crate::models::server::suspension::SuspensionKind::Alt => {
+                return Ok(ToolResult::error(
+                    "This server is suspended because Zaleris's anti-alt review suspended the owner's account. Only a person can review that, at Zaleris; I can't lift it here.",
                 ));
             }
             crate::models::server::suspension::SuspensionKind::Unpaid => {

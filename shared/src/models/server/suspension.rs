@@ -17,7 +17,14 @@ pub enum SuspensionKind {
     Noprofit,
     /// A paid server's month was not paid (shared/src/dedicated.rs): lifted once it is.
     Unpaid,
+    /// The central anti-alt review suspended the owner's noprofit.space account
+    /// (crate::anti_alt, `noprofit::apply_snapshot`).
+    Alt,
 }
+
+/// The reason written with an anti-alt suspension. Before the `alt` kind existed these were
+/// written as `abuse` with this reason; [`SuspensionKind::read`] still knows them by it.
+pub const ALT_REASON: &str = "Suspended by the anti-alt review; appeal through support.";
 
 impl SuspensionKind {
     pub fn as_str(self) -> &'static str {
@@ -26,6 +33,7 @@ impl SuspensionKind {
             Self::Abuse => "abuse",
             Self::Noprofit => "noprofit",
             Self::Unpaid => "unpaid",
+            Self::Alt => "alt",
         }
     }
 
@@ -36,7 +44,17 @@ impl SuspensionKind {
             Some("abuse") => Self::Abuse,
             Some("noprofit") => Self::Noprofit,
             Some("unpaid") => Self::Unpaid,
+            Some("alt") => Self::Alt,
             _ => Self::Manual,
+        }
+    }
+
+    /// The kind of a stored suspension: [`Self::parse`], except that an `abuse` one with the
+    /// anti-alt reason is [`Self::Alt`] (written before that kind existed).
+    pub fn read(value: Option<&str>, reason: Option<&str>) -> Self {
+        match Self::parse(value) {
+            Self::Abuse if reason.is_some_and(|reason| reason.trim() == ALT_REASON) => Self::Alt,
+            kind => kind,
         }
     }
 }
@@ -85,10 +103,12 @@ impl ServerSuspension {
         }
 
         let kind: Option<String> = row.try_get(format!("{prefix}suspension_kind").as_str())?;
+        let reason: Option<compact_str::CompactString> =
+            row.try_get(format!("{prefix}suspension_reason").as_str())?;
 
         Ok(Some(Self {
-            kind: SuspensionKind::parse(kind.as_deref()),
-            reason: row.try_get(format!("{prefix}suspension_reason").as_str())?,
+            kind: SuspensionKind::read(kind.as_deref(), reason.as_deref()),
+            reason,
             suspended: row.try_get(format!("{prefix}suspended_at").as_str())?,
             suspended_by: row.try_get(format!("{prefix}suspended_by").as_str())?,
             delete_at: row.try_get(format!("{prefix}suspension_delete_at").as_str())?,
@@ -460,6 +480,8 @@ mod tests {
             SuspensionKind::Manual,
             SuspensionKind::Abuse,
             SuspensionKind::Noprofit,
+            SuspensionKind::Unpaid,
+            SuspensionKind::Alt,
         ] {
             assert_eq!(SuspensionKind::parse(Some(kind.as_str())), kind);
         }
@@ -469,6 +491,27 @@ mod tests {
     fn unknown_kind_reads_as_manual() {
         assert_eq!(SuspensionKind::parse(None), SuspensionKind::Manual);
         assert_eq!(SuspensionKind::parse(Some("other")), SuspensionKind::Manual);
+    }
+
+    #[test]
+    fn earlier_anti_alt_suspensions_read_as_alt() {
+        assert_eq!(
+            SuspensionKind::read(Some("abuse"), Some(ALT_REASON)),
+            SuspensionKind::Alt
+        );
+        assert_eq!(
+            SuspensionKind::read(Some("abuse"), Some("crypto miner found")),
+            SuspensionKind::Abuse
+        );
+        assert_eq!(
+            SuspensionKind::read(Some("abuse"), None),
+            SuspensionKind::Abuse
+        );
+        assert_eq!(
+            SuspensionKind::read(Some("manual"), Some(ALT_REASON)),
+            SuspensionKind::Manual
+        );
+        assert_eq!(SuspensionKind::read(Some("alt"), None), SuspensionKind::Alt);
     }
 
     #[test]

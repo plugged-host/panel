@@ -1481,18 +1481,41 @@
           "title": "Conflicting Server State",
           "contentSuspended": "This server is suspended and cannot be accessed.",
           "suspension": {
+            "title": "Server Suspended",
             "by": {
               "manual": "This server was suspended by an administrator on {date}.",
               "abuse": "This server was suspended by the automated abuse checks on {date}.",
               "noprofit": "This server was suspended on {date} because its owner's Zaleris account was deleted.",
-              "unpaid": "This paid server was suspended on {date} because its month could not be paid."
+              "unpaid": "This paid server was suspended on {date} because its month could not be paid.",
+              "alt": "This server was suspended on {date} because its owner's Zaleris account was suspended by the anti-alt review."
             },
-            "reason": "Reason: {reason}",
+            "reasonTitle": "Reason",
+            "deletionTitle": "Deletion",
             "deletesIn": "This server will be deleted {time} ({date}), unless the suspension is lifted before then.",
             "notEarlier": "We don't suspend servers by mistake, and your server won't be deleted before this date.",
-            "help": "If you think this is a mistake, contact the panel's administrators and include the server's name.",
+            "helpTitle": "Getting help",
             "helpLink": "If you think this is a mistake, ask for help and include the server's name.",
+            "openTicket": "Open a ticket",
             "getHelp": "Get help",
+            "alt": {
+              "lead": "Your Zaleris account was suspended by the anti-alt review on {date}. Zaleris allows one account per person, and the review found signs that this account belongs to someone who already has one.",
+              "leadUndated": "Your Zaleris account was suspended by the anti-alt review. Zaleris allows one account per person, and the review found signs that this account belongs to someone who already has one.",
+              "automatic": "The review made this decision automatically.",
+              "decided": "A person on the team made this decision.",
+              "groundsTitle": "What the review found",
+              "ground": {
+                "network": "This account was used from the same network as another account.",
+                "browser": "This account was used from the same browser as another account.",
+                "discord": "This account is linked to the same Discord account as another account.",
+                "payment": "This account used the same payment details as another account.",
+                "ssh_key": "This account added the same SSH key as another account.",
+                "handover": "This account looks like it was handed over or sold to someone else after it was made."
+              },
+              "meansTitle": "What this means",
+              "means": "All servers of this account are suspended, and the account cannot create new servers, until the suspension is lifted.",
+              "appealTitle": "If this is wrong",
+              "appeal": "The Terms let you ask for a review by a person. Open a ticket, include the server's name and say why this account is yours alone (for example, you share a network with family)."
+            },
             "unpaid": {
               "price": "The month costs {price}.",
               "priceFunds": "The month costs {price}. Your Funds: {funds}.",
@@ -2285,6 +2308,15 @@
             "blocked": "Your account standing is {level}, so you cannot create servers right now.",
             "blockedUntil": "Your account standing is {level}, so you cannot create servers until {date}.",
             "view": "View your standing"
+          },
+          "discordGate": {
+            "missing": "Free servers need a Discord account linked to your Zaleris account. Link one, then come back here.",
+            "tooNew": "Free servers need a Discord account that is at least {days} days old. Yours is old enough on {date}.",
+            "tooNewUndated": "Free servers need a Discord account that is at least {days} days old. Yours is newer.",
+            "tooNewPlain": "Your Discord account is too new for a free server. Try again later.",
+            "shared": "Your Discord account is already linked to another Zaleris account. Free servers need a Discord account that is yours alone.",
+            "other": "Your Zaleris account can't create free servers right now.",
+            "link": "Discord on Zaleris"
           }
         },
         "dedicated": {
@@ -7462,7 +7494,8 @@
                     "manual": "An admin",
                     "abuse": "Abuse checks",
                     "noprofit": "Zaleris (account deleted)",
-                    "unpaid": "Unpaid (paid server)"
+                    "unpaid": "Unpaid (paid server)",
+                    "alt": "Zaleris anti-alt review"
                   },
                   "label": {
                     "kind": "Suspended By",

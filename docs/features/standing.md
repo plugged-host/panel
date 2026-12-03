@@ -24,8 +24,10 @@ starts, resizes and the store work as before.
 An abuse suspension ([abuse.md](abuse.md)): when the checks suspend a server in `suspend` mode, its
 owner gets a strike with the reference `server:<uuid>` and the suspension's reason (a devbox's
 strike goes to its person, [devboxes.md](devboxes.md)). A reference counts once, however often the
-same server is caught. A server that was already suspended, an admin's suspension (kind `manual`)
-and noprofit.space's (kind `noprofit`) are no strikes ([suspension.md](suspension.md)).
+same server is caught. A server that was already suspended, an admin's suspension (kind `manual`),
+noprofit.space's (kind `noprofit`) and the anti-alt review's (kind `alt`, and the earlier ones
+written as `abuse` with its reason, [anti-alt.md](anti-alt.md#anti-alt-suspensions)) are no strikes
+([suspension.md](suspension.md)).
 
 Dismissing a finding as a false positive in Admin › Abuse takes the panel's own strike for that
 server back. noprofit.space keeps a strike it was sent.

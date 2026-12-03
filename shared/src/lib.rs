@@ -23,6 +23,7 @@ pub mod ads; // plugged.host
 pub mod allocations; // plugged.host
 pub mod allowance; // plugged.host
 pub mod allowance_cuts; // plugged.host
+pub mod anti_alt; // plugged.host
 pub mod backup_notifications; // plugged.host
 pub mod badges; // plugged.host
 pub mod cache;

@@ -2,6 +2,7 @@ use shared::extensions::commands::CliCommandGroupBuilder;
 
 mod create;
 mod disable_2fa;
+mod report_ssh_keys; // plugged.host
 mod reset_password;
 mod verify_email;
 
@@ -20,6 +21,12 @@ pub fn commands(cli: CliCommandGroupBuilder) -> CliCommandGroupBuilder {
         "reset-password",
         "Resets a user's password.",
         reset_password::ResetPasswordCommand,
+    )
+    // plugged.host: docs/features/anti-alt.md
+    .add_command(
+        "report-ssh-keys",
+        "Reports every stored SSH key to the central account service's anti-alt review once.",
+        report_ssh_keys::ReportSshKeysCommand,
     )
     .add_command(
         "verify-email",

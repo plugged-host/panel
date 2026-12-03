@@ -1481,18 +1481,41 @@
           "title": "Konflikt mit dem Server-Status",
           "contentSuspended": "Dieser Server ist suspendiert und kann nicht aufgerufen werden.",
           "suspension": {
+            "title": "Server suspendiert",
             "by": {
               "manual": "Dieser Server wurde am {date} von einem Administrator suspendiert.",
               "abuse": "Dieser Server wurde am {date} von der automatischen Missbrauchsprüfung suspendiert.",
               "noprofit": "Dieser Server wurde am {date} suspendiert, weil das Zaleris-Konto seines Besitzers gelöscht wurde.",
-              "unpaid": "Dieser bezahlte Server wurde am {date} suspendiert, weil sein Monat nicht bezahlt werden konnte."
+              "unpaid": "Dieser bezahlte Server wurde am {date} suspendiert, weil sein Monat nicht bezahlt werden konnte.",
+              "alt": "Dieser Server wurde am {date} suspendiert, weil die Anti-Alt-Prüfung das Zaleris-Konto seines Besitzers suspendiert hat."
             },
-            "reason": "Grund: {reason}",
+            "reasonTitle": "Grund",
+            "deletionTitle": "Löschung",
             "deletesIn": "Dieser Server wird {time} gelöscht ({date}), sofern die Suspendierung nicht vorher aufgehoben wird.",
             "notEarlier": "Wir suspendieren keine Server aus Versehen, und dein Server wird nicht vor diesem Zeitpunkt gelöscht.",
-            "help": "Wenn du denkst, dass das ein Fehler ist, wende dich an die Administratoren des Panels und nenne den Namen des Servers.",
+            "helpTitle": "Hilfe bekommen",
             "helpLink": "Wenn du denkst, dass das ein Fehler ist, bitte um Hilfe und nenne den Namen des Servers.",
+            "openTicket": "Ticket öffnen",
             "getHelp": "Hilfe holen",
+            "alt": {
+              "lead": "Dein Zaleris-Konto wurde am {date} von der Anti-Alt-Prüfung suspendiert. Bei Zaleris hat jede Person ein Konto, und die Prüfung hat Hinweise gefunden, dass dieses Konto jemandem gehört, der schon eins hat.",
+              "leadUndated": "Dein Zaleris-Konto wurde von der Anti-Alt-Prüfung suspendiert. Bei Zaleris hat jede Person ein Konto, und die Prüfung hat Hinweise gefunden, dass dieses Konto jemandem gehört, der schon eins hat.",
+              "automatic": "Die Prüfung hat das automatisch entschieden.",
+              "decided": "Eine Person aus dem Team hat das entschieden.",
+              "groundsTitle": "Was die Prüfung gefunden hat",
+              "ground": {
+                "network": "Dieses Konto wurde aus demselben Netzwerk benutzt wie ein anderes Konto.",
+                "browser": "Dieses Konto wurde im selben Browser benutzt wie ein anderes Konto.",
+                "discord": "Dieses Konto ist mit demselben Discord-Konto verknüpft wie ein anderes Konto.",
+                "payment": "Dieses Konto hat dieselben Zahlungsdaten benutzt wie ein anderes Konto.",
+                "ssh_key": "Dieses Konto hat denselben SSH-Schlüssel hinzugefügt wie ein anderes Konto.",
+                "handover": "Dieses Konto sieht so aus, als wäre es nach seiner Erstellung an jemand anderen weitergegeben oder verkauft worden."
+              },
+              "meansTitle": "Was das bedeutet",
+              "means": "Alle Server dieses Kontos sind suspendiert, und das Konto kann keine neuen Server erstellen, bis die Suspendierung aufgehoben wird.",
+              "appealTitle": "Wenn das falsch ist",
+              "appeal": "Laut den Nutzungsbedingungen kannst du eine Prüfung durch eine Person verlangen. Öffne ein Ticket, nenne den Namen des Servers und schreib, warum dieses Konto nur dir gehört (zum Beispiel, weil du dein Netzwerk mit deiner Familie teilst)."
+            },
             "unpaid": {
               "price": "Der Monat kostet {price}.",
               "priceFunds": "Der Monat kostet {price}. Deine Funds: {funds}.",
@@ -2233,6 +2256,9 @@
           "offers": {
             "store": "Mehr im Ressourcen-Shop holen"
           },
+          "details": "Details",
+          "name": "Server Name",
+          "randomName": "Zufälligen Namen generieren",
           "game": "Spiel",
           "software": "Server Software",
           "softwareDescription": "Welche Variante des Spielservers möchtest du nutzen?",
@@ -2261,9 +2287,6 @@
           "cpu": "CPU",
           "memory": "RAM",
           "disk": "Speicherplatz",
-          "details": "Details",
-          "name": "Server Name",
-          "randomName": "Zufälligen Namen generieren",
           "eula": "Ich stimme der Minecraft-Endbenutzer-Lizenzvereinbarung (EULA) zu",
           "eulaDescription": "Mit dem Erstellen dieses Servers stimmst du der Minecraft-EULA zu (https://aka.ms/MinecraftEULA). Die EULA wird automatisch auf dem Server akzeptiert, damit er direkt startet.",
           "deploy": "Server erstellen",
@@ -2285,6 +2308,15 @@
             "blocked": "Dein Kontostatus: {level}. Du kannst gerade keine Server erstellen.",
             "blockedUntil": "Dein Kontostatus: {level}. Du kannst bis {date} keine Server erstellen.",
             "view": "Kontostatus ansehen"
+          },
+          "discordGate": {
+            "missing": "Für kostenlose Server brauchst du ein Discord-Konto, das mit deinem Zaleris-Konto verknüpft ist. Verknüpfe eins und komm dann hierher zurück.",
+            "tooNew": "Für kostenlose Server brauchst du ein Discord-Konto, das mindestens {days} Tage alt ist. Deins ist am {date} alt genug.",
+            "tooNewUndated": "Für kostenlose Server brauchst du ein Discord-Konto, das mindestens {days} Tage alt ist. Deins ist jünger.",
+            "tooNewPlain": "Dein Discord-Konto ist zu neu für einen kostenlosen Server. Versuch es später noch einmal.",
+            "shared": "Dein Discord-Konto ist schon mit einem anderen Zaleris-Konto verknüpft. Für kostenlose Server brauchst du ein Discord-Konto, das nur dir gehört.",
+            "other": "Dein Zaleris-Konto kann gerade keine kostenlosen Server erstellen.",
+            "link": "Discord bei Zaleris"
           }
         },
         "dedicated": {
@@ -7468,7 +7500,8 @@
                     "manual": "Ein Admin",
                     "abuse": "Missbrauchsprüfung",
                     "noprofit": "Zaleris (Konto gelöscht)",
-                    "unpaid": "Unbezahlt (bezahlter Server)"
+                    "unpaid": "Unbezahlt (bezahlter Server)",
+                    "alt": "Anti-Alt-Prüfung von Zaleris"
                   },
                   "label": {
                     "kind": "Suspendiert von",

@@ -46,6 +46,7 @@ type Options = z.infer<typeof serverCreateOptionsSchema>;
 type Location = z.infer<typeof serverCreateLocationSchema>;
 type Plan = Options['plans'][number];
 type Standing = NonNullable<Options['standing']>;
+type DiscordGate = NonNullable<Options['discordGate']>;
 type Amount = number | '';
 type Resource = 'cpu' | 'memory' | 'disk';
 
@@ -191,6 +192,51 @@ function StandingNotice({ standing }: { standing: Standing }) {
           {t(`${page}.standing.view`, {})}
         </MantineButton>
       )}
+    </div>
+  );
+}
+
+/**
+ * Why the account cannot create a free server: the central service's Discord gate
+ * (docs/features/anti-alt.md). Paid servers are not limited by it, so the Free or Paid choice stays.
+ */
+function DiscordGateNotice({ gate, kindPicker }: { gate: DiscordGate; kindPicker: ReactNode }) {
+  const { t } = useTranslations();
+
+  const message =
+    gate.reason === 'discord_missing'
+      ? t(`${page}.discordGate.missing`, {})
+      : gate.reason === 'discord_shared'
+        ? t(`${page}.discordGate.shared`, {})
+        : gate.reason === 'discord_too_new'
+          ? gate.minAgeDays && gate.readyAt
+            ? t(`${page}.discordGate.tooNew`, {
+                days: gate.minAgeDays,
+                date: formatDateTime(gate.readyAt, false, false),
+              })
+            : gate.minAgeDays
+              ? t(`${page}.discordGate.tooNewUndated`, { days: gate.minAgeDays })
+              : t(`${page}.discordGate.tooNewPlain`, {})
+          : t(`${page}.discordGate.other`, {});
+
+  return (
+    <div className='flex flex-col gap-6'>
+      {kindPicker}
+      <div className='flex flex-col items-start gap-4'>
+        <Text c='dimmed'>{message}</Text>
+        {gate.linkUrl && (
+          <MantineButton
+            component='a'
+            href={gate.linkUrl}
+            target='_blank'
+            rel='noopener noreferrer'
+            variant='default'
+            fw={600}
+          >
+            {t(`${page}.discordGate.link`, {})}
+          </MantineButton>
+        )}
+      </div>
     </div>
   );
 }
@@ -632,6 +678,8 @@ export default function CreateServer() {
   const options = resource.data;
   // the account's standing keeps it from creating for now (docs/features/standing.md)
   const standing = options?.enabled && options.standing && !options.standing.canCreate ? options.standing : null;
+  // a free server needs a Discord account of the player's own (docs/features/anti-alt.md)
+  const discordGate = options?.enabled && !standing ? options.discordGate : null;
   const blocked = !options
     ? null
     : !options.enabled
@@ -645,7 +693,7 @@ export default function CreateServer() {
   if (paid) {
     return <PaidCreate kindPicker={kindPicker} />;
   }
-  if (options && !blocked && !standing) {
+  if (options && !blocked && !standing && !discordGate) {
     return <CreateServerForm options={options} kindPicker={kindPicker} />;
   }
 
@@ -653,6 +701,8 @@ export default function CreateServer() {
     <AccountContentContainer title={t(`${page}.title`, {})} subtitle={t(`${page}.subtitle`, {})}>
       {standing ? (
         <StandingNotice standing={standing} />
+      ) : discordGate && !blocked ? (
+        <DiscordGateNotice gate={discordGate} kindPicker={kindPicker} />
       ) : blocked ? (
         <div className='flex flex-col gap-6'>
           <Text c='dimmed'>{blocked}</Text>

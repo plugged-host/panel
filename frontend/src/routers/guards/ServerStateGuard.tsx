@@ -10,6 +10,7 @@ import ScreenBlock from '@/elements/feedback/ScreenBlock.tsx';
 import Spinner from '@/elements/feedback/Spinner.tsx'; // plugged.host
 import { DeleteServerButton } from '@/elements/InstallStuck.tsx'; // plugged.host
 import ConfirmationModal from '@/elements/modals/ConfirmationModal.tsx';
+import { isAdmin } from '@/lib/auth/permissions.ts'; // plugged.host
 import { isInLimbo } from '@/lib/domain/limbo.ts'; // plugged.host
 import { isConflictingState, serverStatusInfo } from '@/lib/domain/server.ts';
 import ServerLimbo from '@/pages/server/limbo/ServerLimbo.tsx'; // plugged.host
@@ -123,7 +124,7 @@ export default function ServerStateGuard() {
     return <Outlet />;
   }
 
-  if (
+  const blocked = // plugged.host: named, so a suspension has its own block below
     (isConflictingState(server, user) &&
       location.pathname !== `/server/${server.uuid}` &&
       location.pathname !== `/server/${server.uuid}/` &&
@@ -132,8 +133,20 @@ export default function ServerStateGuard() {
       location.pathname !== `/server/${server.uuid}/console/popout` &&
       location.pathname !== `/server/${server.uuidShort}/console/popout`) ||
     server.nodeMaintenanceEnabled ||
-    (server.status !== null && serverStatusInfo[server.status].failed)
-  ) {
+    (server.status !== null && serverStatusInfo[server.status].failed);
+
+  // plugged.host: a suspended server says so in its own block, not as a conflicting state: why, since
+  // when, until when and where to get help (docs/features/suspension.md); admins who may act on it
+  // see what else blocks it
+  if (blocked && server.isSuspended && !isAdmin(user, 'servers.update')) {
+    return (
+      <ServerContentContainer title={t('elements.screenBlock.serverConflict.suspension.title', {})} hideTitleComponent>
+        <SuspensionNotice server={server} />
+      </ServerContentContainer>
+    );
+  }
+
+  if (blocked) {
     return (
       <ServerContentContainer title={t('elements.screenBlock.serverConflict.title', {})} hideTitleComponent>
         {acknowledge && (
@@ -150,17 +163,13 @@ export default function ServerStateGuard() {
         <ScreenBlock
           title={t('elements.screenBlock.serverConflict.title', {})}
           content={
-            server.isSuspended ? (
-              <SuspensionNotice server={server} /> // plugged.host: why, since when, until when
-            ) : server.nodeMaintenanceEnabled ? (
-              t('elements.screenBlock.serverConflict.contentNodeMaintenance', {})
-            ) : server.isTransferring ? (
-              t('elements.screenBlock.serverConflict.contentTransferring', {})
-            ) : server.status ? (
-              serverStatusInfo[server.status].blockContent()
-            ) : (
-              ''
-            )
+            server.nodeMaintenanceEnabled
+              ? t('elements.screenBlock.serverConflict.contentNodeMaintenance', {})
+              : server.isTransferring
+                ? t('elements.screenBlock.serverConflict.contentTransferring', {})
+                : server.status
+                  ? serverStatusInfo[server.status].blockContent()
+                  : ''
           }
         >
           {canReadInstallationLogs && server.status === 'install_failed' && (

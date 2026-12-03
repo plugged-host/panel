@@ -45,6 +45,7 @@ mod settings;
 mod startup;
 mod subdomains; // plugged.host
 mod subusers;
+mod suspension; // plugged.host
 mod transfer;
 mod upgrades; // plugged.host
 mod waiting_room; // plugged.host
@@ -90,6 +91,8 @@ pub async fn auth(
         // (docs/features/dedicated.md)
         "/api/client/servers/{server}/billing",
         "/api/client/servers/{server}/billing/pay",
+        // plugged.host: why the owner's account was suspended (docs/features/suspension.md)
+        "/api/client/servers/{server}/suspension",
     ];
 
     // plugged.host: a new Minecraft server's setup is answered while its install runs, and the
@@ -230,6 +233,7 @@ pub fn router(state: &State) -> OpenApiRouter<State> {
         .nest("/devbox", devbox::router(state)) // plugged.host
         .nest("/neo", super::super::account::neo::chat::router(state)) // plugged.host
         .nest("/subusers", subusers::router(state))
+        .nest("/suspension", suspension::router(state)) // plugged.host
         .nest("/transfer", transfer::router(state)) // plugged.host
         .nest("/upgrades", upgrades::router(state)) // plugged.host
         .nest("/backups", backups::router(state))

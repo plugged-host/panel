@@ -1481,18 +1481,41 @@
           "title": "Status Server Berkonflik",
           "contentSuspended": "Server ini ditangguhkan dan tidak dapat diakses.",
           "suspension": {
+            "title": "Server ditangguhkan",
             "by": {
               "manual": "Server ini ditangguhkan oleh administrator pada {date}.",
               "abuse": "Server ini ditangguhkan oleh pemeriksaan penyalahgunaan otomatis pada {date}.",
               "noprofit": "Server ini ditangguhkan pada {date} karena akun Zaleris pemiliknya telah dihapus.",
-              "unpaid": "Server berbayar ini ditangguhkan pada {date} karena bulannya tidak dapat dibayar."
+              "unpaid": "Server berbayar ini ditangguhkan pada {date} karena bulannya tidak dapat dibayar.",
+              "alt": "Server ini ditangguhkan pada {date} karena akun Zaleris pemiliknya ditangguhkan oleh pemeriksaan anti-akun ganda."
             },
-            "reason": "Alasan: {reason}",
+            "reasonTitle": "Alasan",
+            "deletionTitle": "Penghapusan",
             "deletesIn": "Server ini akan dihapus {time} ({date}), kecuali penangguhan dicabut sebelum itu.",
             "notEarlier": "Kami tidak menangguhkan server karena kesalahan, dan server Anda tidak akan dihapus sebelum tanggal ini.",
-            "help": "Jika menurut Anda ini sebuah kesalahan, hubungi administrator panel dan sertakan nama server.",
+            "helpTitle": "Mendapatkan bantuan",
             "helpLink": "Jika menurut Anda ini sebuah kesalahan, mintalah bantuan dan sertakan nama server.",
+            "openTicket": "Buka tiket",
             "getHelp": "Dapatkan bantuan",
+            "alt": {
+              "lead": "Akun Zaleris Anda ditangguhkan oleh pemeriksaan anti-akun ganda pada {date}. Zaleris mengizinkan satu akun per orang, dan pemeriksaan menemukan tanda bahwa akun ini milik seseorang yang sudah punya akun.",
+              "leadUndated": "Akun Zaleris Anda ditangguhkan oleh pemeriksaan anti-akun ganda. Zaleris mengizinkan satu akun per orang, dan pemeriksaan menemukan tanda bahwa akun ini milik seseorang yang sudah punya akun.",
+              "automatic": "Pemeriksaan membuat keputusan ini secara otomatis.",
+              "decided": "Seseorang dari tim membuat keputusan ini.",
+              "groundsTitle": "Yang ditemukan pemeriksaan",
+              "ground": {
+                "network": "Akun ini digunakan dari jaringan yang sama dengan akun lain.",
+                "browser": "Akun ini digunakan dari browser yang sama dengan akun lain.",
+                "discord": "Akun ini terhubung ke akun Discord yang sama dengan akun lain.",
+                "payment": "Akun ini menggunakan detail pembayaran yang sama dengan akun lain.",
+                "ssh_key": "Akun ini menambahkan kunci SSH yang sama dengan akun lain.",
+                "handover": "Akun ini tampaknya diserahkan atau dijual kepada orang lain setelah dibuat."
+              },
+              "meansTitle": "Artinya",
+              "means": "Semua server akun ini ditangguhkan, dan akun ini tidak dapat membuat server baru, sampai penangguhan dicabut.",
+              "appealTitle": "Jika ini salah",
+              "appeal": "Ketentuan mengizinkan Anda meminta peninjauan oleh seseorang. Buka tiket, sertakan nama server, dan jelaskan mengapa akun ini hanya milik Anda (misalnya, Anda berbagi jaringan dengan keluarga)."
+            },
             "unpaid": {
               "price": "Biaya bulan ini {price}.",
               "priceFunds": "Biaya bulan ini {price}. Funds kamu: {funds}.",
@@ -2286,6 +2309,15 @@
             "blocked": "Status akun Anda: {level}. Anda tidak dapat membuat server saat ini.",
             "blockedUntil": "Status akun Anda: {level}. Anda tidak dapat membuat server hingga {date}.",
             "view": "Lihat status akun"
+          },
+          "discordGate": {
+            "missing": "Server gratis memerlukan akun Discord yang terhubung ke akun Zaleris Anda. Hubungkan satu, lalu kembali ke sini.",
+            "tooNew": "Server gratis memerlukan akun Discord yang berumur minimal {days} hari. Akun Anda cukup umur pada {date}.",
+            "tooNewUndated": "Server gratis memerlukan akun Discord yang berumur minimal {days} hari. Akun Anda lebih baru.",
+            "tooNewPlain": "Akun Discord Anda terlalu baru untuk server gratis. Coba lagi nanti.",
+            "shared": "Akun Discord Anda sudah terhubung ke akun Zaleris lain. Server gratis memerlukan akun Discord yang hanya milik Anda.",
+            "other": "Akun Zaleris Anda tidak dapat membuat server gratis saat ini.",
+            "link": "Discord di Zaleris"
           }
         },
         "dedicated": {

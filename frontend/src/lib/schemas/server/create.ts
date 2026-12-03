@@ -9,6 +9,14 @@ const resourcesSchema = z.object({
   disk: z.number(),
 });
 
+// plugged.host: shared/src/anti_alt.rs DiscordGate
+export const serverCreateDiscordGateSchema = z.object({
+  reason: z.enum(['discord_missing', 'discord_too_new', 'discord_shared', 'other']).catch('other'),
+  readyAt: z.coerce.date().nullable().catch(null),
+  minAgeDays: z.number().nullable().catch(null),
+  linkUrl: z.string().nullable().catch(null),
+});
+
 export const serverCreateAllowanceSchema = z.object({
   source: z.enum(['plan', 'settings']),
   hasPlan: z.boolean(),
@@ -112,6 +120,8 @@ export const serverCreateOptionsSchema = z.object({
   dedicatedOffered: z.boolean().default(false), // plugged.host: the paid plans have their own page
   // the account's standing when it keeps the player from creating (docs/features/standing.md)
   standing: accountStandingSchema.nullable().catch(null),
+  // the central service's Discord gate when it keeps the player from a free server (docs/features/anti-alt.md)
+  discordGate: serverCreateDiscordGateSchema.nullable().catch(null),
 });
 
 // A plan, or the player's own CPU, memory and disk (a plan only fills them in on the page).

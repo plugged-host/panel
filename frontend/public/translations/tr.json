@@ -1481,18 +1481,41 @@
           "title": "Çakışan Sunucu Durumu",
           "contentSuspended": "Bu sunucu askıya alınmış ve erişilemez.",
           "suspension": {
+            "title": "Sunucu askıya alındı",
             "by": {
               "manual": "Bu sunucu {date} tarihinde bir yönetici tarafından askıya alındı.",
               "abuse": "Bu sunucu {date} tarihinde otomatik kötüye kullanım kontrolleri tarafından askıya alındı.",
               "noprofit": "Bu sunucu, sahibinin Zaleris hesabı silindiği için {date} tarihinde askıya alındı.",
-              "unpaid": "Bu ücretli sunucu, ayı ödenemediği için {date} tarihinde askıya alındı."
+              "unpaid": "Bu ücretli sunucu, ayı ödenemediği için {date} tarihinde askıya alındı.",
+              "alt": "Bu sunucu, sahibinin Zaleris hesabı çoklu hesap incelemesi tarafından askıya alındığı için {date} tarihinde askıya alındı."
             },
-            "reason": "Sebep: {reason}",
+            "reasonTitle": "Neden",
+            "deletionTitle": "Silinme",
             "deletesIn": "Askıya alma daha önce kaldırılmazsa bu sunucu {time} silinecek ({date}).",
             "notEarlier": "Sunucuları yanlışlıkla askıya almayız ve sunucunuz bu tarihten önce silinmez.",
-            "help": "Bunun bir hata olduğunu düşünüyorsanız panel yöneticileriyle iletişime geçin ve sunucunun adını belirtin.",
+            "helpTitle": "Yardım alma",
             "helpLink": "Bunun bir hata olduğunu düşünüyorsanız yardım isteyin ve sunucunun adını belirtin.",
+            "openTicket": "Destek talebi aç",
             "getHelp": "Yardım al",
+            "alt": {
+              "lead": "Zaleris hesabınız {date} tarihinde çoklu hesap incelemesi tarafından askıya alındı. Zaleris'te kişi başına bir hesap olabilir ve inceleme, bu hesabın zaten bir hesabı olan birine ait olduğuna dair işaretler buldu.",
+              "leadUndated": "Zaleris hesabınız çoklu hesap incelemesi tarafından askıya alındı. Zaleris'te kişi başına bir hesap olabilir ve inceleme, bu hesabın zaten bir hesabı olan birine ait olduğuna dair işaretler buldu.",
+              "automatic": "İnceleme bu kararı otomatik olarak verdi.",
+              "decided": "Bu kararı ekipten bir kişi verdi.",
+              "groundsTitle": "İncelemenin bulduğu",
+              "ground": {
+                "network": "Bu hesap, başka bir hesapla aynı ağdan kullanıldı.",
+                "browser": "Bu hesap, başka bir hesapla aynı tarayıcıdan kullanıldı.",
+                "discord": "Bu hesap, başka bir hesapla aynı Discord hesabına bağlı.",
+                "payment": "Bu hesap, başka bir hesapla aynı ödeme bilgilerini kullandı.",
+                "ssh_key": "Bu hesap, başka bir hesapla aynı SSH anahtarını ekledi.",
+                "handover": "Bu hesap, oluşturulduktan sonra başka birine devredilmiş veya satılmış gibi görünüyor."
+              },
+              "meansTitle": "Bunun anlamı",
+              "means": "Askıya alma kaldırılana kadar bu hesabın tüm sunucuları askıda kalır ve hesap yeni sunucu oluşturamaz.",
+              "appealTitle": "Bu bir hataysa",
+              "appeal": "Koşullar, kararın bir kişi tarafından incelenmesini istemenize izin verir. Bir destek talebi açın, sunucunun adını belirtin ve bu hesabın neden yalnızca size ait olduğunu açıklayın (örneğin ağınızı ailenizle paylaşıyorsunuz)."
+            },
             "unpaid": {
               "price": "Aylık ücret {price}.",
               "priceFunds": "Aylık ücret {price}. Funds bakiyen: {funds}.",
@@ -2286,6 +2309,15 @@
             "blocked": "Hesap durumunuz: {level}. Şu anda sunucu oluşturamazsınız.",
             "blockedUntil": "Hesap durumunuz: {level}. {date} tarihine kadar sunucu oluşturamazsınız.",
             "view": "Hesap durumunu görüntüle"
+          },
+          "discordGate": {
+            "missing": "Ücretsiz sunucular için Zaleris hesabınıza bağlı bir Discord hesabı gerekir. Bir tane bağlayın, sonra buraya dönün.",
+            "tooNew": "Ücretsiz sunucular için en az {days} günlük bir Discord hesabı gerekir. Sizinki {date} tarihinde yeterince eski olacak.",
+            "tooNewUndated": "Ücretsiz sunucular için en az {days} günlük bir Discord hesabı gerekir. Sizinki daha yeni.",
+            "tooNewPlain": "Discord hesabınız ücretsiz bir sunucu için çok yeni. Daha sonra tekrar deneyin.",
+            "shared": "Discord hesabınız zaten başka bir Zaleris hesabına bağlı. Ücretsiz sunucular için yalnızca size ait bir Discord hesabı gerekir.",
+            "other": "Zaleris hesabınız şu anda ücretsiz sunucu oluşturamaz.",
+            "link": "Zaleris'te Discord"
           }
         },
         "dedicated": {

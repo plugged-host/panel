@@ -1,19 +1,26 @@
-// plugged.host: what the owner and subusers of a suspended server read (docs/features/suspension.md).
+// plugged.host: what the owner and subusers of a suspended server read, in place of the conflict
+// block (docs/features/suspension.md).
 import { Button as MantineButton } from '@mantine/core';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useEffect, useState } from 'react';
+import { ReactNode, useEffect, useState } from 'react';
+import { Link } from 'react-router';
 import { z } from 'zod';
 import { httpErrorToHuman } from '@/api/axios.ts';
 import getBalance from '@/api/me/economy/getBalance.ts';
 import getServerBilling from '@/api/server/billing/getServerBilling.ts';
 import updateServerBilling from '@/api/server/billing/updateServerBilling.ts';
 import getServer from '@/api/server/getServer.ts';
+import getServerSuspension from '@/api/server/suspension/getServerSuspension.ts';
 import AddFundsLink, { formatEuro } from '@/elements/AddFundsLink.tsx';
 import Button from '@/elements/buttons/Button.tsx';
+import TitleCard from '@/elements/data-display/TitleCard.tsx';
+import List from '@/elements/layout/List.tsx';
+import Stack from '@/elements/layout/Stack.tsx';
+import Text from '@/elements/typography/Text.tsx';
 import { formatDateTime } from '@/lib/format/time.ts';
 import { intlLocale } from '@/lib/languages.ts';
 import { queryKeys } from '@/lib/queryKeys.ts';
-import { serverSchema } from '@/lib/schemas/server/server.ts';
+import { serverAltGround, serverAltSuspensionSchema, serverSchema } from '@/lib/schemas/server/server.ts';
 import { useToast } from '@/providers/ToastProvider.tsx';
 import { useTranslations } from '@/providers/TranslationProvider.tsx';
 import { useServerStore } from '@/stores/server.ts';
@@ -43,7 +50,9 @@ function deletionIn(deleteAt: Date, now: number, language: string): string {
   return format.format(Math.floor(seconds / 86_400), 'day');
 }
 
-const unpaidBase = 'elements.screenBlock.serverConflict.suspension.unpaid';
+const base = 'elements.screenBlock.serverConflict.suspension';
+const unpaidBase = `${base}.unpaid`;
+const altBase = `${base}.alt`;
 
 /**
  * A paid server suspended because its month could not be paid: its owner pays it now from
@@ -112,9 +121,57 @@ function PayNow({ server }: { server: z.infer<typeof serverSchema> }) {
   );
 }
 
+/** A part of the block: a short heading and what belongs under it. */
+function Section({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <Stack gap={4}>
+      <Text size='sm' fw={600}>
+        {title}
+      </Text>
+      {children}
+    </Stack>
+  );
+}
+
+/**
+ * The owner's account was suspended by the central anti-alt review: when, whether a person decided,
+ * the kinds of signal and how to ask for a review. Only kinds of signal: never another account, an
+ * address, a browser or a score (shared/src/anti_alt.rs).
+ */
+function AltDetails({ alt }: { alt: z.infer<typeof serverAltSuspensionSchema> }) {
+  const { t } = useTranslations();
+  const grounds = alt.grounds.filter(
+    (ground): ground is z.infer<typeof serverAltGround> => serverAltGround.safeParse(ground).success,
+  );
+
+  return (
+    <>
+      <Text size='sm'>
+        {alt.at ? t(`${altBase}.lead`, { date: formatDateTime(alt.at) }) : t(`${altBase}.leadUndated`, {})}{' '}
+        {t(alt.automatic ? `${altBase}.automatic` : `${altBase}.decided`, {})}
+      </Text>
+      {grounds.length > 0 && (
+        <Section title={t(`${altBase}.groundsTitle`, {})}>
+          <List size='sm' spacing={2}>
+            {grounds.map((ground) => (
+              <List.Item key={ground}>{t(`${altBase}.ground.${ground}`, {})}</List.Item>
+            ))}
+          </List>
+        </Section>
+      )}
+      <Section title={t(`${altBase}.meansTitle`, {})}>
+        <Text size='sm' c='dimmed'>
+          {t(`${altBase}.means`, {})}
+        </Text>
+      </Section>
+    </>
+  );
+}
+
 export default function SuspensionNotice({ server }: { server: z.infer<typeof serverSchema> }) {
   const { t, language } = useTranslations();
   const suspension = server.suspension;
+  const isAlt = suspension?.kind === 'alt';
 
   // the time left counts down while the page stays open
   const deleteAt = suspension?.deleteAt?.getTime() ?? null;
@@ -127,58 +184,88 @@ export default function SuspensionNotice({ server }: { server: z.infer<typeof se
     return () => clearInterval(interval);
   }, [deleteAt]);
 
-  if (!suspension) {
-    return t('elements.screenBlock.serverConflict.contentSuspended', {});
-  }
+  // why the owner's account was suspended, for its owner only; the general text when it fails
+  const altDetails = useQuery({
+    queryKey: queryKeys.server(server.uuid).suspension(),
+    queryFn: () => getServerSuspension(server.uuid),
+    enabled: isAlt && server.isOwner,
+    retry: false,
+    staleTime: 60_000,
+  });
+  const alt = isAlt && server.isOwner ? (altDetails.data?.alt ?? null) : null;
+
+  const lead = !suspension
+    ? t('elements.screenBlock.serverConflict.contentSuspended', {})
+    : suspension.suspended
+      ? t(`${base}.by.${suspension.kind}`, { date: formatDateTime(suspension.suspended) })
+      : t('elements.screenBlock.serverConflict.contentSuspended', {});
+
+  const help = (
+    <div className='flex flex-wrap justify-end gap-3'>
+      {/* the panel's own support tickets (docs/features/tickets.md) */}
+      <MantineButton component={Link} to='/account/support' variant='default' fw={600}>
+        {t(`${base}.openTicket`, {})}
+      </MantineButton>
+      {suspension?.helpUrl && (
+        // neo's support link, else the Discord invite (the Pelican panel's "Get help" action)
+        <MantineButton
+          component='a'
+          href={suspension.helpUrl}
+          target='_blank'
+          rel='noopener noreferrer'
+          variant='default'
+          fw={600}
+        >
+          {t(`${base}.getHelp`, {})}
+        </MantineButton>
+      )}
+    </div>
+  );
 
   return (
-    <div className='flex flex-col gap-2'>
-      <p>
-        {suspension.suspended
-          ? t(`elements.screenBlock.serverConflict.suspension.by.${suspension.kind}`, {
-              date: formatDateTime(suspension.suspended),
-            })
-          : t('elements.screenBlock.serverConflict.contentSuspended', {})}
-      </p>
-      {suspension.reason && (
-        <p className='text-(--mantine-color-text) whitespace-pre-line break-words'>
-          {t('elements.screenBlock.serverConflict.suspension.reason', { reason: suspension.reason })}
-        </p>
-      )}
-      {/* the purge's deletion time (suspension_delete_at); none: never deleted, nothing said */}
-      {suspension.deleteAt && (
-        <>
-          <p className='text-(--mantine-color-text)'>
-            {t('elements.screenBlock.serverConflict.suspension.deletesIn', {
-              time: deletionIn(suspension.deleteAt, now, language),
-              date: formatDateTime(suspension.deleteAt, false, false),
-            })}
-          </p>
-          {/* an unpaid month is no mistake to be sure of: paying it in time keeps the server */}
-          {suspension.kind !== 'unpaid' && <p>{t('elements.screenBlock.serverConflict.suspension.notEarlier', {})}</p>}
-        </>
-      )}
-      {suspension.kind === 'unpaid' && server.isOwner && <PayNow server={server} />}
-      {suspension.helpUrl ? (
-        <>
-          <p>{t('elements.screenBlock.serverConflict.suspension.helpLink', {})}</p>
-          {/* neo's support link, else the Discord invite (the Pelican panel's "Get help" action) */}
-          <div>
-            <MantineButton
-              component='a'
-              href={suspension.helpUrl}
-              target='_blank'
-              rel='noopener noreferrer'
-              variant='default'
-              fw={600}
-            >
-              {t('elements.screenBlock.serverConflict.suspension.getHelp', {})}
-            </MantineButton>
-          </div>
-        </>
-      ) : (
-        <p>{t('elements.screenBlock.serverConflict.suspension.help', {})}</p>
-      )}
+    <div className='flex justify-center lg:mt-6 mt-2'>
+      <TitleCard
+        className='w-full max-w-2xl'
+        title={t(`${base}.title`, {})}
+        description={alt ? undefined : lead}
+        footer={help}
+      >
+        <Stack gap='md' className='text-start'>
+          {alt && <AltDetails alt={alt} />}
+          {/* an anti-alt suspension's stored reason is the panel's own English line: the text above says it */}
+          {suspension?.reason && !isAlt && (
+            <Section title={t(`${base}.reasonTitle`, {})}>
+              <Text size='sm' className='whitespace-pre-line break-words'>
+                {suspension.reason}
+              </Text>
+            </Section>
+          )}
+          {/* the purge's deletion time (suspension_delete_at); none: never deleted, nothing said */}
+          {suspension?.deleteAt && (
+            <Section title={t(`${base}.deletionTitle`, {})}>
+              <Text size='sm'>
+                {t(`${base}.deletesIn`, {
+                  time: deletionIn(suspension.deleteAt, now, language),
+                  date: formatDateTime(suspension.deleteAt, false, false),
+                })}
+              </Text>
+              {/* an unpaid month is no mistake to be sure of: paying it in time keeps the server */}
+              {suspension.kind !== 'unpaid' && (
+                <Text size='sm' c='dimmed'>
+                  {t(`${base}.notEarlier`, {})}
+                </Text>
+              )}
+            </Section>
+          )}
+          {suspension?.kind === 'unpaid' && server.isOwner && <PayNow server={server} />}
+          {/* the appeal is the owner's: a subuser only learns where to get help */}
+          <Section title={t(isAlt && server.isOwner ? `${altBase}.appealTitle` : `${base}.helpTitle`, {})}>
+            <Text size='sm' c='dimmed'>
+              {isAlt && server.isOwner ? t(`${altBase}.appeal`, {}) : t(`${base}.helpLink`, {})}
+            </Text>
+          </Section>
+        </Stack>
+      </TitleCard>
     </div>
   );
 }

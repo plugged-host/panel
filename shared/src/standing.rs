@@ -487,11 +487,14 @@ pub async fn send_pending(
         r#"
         SELECT uuid FROM servers
         WHERE suspended AND suspension_kind = 'abuse'
+            AND suspension_reason IS DISTINCT FROM $2
             AND suspended_at > NOW() - make_interval(secs => $1)
         ORDER BY suspended_at
         "#,
     )
     .bind(PENDING_SECONDS as f64)
+    // anti-alt suspensions written as `abuse` before the `alt` kind are no strike
+    .bind(crate::models::server::suspension::ALT_REASON)
     .fetch_all(state.database.read())
     .await?;
 

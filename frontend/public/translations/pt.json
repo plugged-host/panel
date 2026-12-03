@@ -1481,18 +1481,41 @@
           "title": "Estado do servidor em conflito",
           "contentSuspended": "Este servidor está suspenso e não pode ser acessado.",
           "suspension": {
+            "title": "Servidor suspenso",
             "by": {
               "manual": "Este servidor foi suspenso por um administrador em {date}.",
               "abuse": "Este servidor foi suspenso pelas verificações automáticas de abuso em {date}.",
               "noprofit": "Este servidor foi suspenso em {date} porque a conta do Zaleris do proprietário dele foi excluída.",
-              "unpaid": "Este servidor pago foi suspenso em {date} porque o mês dele não pôde ser pago."
+              "unpaid": "Este servidor pago foi suspenso em {date} porque o mês dele não pôde ser pago.",
+              "alt": "Este servidor foi suspenso em {date} porque a conta do Zaleris do proprietário dele foi suspensa pela verificação contra contas duplicadas."
             },
-            "reason": "Motivo: {reason}",
+            "reasonTitle": "Motivo",
+            "deletionTitle": "Exclusão",
             "deletesIn": "Este servidor será excluído {time} ({date}), a menos que a suspensão seja removida antes disso.",
             "notEarlier": "Não suspendemos servidores por engano, e seu servidor não será excluído antes desta data.",
-            "help": "Se você acha que isso é um engano, entre em contato com os administradores do painel e informe o nome do servidor.",
+            "helpTitle": "Como obter ajuda",
             "helpLink": "Se você acha que isso é um engano, peça ajuda e informe o nome do servidor.",
+            "openTicket": "Abrir um ticket",
             "getHelp": "Obter ajuda",
+            "alt": {
+              "lead": "Sua conta do Zaleris foi suspensa pela verificação contra contas duplicadas em {date}. O Zaleris permite uma conta por pessoa, e a verificação encontrou sinais de que esta conta pertence a alguém que já tem uma.",
+              "leadUndated": "Sua conta do Zaleris foi suspensa pela verificação contra contas duplicadas. O Zaleris permite uma conta por pessoa, e a verificação encontrou sinais de que esta conta pertence a alguém que já tem uma.",
+              "automatic": "A verificação tomou essa decisão automaticamente.",
+              "decided": "Uma pessoa da equipe tomou essa decisão.",
+              "groundsTitle": "O que a verificação encontrou",
+              "ground": {
+                "network": "Esta conta foi usada na mesma rede que outra conta.",
+                "browser": "Esta conta foi usada no mesmo navegador que outra conta.",
+                "discord": "Esta conta está vinculada à mesma conta do Discord que outra conta.",
+                "payment": "Esta conta usou os mesmos dados de pagamento que outra conta.",
+                "ssh_key": "Esta conta adicionou a mesma chave SSH que outra conta.",
+                "handover": "Esta conta parece ter sido repassada ou vendida a outra pessoa depois de criada."
+              },
+              "meansTitle": "O que isso significa",
+              "means": "Todos os servidores desta conta estão suspensos, e a conta não pode criar novos servidores, até que a suspensão seja retirada.",
+              "appealTitle": "Se isso estiver errado",
+              "appeal": "Os Termos permitem pedir uma revisão feita por uma pessoa. Abra um ticket, informe o nome do servidor e explique por que esta conta é só sua (por exemplo, você divide a rede com sua família)."
+            },
             "unpaid": {
               "price": "O mês custa {price}.",
               "priceFunds": "O mês custa {price}. Seus Funds: {funds}.",
@@ -2286,6 +2309,15 @@
             "blocked": "Situação da sua conta: {level}. Você não pode criar servidores no momento.",
             "blockedUntil": "Situação da sua conta: {level}. Você não pode criar servidores até {date}.",
             "view": "Ver a situação da conta"
+          },
+          "discordGate": {
+            "missing": "Servidores gratuitos precisam de uma conta do Discord vinculada à sua conta do Zaleris. Vincule uma e volte aqui.",
+            "tooNew": "Servidores gratuitos precisam de uma conta do Discord com pelo menos {days} dias. A sua terá idade suficiente em {date}.",
+            "tooNewUndated": "Servidores gratuitos precisam de uma conta do Discord com pelo menos {days} dias. A sua é mais nova.",
+            "tooNewPlain": "Sua conta do Discord é nova demais para um servidor gratuito. Tente novamente mais tarde.",
+            "shared": "Sua conta do Discord já está vinculada a outra conta do Zaleris. Servidores gratuitos precisam de uma conta do Discord que seja só sua.",
+            "other": "Sua conta do Zaleris não pode criar servidores gratuitos no momento.",
+            "link": "Discord no Zaleris"
           }
         },
         "dedicated": {

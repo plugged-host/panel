@@ -1481,18 +1481,41 @@
           "title": "Server holati ziddiyatli",
           "contentSuspended": "Bu server muzlatilgan va unga kirib boʻlmaydi.",
           "suspension": {
+            "title": "Server muzlatilgan",
             "by": {
               "manual": "Bu server administrator tomonidan muzlatilgan ({date}).",
               "abuse": "Bu server suiisteʼmolni avtomatik tekshirish natijasida muzlatilgan ({date}).",
               "noprofit": "Bu server egasining Zaleris hisobi oʻchirilgani sababli muzlatilgan ({date}).",
-              "unpaid": "Bu pullik server oyi uchun to'lov amalga oshmagani sababli muzlatilgan ({date})."
+              "unpaid": "Bu pullik server oyi uchun to'lov amalga oshmagani sababli muzlatilgan ({date}).",
+              "alt": "Bu server egasining Zaleris hisobi koʻp hisoblarni tekshirish tomonidan muzlatilgani sababli muzlatilgan ({date})."
             },
-            "reason": "Sabab: {reason}",
+            "reasonTitle": "Sabab",
+            "deletionTitle": "Oʻchirish",
             "deletesIn": "Agar muzlatish bungacha bekor qilinmasa, bu server {time} oʻchiriladi ({date}).",
             "notEarlier": "Biz serverlarni xato tufayli muzlatmaymiz va serveringiz bu sanadan oldin oʻchirilmaydi.",
-            "help": "Agar bu xato deb hisoblasangiz, panel administratorlariga murojaat qiling va server nomini koʻrsating.",
+            "helpTitle": "Yordam olish",
             "helpLink": "Agar bu xato deb hisoblasangiz, yordam soʻrang va server nomini koʻrsating.",
+            "openTicket": "Murojaat ochish",
             "getHelp": "Yordam olish",
+            "alt": {
+              "lead": "Zaleris hisobingiz koʻp hisoblarni tekshirish tomonidan muzlatildi ({date}). Zaleris har bir kishiga bitta hisob ruxsat beradi va tekshiruv bu hisob allaqachon hisobi bor odamga tegishli ekanini koʻrsatuvchi belgilarni topdi.",
+              "leadUndated": "Zaleris hisobingiz koʻp hisoblarni tekshirish tomonidan muzlatildi. Zaleris har bir kishiga bitta hisob ruxsat beradi va tekshiruv bu hisob allaqachon hisobi bor odamga tegishli ekanini koʻrsatuvchi belgilarni topdi.",
+              "automatic": "Bu qarorni tekshiruv avtomatik qabul qildi.",
+              "decided": "Bu qarorni jamoadagi bir kishi qabul qildi.",
+              "groundsTitle": "Tekshiruv nimani topdi",
+              "ground": {
+                "network": "Bu hisob boshqa hisob bilan bir xil tarmoqdan foydalanilgan.",
+                "browser": "Bu hisob boshqa hisob bilan bir xil brauzerda foydalanilgan.",
+                "discord": "Bu hisob boshqa hisob bilan bir xil Discord hisobiga bogʻlangan.",
+                "payment": "Bu hisob boshqa hisob bilan bir xil toʻlov maʼlumotlaridan foydalangan.",
+                "ssh_key": "Bu hisob boshqa hisob bilan bir xil SSH kalitini qoʻshgan.",
+                "handover": "Bu hisob yaratilgandan keyin boshqa birovga topshirilgan yoki sotilganga oʻxshaydi."
+              },
+              "meansTitle": "Bu nimani anglatadi",
+              "means": "Muzlatish olib tashlanmaguncha bu hisobning barcha serverlari muzlatilgan va hisob yangi server yarata olmaydi.",
+              "appealTitle": "Agar bu xato boʻlsa",
+              "appeal": "Shartlar qarorni inson tomonidan koʻrib chiqishni soʻrash imkonini beradi. Murojaat oching, server nomini koʻrsating va bu hisob nega faqat sizga tegishli ekanini tushuntiring (masalan, tarmoqni oilangiz bilan baham koʻrasiz)."
+            },
             "unpaid": {
               "price": "Oy narxi {price}.",
               "priceFunds": "Oy narxi {price}. Funds balansingiz: {funds}.",
@@ -2286,6 +2309,15 @@
             "blocked": "Hisobingiz holati: {level}. Hozir server yarata olmaysiz.",
             "blockedUntil": "Hisobingiz holati: {level}. {date} gacha server yarata olmaysiz.",
             "view": "Hisob holatini koʻrish"
+          },
+          "discordGate": {
+            "missing": "Bepul serverlar uchun Zaleris hisobingizga bogʻlangan Discord hisobi kerak. Uni bogʻlang, soʻng shu yerga qayting.",
+            "tooNew": "Bepul serverlar uchun kamida {days} kunlik Discord hisobi kerak. Sizniki {date} da yetarlicha eski boʻladi.",
+            "tooNewUndated": "Bepul serverlar uchun kamida {days} kunlik Discord hisobi kerak. Sizniki yangiroq.",
+            "tooNewPlain": "Discord hisobingiz bepul server uchun juda yangi. Keyinroq qayta urinib koʻring.",
+            "shared": "Discord hisobingiz allaqachon boshqa Zaleris hisobiga bogʻlangan. Bepul serverlar uchun faqat sizga tegishli Discord hisobi kerak.",
+            "other": "Zaleris hisobingiz hozir bepul server yarata olmaydi.",
+            "link": "Zaleris’dagi Discord"
           }
         },
         "dedicated": {

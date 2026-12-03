@@ -8,7 +8,18 @@ import { eggConfigurationRouteItemSchema } from '../generic.ts';
 export const serverStatus = z.enum(['installing', 'install_failed', 'restoring_backup', 'backup_restore_failed']);
 
 // plugged.host: why and until when a server is suspended (shared/src/models/server/suspension.rs)
-export const serverSuspensionKind = z.enum(['manual', 'abuse', 'noprofit', 'unpaid']);
+export const serverSuspensionKind = z.enum(['manual', 'abuse', 'noprofit', 'unpaid', 'alt']);
+
+// plugged.host: why the central anti-alt review suspended the owner's account (shared/src/anti_alt.rs);
+// only kinds of signal, never another account, an address, a browser or a score
+export const serverAltGround = z.enum(['network', 'browser', 'discord', 'payment', 'ssh_key', 'handover']);
+
+export const serverAltSuspensionSchema = z.object({
+  at: z.coerce.date().nullable(),
+  automatic: z.boolean(),
+  // unknown kinds are left out where they are shown
+  grounds: z.array(z.string()),
+});
 
 export const serverSuspensionSchema = z.object({
   kind: serverSuspensionKind,

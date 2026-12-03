@@ -1481,18 +1481,41 @@
           "title": "État du serveur en conflit",
           "contentSuspended": "Ce serveur est suspendu et n'est pas accessible.",
           "suspension": {
+            "title": "Serveur suspendu",
             "by": {
               "manual": "Ce serveur a été suspendu par un administrateur le {date}.",
               "abuse": "Ce serveur a été suspendu par les vérifications automatiques anti-abus le {date}.",
               "noprofit": "Ce serveur a été suspendu le {date} car le compte Zaleris de son propriétaire a été supprimé.",
-              "unpaid": "Ce serveur payant a été suspendu le {date} car son mois n'a pas pu être payé."
+              "unpaid": "Ce serveur payant a été suspendu le {date} car son mois n'a pas pu être payé.",
+              "alt": "Ce serveur a été suspendu le {date} car le compte Zaleris de son propriétaire a été suspendu par la vérification anti-multicomptes."
             },
-            "reason": "Raison : {reason}",
+            "reasonTitle": "Motif",
+            "deletionTitle": "Suppression",
             "deletesIn": "Ce serveur sera supprimé {time} ({date}), sauf si la suspension est levée d'ici là.",
             "notEarlier": "Nous ne suspendons pas de serveurs par erreur, et votre serveur ne sera pas supprimé avant cette date.",
-            "help": "Si vous pensez qu'il s'agit d'une erreur, contactez les administrateurs du panel en indiquant le nom du serveur.",
+            "helpTitle": "Obtenir de l'aide",
             "helpLink": "Si vous pensez qu'il s'agit d'une erreur, demandez de l'aide en indiquant le nom du serveur.",
+            "openTicket": "Ouvrir un ticket",
             "getHelp": "Obtenir de l'aide",
+            "alt": {
+              "lead": "Votre compte Zaleris a été suspendu par la vérification anti-multicomptes le {date}. Zaleris autorise un compte par personne, et la vérification a trouvé des signes que ce compte appartient à quelqu'un qui en a déjà un.",
+              "leadUndated": "Votre compte Zaleris a été suspendu par la vérification anti-multicomptes. Zaleris autorise un compte par personne, et la vérification a trouvé des signes que ce compte appartient à quelqu'un qui en a déjà un.",
+              "automatic": "La vérification a pris cette décision automatiquement.",
+              "decided": "Une personne de l'équipe a pris cette décision.",
+              "groundsTitle": "Ce que la vérification a trouvé",
+              "ground": {
+                "network": "Ce compte a été utilisé depuis le même réseau qu'un autre compte.",
+                "browser": "Ce compte a été utilisé depuis le même navigateur qu'un autre compte.",
+                "discord": "Ce compte est lié au même compte Discord qu'un autre compte.",
+                "payment": "Ce compte a utilisé les mêmes informations de paiement qu'un autre compte.",
+                "ssh_key": "Ce compte a ajouté la même clé SSH qu'un autre compte.",
+                "handover": "Ce compte semble avoir été cédé ou vendu à quelqu'un d'autre après sa création."
+              },
+              "meansTitle": "Ce que cela signifie",
+              "means": "Tous les serveurs de ce compte sont suspendus, et le compte ne peut pas créer de nouveaux serveurs, tant que la suspension n'est pas levée.",
+              "appealTitle": "Si c'est une erreur",
+              "appeal": "Les Conditions vous permettent de demander l'examen par une personne. Ouvrez un ticket, indiquez le nom du serveur et expliquez pourquoi ce compte n'appartient qu'à vous (par exemple, vous partagez un réseau avec votre famille)."
+            },
             "unpaid": {
               "price": "Le mois coûte {price}.",
               "priceFunds": "Le mois coûte {price}. Tes Funds : {funds}.",
@@ -2286,6 +2309,15 @@
             "blocked": "Statut de votre compte : {level}. Vous ne pouvez pas créer de serveurs pour le moment.",
             "blockedUntil": "Statut de votre compte : {level}. Vous ne pouvez pas créer de serveurs avant le {date}.",
             "view": "Voir le statut du compte"
+          },
+          "discordGate": {
+            "missing": "Les serveurs gratuits nécessitent un compte Discord lié à votre compte Zaleris. Liez-en un, puis revenez ici.",
+            "tooNew": "Les serveurs gratuits nécessitent un compte Discord créé il y a au moins {days} jours. Le vôtre le sera le {date}.",
+            "tooNewUndated": "Les serveurs gratuits nécessitent un compte Discord créé il y a au moins {days} jours. Le vôtre est plus récent.",
+            "tooNewPlain": "Votre compte Discord est trop récent pour un serveur gratuit. Réessayez plus tard.",
+            "shared": "Votre compte Discord est déjà lié à un autre compte Zaleris. Les serveurs gratuits nécessitent un compte Discord qui n'appartient qu'à vous.",
+            "other": "Votre compte Zaleris ne peut pas créer de serveurs gratuits pour le moment.",
+            "link": "Discord sur Zaleris"
           }
         },
         "dedicated": {

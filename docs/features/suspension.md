@@ -10,7 +10,7 @@ Next to the native `suspended` on `servers` (`shared/src/models/server/suspensio
 
 | Column | Holds |
 |---|---|
-| `suspension_kind` | `manual` (an admin), `abuse` (the abuse checks) or `noprofit` (the owner's noprofit.space account was deleted). Empty reads as `manual` |
+| `suspension_kind` | `manual` (an admin), `abuse` (the abuse checks), `noprofit` (the owner's noprofit.space account was deleted), `unpaid` (a paid server's month, [dedicated.md](dedicated.md)) or `alt` (the anti-alt review suspended the owner's noprofit.space account). Empty reads as `manual`; `abuse` with the anti-alt reason reads as `alt` (below) |
 | `suspension_reason` | Free text, up to 1000 characters, shown to the owner and subusers |
 | `suspended_at` | When it was suspended |
 | `suspended_by` | The admin who suspended it (null when the panel did) |
@@ -36,18 +36,59 @@ show the plain upstream text.
   first, it lifts the `noprofit` suspensions (and the user's, when the sync made it). Without
   noprofit.space this never happens.
 
+- **The anti-alt review** (noprofit.space): when the account sync finds the account suspended by
+  the review (`alt_suspended`), every server of the user that is not suspended yet gets kind `alt`,
+  the reason "Suspended by the anti-alt review; appeal through support." and no deletion time
+  ([anti-alt.md](anti-alt.md#anti-alt-suspensions)). Lifting it is a person's job.
+
 `Server::suspend` leaves a server that is already suspended as it is, so a manual suspension is not
 overwritten by an automatic one.
 
 ## What the owner sees
 
-The server's pages are blocked as upstream does it; the block says who suspended it and when, the
-reason, when it will be deleted if it has a deletion time, and where to get help.
+The server's pages (all but the console, which keeps its red "suspended" banner) show a **Server
+Suspended** section in place of upstream's "Conflicting Server State" block, which stays for real
+conflicts (node maintenance, a move, an install or restore that runs or failed). Admins who may
+update servers are not blocked by a suspension; when something else blocks them they see that
+conflict instead. The section (`frontend/src/routers/guards/SuspensionNotice.tsx`, a Theme v2
+section card) says, from top to bottom:
+
+- under the title, who suspended it and when (one line per kind);
+- **Reason**, when there is one (not for `alt`: its stored reason is the panel's own English line);
+- **Deletion**, when it has a deletion time (below);
+- for `unpaid`, the month's price and **Pay now** ([dedicated.md](dedicated.md));
+- **Getting help** (for `alt`: **If this is wrong**), and in its footer **Open a ticket** (Account ›
+  Support, [tickets.md](tickets.md)) and **Get help** when a help link is set.
+
+### Anti-alt suspensions
+
+For kind `alt` the owner (only the owner: it is about their own account) sees, from
+`GET /api/client/servers/{server}/suspension` (owner only, else 403; reachable while suspended),
+which asks noprofit.space's `alt/status`:
+
+- that their Zaleris account was suspended by the anti-alt review on that date, and that Zaleris
+  allows one account per person;
+- whether the review did it automatically or a person on the team decided;
+- **What the review found**: the kinds of signal as sentences, "This account was used from the same
+  network as another account" (`network`), the same browser (`browser`), the same Discord account
+  (`discord`), the same payment details (`payment`), the same SSH key (`ssh_key`), and "looks like it
+  was handed over or sold to someone else after it was made" (`handover`);
+- **What this means**: all its servers are suspended and it cannot create new ones until lifted;
+- **If this is wrong**: the Terms let them ask for a review by a person; open a ticket with the
+  server's name and why the account is theirs alone.
+
+Never another account's name or id, an IP address or network, a browser string or a score. When
+the call fails, or for a subuser, the section says only that the server was suspended because its
+owner's Zaleris account was suspended by the anti-alt review.
+
+Servers suspended for this before kind `alt` existed were written as kind `abuse` with the reason
+above; `SuspensionKind::read` reads them as `alt`, so they show the same section, are no strike and
+neo does not lift them.
 
 neo may lift a suspension from a support ticket: an abuse suspension only after a fresh abuse
 scan finds nothing critical (an unreachable node keeps it suspended), an admin's suspension only
 when a staff message in the ticket explicitly allows or asks for it (the owner's request is not
-enough; a later refusal wins), and a noprofit.space suspension never. See
+enough; a later refusal wins), and a noprofit.space or anti-alt suspension never. See
 [tickets.md](tickets.md) and [neo.md](neo.md).
 
 The deletion line is `suspension_delete_at` (the API's `suspension.delete_at`, the time the purge
@@ -58,10 +99,10 @@ is the viewer's language and time zone (the browser's). Under it: "We don't susp
 mistake, and your server won't be deleted before this date." A suspension without a deletion time
 says nothing about deletion.
 
-Where to get help: a **Get help** button to the first link that is set of Admin › Settings › neo's
+Where to get help: **Open a ticket** to the panel's support tickets, and a **Get help** button to the first link that is set of Admin › Settings › neo's
 support link and Admin › Settings › Discord's invite link (`suspension::help_url`, sent as the
 suspension's `help_url`), as the Pelican panel's suspended page links its support page or Discord.
-With neither set, it says to contact the panel's administrators.
+With neither set, only **Open a ticket** shows.
 
 Admins see a **Suspension** card on the server's Overview: by whom, the admin, since when, the
 reason and the deletion date. The activity log's `server:update` carries `suspended`,
@@ -83,7 +124,7 @@ its own time and goes with the user then.
 
 ## Without noprofit.space
 
-Everything but the `noprofit` kind works the same.
+Everything but the `noprofit` and `alt` kinds works the same.
 
 ## Check
 
@@ -96,4 +137,9 @@ Everything but the `noprofit` kind works the same.
   without any line about deletion.
 - Suspend a parked server (limbo) with "never": limbo's *Delete After (Days)* does not delete it.
 - With a Discord invite link (or neo's support link) set, the block shows **Get help**, opening that
-  link in a new tab; with both empty, the line about contacting the administrators instead.
+  link in a new tab, beside **Open a ticket**; with both empty, only **Open a ticket**.
+- The title reads "Server Suspended"; a server on a node in maintenance (not suspended) still reads
+  "Conflicting Server State".
+- An `alt` server (or an old `abuse` one with the anti-alt reason), as its owner: the anti-alt lines,
+  the kinds of signal and **If this is wrong**; as a subuser, only the line about the owner's
+  account; with noprofit.space not answering, the same line for the owner.

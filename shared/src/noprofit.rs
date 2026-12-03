@@ -566,6 +566,32 @@ impl Config {
         Ok(response.json::<AltVerdict>().await?)
     }
 
+    /// What the central anti-alt review says about this account: its Discord gate and why it
+    /// suspended it (crate::anti_alt). A page waits for it, so it gives up after a few seconds.
+    pub async fn alt_status(
+        &self,
+        client: &reqwest::Client,
+        account_id: i64,
+    ) -> Result<serde_json::Value, anyhow::Error> {
+        const PATH: &str = "/api/v1/internal/calagopus/alt/status";
+
+        let response = self
+            .post_within(
+                client,
+                PATH,
+                &serde_json::json!({ "user_id": account_id }),
+                std::time::Duration::from_secs(3),
+            )
+            .await?;
+        let status = response.status();
+
+        if !status.is_success() {
+            anyhow::bail!("Zaleris answered {status} to an alt status");
+        }
+
+        Ok(response.json::<serde_json::Value>().await?)
+    }
+
     /// Tells the central service that this account voted or was rewarded, so a second account on
     /// the same person can be recognised. Best effort: a failure is only logged.
     pub async fn alt_signal(
@@ -1330,12 +1356,13 @@ pub async fn apply_snapshot(
     // lifts a suspension; only a person (or neo with unsuspend_server) does that.
     if snapshot.alt_suspended {
         if let Err(err) = sqlx::query(
-            "UPDATE servers SET suspended = TRUE, suspension_kind = 'abuse',
-                suspension_reason = 'Suspended by the anti-alt review; appeal through support.',
+            "UPDATE servers SET suspended = TRUE, suspension_kind = 'alt',
+                suspension_reason = $2,
                 suspended_at = NOW()
              WHERE owner_uuid = $1 AND suspended = FALSE",
         )
         .bind(user.uuid)
+        .bind(crate::models::server::suspension::ALT_REASON)
         .execute(state.database.write())
         .await
         {

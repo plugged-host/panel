@@ -110,11 +110,18 @@ The panel also calls two signed internal routes with the API secret:
 - `POST /api/v1/internal/calagopus/alt/check` with `{user_id}` answers `{limited: bool}`.
   `shared::noprofit::alt_limited` returns `false` without a link or when the call fails.
 - `POST /api/v1/internal/calagopus/alt/signal` with `{user_id, kind, value}` records a counted vote
-  or reward, best effort (`suggestion_vote`, `referral_reward`).
+  or reward, best effort (`suggestion_vote`, `referral_reward`), or an SSH key the user added
+  (`ssh_key`, the OpenSSH `SHA256:` fingerprint).
+- `POST /api/v1/internal/calagopus/alt/status` with `{user_id}` answers the account's Discord gate
+  for free servers and why the anti-alt review suspended it, if it did. Any failure (a 404 from an
+  older service included) means allowed, no details. See [features/anti-alt.md](features/anti-alt.md).
 
 Before a suggestion vote is counted and before a referral reward is paid, `limited: true` means the
 person's vote or reward already counted: the vote is refused and the reward is skipped. A failed
 call never blocks the person.
+
+When a snapshot says `alt_suspended`, the account's servers are suspended with kind `alt`
+([features/suspension.md](features/suspension.md#anti-alt-suspensions)).
 
 ## Funds
 

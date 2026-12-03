@@ -112,6 +112,9 @@ pub struct ApiCreateOptions {
     /// The account's standing when it keeps the player from creating servers
     /// (docs/features/standing.md); asked without a size only.
     pub standing: Option<crate::standing::Standing>,
+    /// The central service's Discord gate when it keeps the player from creating a free server
+    /// (docs/features/anti-alt.md); asked without a size only, `None` without noprofit.space.
+    pub discord_gate: Option<crate::anti_alt::DiscordGate>,
 }
 
 /// What a player picked on the create page.
@@ -142,6 +145,9 @@ pub enum CreateError {
     UnknownPlan,
     /// The account's standing keeps it from creating for now (docs/features/standing.md).
     Standing(crate::standing::Standing),
+    /// The central service's Discord gate keeps it from creating a free server
+    /// (docs/features/anti-alt.md).
+    DiscordGate(crate::anti_alt::DiscordGate),
     Allowance(Refusal),
     /// No node can take it; the reason is the deployment blocker's or the allocation error.
     NoNode(String),
@@ -163,6 +169,7 @@ impl CreateError {
             Self::LocationLocked => "your plan does not include this location".into(),
             Self::UnknownPlan => "this plan is not offered".into(),
             Self::Standing(standing) => standing.refusal(),
+            Self::DiscordGate(gate) => gate.refusal(),
             Self::Allowance(refusal) => refusal.message().into(),
             Self::NoNode(reason) => format!("no node can take the server right now: {reason}"),
             Self::Other(err) => format!("{err:#}"),
@@ -172,7 +179,11 @@ impl CreateError {
     /// The HTTP status a route answers with.
     pub fn status(&self) -> u16 {
         match self {
-            Self::Disabled | Self::AccountBlocked | Self::LocationLocked | Self::Standing(_) => 403,
+            Self::Disabled
+            | Self::AccountBlocked
+            | Self::LocationLocked
+            | Self::Standing(_)
+            | Self::DiscordGate(_) => 403,
             Self::Busy => 429,
             Self::Allowance(_) | Self::NoNode(_) => 409,
             Self::Other(_) => 500,
@@ -268,9 +279,12 @@ pub async fn options(
     let locations = locations_for(state, user, size).await?;
 
     // the page asks again with each size for the locations only: one standing check per page
-    let standing = match size {
-        Some(_) => None,
-        None => crate::standing::create_refusal(state, user).await,
+    let (standing, discord_gate) = match size {
+        Some(_) => (None, None),
+        None => tokio::join!(
+            crate::standing::create_refusal(state, user),
+            crate::anti_alt::create_refusal(state, user),
+        ),
     };
 
     let plans = Plan::all_public(&state.database)
@@ -297,6 +311,7 @@ pub async fn options(
         plans,
         dedicated_offered: crate::dedicated::offered(state).await,
         standing,
+        discord_gate,
     })
 }
 
@@ -514,6 +529,11 @@ pub async fn create(
     // nobody can tell (noprofit.space not answering) limits nobody
     if let Some(standing) = crate::standing::create_refusal(state, user).await {
         return Err(CreateError::Standing(standing));
+    }
+    // a free server needs a Discord account of the person's own, old enough, when the central
+    // service says so (docs/features/anti-alt.md); it not answering limits nobody
+    if let Some(gate) = crate::anti_alt::create_refusal(state, user).await {
+        return Err(CreateError::DiscordGate(gate));
     }
 
     let Some(_lock) = crate::allowance::lock(state, user.uuid).await else {

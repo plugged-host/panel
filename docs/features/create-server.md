@@ -68,7 +68,9 @@ the check and the write, so two requests at once cannot both spend the same room
 
 1. The page is on, the account is neither suspended nor frozen, the name is 1 to 191 characters
    (trimmed), the account's standing allows creating ([standing.md](standing.md); admins are not
-   limited, a standing nobody can tell limits nobody), the account's lock is free.
+   limited, a standing nobody can tell limits nobody), with noprofit.space connected its Discord
+   gate allows a free server ([anti-alt.md](anti-alt.md#discord-gate-for-free-servers); admins are
+   not limited, a failed or missing answer limits nobody), the account's lock is free.
 2. The game is in the catalog, the EULA is accepted when the egg has the `eula` feature, the variant
    exists, the location is public and its tier is unlocked for the account (every account has the
    empty tier; `plus` comes with Plus, `premium` with Premium, which opens `plus` too), and the size fits the allowance:
@@ -101,7 +103,7 @@ The account's activity log gets `server:create`.
 | Route | Permission | Gives |
 |---|---|---|
 | `GET /api/client/servers/create` | `servers.deploy` | `{options}`: enabled, the account's allowance, the games (icon, EULA, whether the setup asks the software, variants), the public locations (flag, tier, unlocked, `available`, `full`, best response time) and the public plans (fits the allowance). With `?cpu&memory&disk`, `available` means a node there has the memory and disk left for that size (counted like a deploy); `full` is a location without any open node |
-| `POST /api/client/servers` | `servers.deploy` | Body `{name, egg_uuid, location_uuid, plan_uuid?, cpu?, memory?, disk?, variant, eula}`: a plan, or `cpu`, `memory` and `disk`; `{server}` on success; 400 for a bad name or size, 403 when off or the account is blocked, 409 when no node or allowance fits, 429 when another create of the account is running |
+| `POST /api/client/servers` | `servers.deploy` | Body `{name, egg_uuid, location_uuid, plan_uuid?, cpu?, memory?, disk?, variant, eula}`: a plan, or `cpu`, `memory` and `disk`; `{server}` on success; 400 for a bad name or size, 403 when off, the account is blocked or the Discord gate refuses, 409 when no node or allowance fits, 429 when another create of the account is running |
 | `GET/POST /api/admin/plans`, `GET/PATCH/DELETE /api/admin/plans/{plan}` | `plans.read`, `plans.create`, `plans.update`, `plans.delete` | The plans |
 
 `servers.deploy` is a user permission (an API key or a role can lack it). The settings for players
@@ -110,7 +112,12 @@ The account's activity log gets `server:create`.
 ## The page
 
 `/create` (`frontend/src/pages/dashboard/create/`), opened by "Create server" above the server list
-when it is on. It is laid out like the Pelican panel's create page, one section card each:
+when it is on. When the standing keeps the account from creating, its notice replaces the form;
+when noprofit.space's Discord gate refuses a free server, its notice (no Discord linked, Discord
+account too new with the date it is old enough, or already linked to another account, each with a
+link to Discord on Zaleris) replaces the form under the Free or Paid choice
+([anti-alt.md](anti-alt.md#discord-gate-for-free-servers)). It is laid out like the Pelican panel's
+create page, one section card each:
 
 - **Details**: the Server Name, filled with a random word (the dice draws another).
 - **Game**: a card per game with its icon (or a gamepad), name and description.
@@ -154,10 +161,13 @@ timed ones in the panel's order. `latency` stays for neo's tools and for moves o
 
 ## Without noprofit.space
 
-The allowance comes from the games settings, the same for every account. Nothing else changes.
+The allowance comes from the games settings, the same for every account. There is no Discord gate.
+Nothing else changes.
 
 ## Check
 
+- With noprofit.space connected and an account without a linked Discord account: the page shows
+  the Discord notice instead of the form, Paid still opens; with Discord linked the form is back.
 - The location cards show a ping a few seconds after the page opens, line up closest first, and
   the closest location that can take the server is selected; picking another one keeps it.
 - With Most Played Games First on, the game with the most servers is the first card; turned off,

@@ -1481,18 +1481,41 @@
           "title": "Trạng thái máy chủ xung đột",
           "contentSuspended": "Máy chủ đã bị khóa và không thể truy cập.",
           "suspension": {
+            "title": "Máy chủ bị đình chỉ",
             "by": {
               "manual": "Máy chủ này đã bị quản trị viên đình chỉ vào {date}.",
               "abuse": "Máy chủ này đã bị hệ thống kiểm tra lạm dụng tự động đình chỉ vào {date}.",
               "noprofit": "Máy chủ này đã bị đình chỉ vào {date} vì tài khoản Zaleris của chủ sở hữu đã bị xóa.",
-              "unpaid": "Máy chủ trả phí này đã bị đình chỉ vào {date} vì không thể thanh toán tháng của nó."
+              "unpaid": "Máy chủ trả phí này đã bị đình chỉ vào {date} vì không thể thanh toán tháng của nó.",
+              "alt": "Máy chủ này đã bị đình chỉ vào {date} vì tài khoản Zaleris của chủ sở hữu đã bị hệ thống kiểm tra đa tài khoản đình chỉ."
             },
-            "reason": "Lý do: {reason}",
+            "reasonTitle": "Lý do",
+            "deletionTitle": "Xóa",
             "deletesIn": "Máy chủ này sẽ bị xóa {time} ({date}), trừ khi lệnh đình chỉ được gỡ trước thời điểm đó.",
             "notEarlier": "Chúng tôi không đình chỉ máy chủ do nhầm lẫn, và máy chủ của bạn sẽ không bị xóa trước thời điểm này.",
-            "help": "Nếu bạn cho rằng đây là nhầm lẫn, hãy liên hệ quản trị viên của panel và gửi kèm tên máy chủ.",
+            "helpTitle": "Nhận trợ giúp",
             "helpLink": "Nếu bạn cho rằng đây là nhầm lẫn, hãy nhờ hỗ trợ và gửi kèm tên máy chủ.",
+            "openTicket": "Mở phiếu hỗ trợ",
             "getHelp": "Nhận trợ giúp",
+            "alt": {
+              "lead": "Tài khoản Zaleris của bạn đã bị hệ thống kiểm tra đa tài khoản đình chỉ vào {date}. Zaleris cho phép mỗi người một tài khoản, và việc kiểm tra đã tìm thấy dấu hiệu cho thấy tài khoản này thuộc về người đã có một tài khoản.",
+              "leadUndated": "Tài khoản Zaleris của bạn đã bị hệ thống kiểm tra đa tài khoản đình chỉ. Zaleris cho phép mỗi người một tài khoản, và việc kiểm tra đã tìm thấy dấu hiệu cho thấy tài khoản này thuộc về người đã có một tài khoản.",
+              "automatic": "Việc kiểm tra đã tự động đưa ra quyết định này.",
+              "decided": "Một người trong nhóm đã đưa ra quyết định này.",
+              "groundsTitle": "Những gì việc kiểm tra tìm thấy",
+              "ground": {
+                "network": "Tài khoản này đã được dùng từ cùng mạng với một tài khoản khác.",
+                "browser": "Tài khoản này đã được dùng trên cùng trình duyệt với một tài khoản khác.",
+                "discord": "Tài khoản này được liên kết với cùng tài khoản Discord với một tài khoản khác.",
+                "payment": "Tài khoản này đã dùng cùng thông tin thanh toán với một tài khoản khác.",
+                "ssh_key": "Tài khoản này đã thêm cùng khóa SSH với một tài khoản khác.",
+                "handover": "Tài khoản này có vẻ đã được chuyển nhượng hoặc bán cho người khác sau khi được tạo."
+              },
+              "meansTitle": "Điều này có nghĩa là gì",
+              "means": "Tất cả máy chủ của tài khoản này bị đình chỉ, và tài khoản không thể tạo máy chủ mới, cho đến khi lệnh đình chỉ được gỡ bỏ.",
+              "appealTitle": "Nếu điều này sai",
+              "appeal": "Điều khoản cho phép bạn yêu cầu một người xem xét lại. Hãy mở phiếu hỗ trợ, ghi tên máy chủ và giải thích vì sao tài khoản này chỉ thuộc về bạn (ví dụ: bạn dùng chung mạng với gia đình)."
+            },
             "unpaid": {
               "price": "Tháng này giá {price}.",
               "priceFunds": "Tháng này giá {price}. Funds của bạn: {funds}.",
@@ -2286,6 +2309,15 @@
             "blocked": "Trạng thái tài khoản của bạn: {level}. Hiện tại bạn không thể tạo máy chủ.",
             "blockedUntil": "Trạng thái tài khoản của bạn: {level}. Bạn không thể tạo máy chủ cho đến {date}.",
             "view": "Xem trạng thái tài khoản"
+          },
+          "discordGate": {
+            "missing": "Máy chủ miễn phí cần một tài khoản Discord được liên kết với tài khoản Zaleris của bạn. Hãy liên kết một tài khoản rồi quay lại đây.",
+            "tooNew": "Máy chủ miễn phí cần một tài khoản Discord đã tạo ít nhất {days} ngày. Tài khoản của bạn sẽ đủ điều kiện vào {date}.",
+            "tooNewUndated": "Máy chủ miễn phí cần một tài khoản Discord đã tạo ít nhất {days} ngày. Tài khoản của bạn mới hơn.",
+            "tooNewPlain": "Tài khoản Discord của bạn quá mới để tạo máy chủ miễn phí. Hãy thử lại sau.",
+            "shared": "Tài khoản Discord của bạn đã được liên kết với một tài khoản Zaleris khác. Máy chủ miễn phí cần một tài khoản Discord chỉ thuộc về bạn.",
+            "other": "Tài khoản Zaleris của bạn hiện không thể tạo máy chủ miễn phí.",
+            "link": "Discord trên Zaleris"
           }
         },
         "dedicated": {
