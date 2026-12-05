@@ -2,12 +2,13 @@
 
 Suspensions count against the account that owns the server. Every abuse suspension is a **strike**
 on its owner, and the strikes give the account's **standing**: the more there are, the longer it
-cannot create new servers. It works on its own; [noprofit.space](../noprofit.md), when it is
+cannot create new free servers. Paid servers ([dedicated.md](dedicated.md)) are never limited
+by it: a suspended account can still order, renew and use them. It works on its own; [noprofit.space](../noprofit.md), when it is
 connected, keeps one record for all its services instead.
 
 ## Levels
 
-| Strikes (defaults) | Level | Creating servers |
+| Strikes (defaults) | Level | Creating free servers |
 |---|---|---|
 | 0 | `good` | allowed |
 | 1 | `warning` | allowed |
@@ -17,7 +18,8 @@ connected, keeps one record for all its services instead.
 
 Once a limit's days are over the level stays, but the account may create again; the next strike
 starts the days anew. Admins are never limited. The standing changes nothing else: running servers,
-starts, resizes and the store work as before.
+starts, resizes, the store and paid servers work as before. The create page shows the notice with
+the Free or Paid choice above it, so Paid stays one click away.
 
 ## What is a strike
 

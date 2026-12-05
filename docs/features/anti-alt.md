@@ -81,9 +81,10 @@ reports every key again.
 
 ## Anti-alt suspensions
 
-When the account sync finds `alt_suspended` in an account's snapshot, every server the user owns is
-suspended with kind `alt` and the reason "Suspended by the anti-alt review; appeal through support."
-(`noprofit::apply_snapshot`). Before kind `alt` existed these were written as kind `abuse` with that
+When the account sync finds `alt_suspended` in an account's snapshot, every free server the user
+owns is suspended with kind `alt` and the reason "Suspended by the anti-alt review; appeal through support."
+(`noprofit::apply_snapshot`). Paid servers (`dedicated`) are left running, and the account can
+still order and renew them: a suspended account loses its free servers only. Before kind `alt` existed these were written as kind `abuse` with that
 same reason; `SuspensionKind::read` reads those as `alt` too, so they show the same page, are no
 strike in the standing ([standing.md](standing.md)) and neo does not lift them.
 

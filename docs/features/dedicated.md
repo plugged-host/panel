@@ -189,6 +189,11 @@ lifts the `unpaid` suspension. The suspended page has **Pay now** for the same. 
 changes it (it is their money): others read "Only the owner can change its billing." Admin-made
 dedicated servers have no subscription and are never charged.
 
+A Zaleris suspension (the anti-alt review, or an account standing of `suspended`) only takes away
+free servers: paid servers keep running, and the account can still order, renew and pay for them
+([anti-alt.md](anti-alt.md), [standing.md](standing.md)). Abuse protection does not check paid
+servers ([abuse.md](abuse.md)).
+
 ### Notifications
 
 From the same task (`shared/src/notifications.rs`):

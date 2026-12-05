@@ -2306,8 +2306,8 @@
             "failed": "Serverni yaratib boʻlmadi"
           },
           "standing": {
-            "blocked": "Hisobingiz holati: {level}. Hozir server yarata olmaysiz.",
-            "blockedUntil": "Hisobingiz holati: {level}. {date} gacha server yarata olmaysiz.",
+            "blocked": "Hisobingiz holati: {level}. Hozir bepul server yarata olmaysiz. Pullik serverlar hamon mavjud.",
+            "blockedUntil": "Hisobingiz holati: {level}. {date} gacha bepul server yarata olmaysiz. Pullik serverlar hamon mavjud.",
             "view": "Hisob holatini koʻrish"
           },
           "discordGate": {

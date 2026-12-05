@@ -2306,8 +2306,8 @@
             "failed": "Impossible de créer le serveur"
           },
           "standing": {
-            "blocked": "Statut de votre compte : {level}. Vous ne pouvez pas créer de serveurs pour le moment.",
-            "blockedUntil": "Statut de votre compte : {level}. Vous ne pouvez pas créer de serveurs avant le {date}.",
+            "blocked": "Statut de votre compte : {level}. Vous ne pouvez pas créer de serveurs gratuits pour le moment. Les serveurs payants restent disponibles.",
+            "blockedUntil": "Statut de votre compte : {level}. Vous ne pouvez pas créer de serveurs gratuits avant le {date}. Les serveurs payants restent disponibles.",
             "view": "Voir le statut du compte"
           },
           "discordGate": {

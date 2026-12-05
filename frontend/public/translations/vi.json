@@ -2306,8 +2306,8 @@
             "failed": "Không thể tạo máy chủ"
           },
           "standing": {
-            "blocked": "Trạng thái tài khoản của bạn: {level}. Hiện tại bạn không thể tạo máy chủ.",
-            "blockedUntil": "Trạng thái tài khoản của bạn: {level}. Bạn không thể tạo máy chủ cho đến {date}.",
+            "blocked": "Trạng thái tài khoản của bạn: {level}. Hiện tại bạn không thể tạo máy chủ miễn phí. Bạn vẫn có thể dùng máy chủ trả phí.",
+            "blockedUntil": "Trạng thái tài khoản của bạn: {level}. Bạn không thể tạo máy chủ miễn phí cho đến {date}. Bạn vẫn có thể dùng máy chủ trả phí.",
             "view": "Xem trạng thái tài khoản"
           },
           "discordGate": {

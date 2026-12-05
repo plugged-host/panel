@@ -6,6 +6,12 @@ tools, port scanners and brute forcers, malware and botnets, bulk mail. What it 
 `abuse`, see [suspension](suspension.md)) and the server is deleted after the configured hours
 unless an admin steps in.
 
+Paid servers ([dedicated.md](dedicated.md), `servers.dedicated`) are not checked: the full scan and
+the CPU watch skip them, and a finding on one (from the process check, an owner sweep or Scan a
+Server) is neither recorded nor alerted, never suspends it and gives its owner no strike
+(`abuse::checked`). Scan a Server still shows what it found. The node's own processes are checked
+on dedicated nodes too.
+
 All rules live in the panel (`shared/src/abuse/`, unit tests in each file). Wings only collects:
 file listings and contents, console lines, and on nodes running the
 [Wings fork](../wings.md) the processes and connections of each container.
@@ -14,7 +20,7 @@ file listings and contents, console lines, and on nodes running the
 
 | Check | When | Looks at |
 |---|---|---|
-| Full scan (`scan_server`) | every server that is not suspended, every three hours (`scan_abuse`, 00:07, 03:07, ...); on demand from Admin › Abuse › Scan a Server | startup values, every file name in the tree, up to 30 likely files' contents, the last 200 console lines |
+| Full scan (`scan_server`) | every free server that is not suspended, every three hours (`scan_abuse`, 00:07, 03:07, ...); on demand from Admin › Abuse › Scan a Server | startup values, every file name in the tree, up to 30 likely files' contents, the last 200 console lines |
 | CPU watch (`watch`) | every minute (`watch_abuse`) | each server's CPU against its limit |
 | Process check (`watch`) | every minute, nodes running the Wings fork only | what runs in each container and what it connects to, the node's own processes |
 

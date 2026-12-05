@@ -2163,8 +2163,10 @@ const baseTranslations = defineTranslations({
             failed: 'Could not create server',
           },
           standing: {
-            blocked: 'Your account standing is {level}, so you cannot create servers right now.',
-            blockedUntil: 'Your account standing is {level}, so you cannot create servers until {date}.',
+            blocked:
+              'Your account standing is {level}, so you cannot create free servers right now. Paid servers are still open to you.',
+            blockedUntil:
+              'Your account standing is {level}, so you cannot create free servers until {date}. Paid servers are still open to you.',
             view: 'View your standing',
           },
           // the central service's Discord gate for free servers (docs/features/anti-alt.md)

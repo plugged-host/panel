@@ -166,32 +166,38 @@ function PaidCreate({ kindPicker }: { kindPicker: ReactNode }) {
   );
 }
 
-/** Why the account cannot create servers for now: its standing (docs/features/standing.md). */
-function StandingNotice({ standing }: { standing: Standing }) {
+/**
+ * Why the account cannot create free servers for now: its standing (docs/features/standing.md).
+ * Paid servers are not limited by it, so the Free or Paid choice stays.
+ */
+function StandingNotice({ standing, kindPicker }: { standing: Standing; kindPicker: ReactNode }) {
   const { t } = useTranslations();
   const levelKey = standingLevelKey(standing.level);
   const level = levelKey ? t(levelKey, {}) : standing.level;
 
   return (
-    <div className='flex flex-col items-start gap-4'>
-      <Text c='dimmed'>
-        {standing.createBlockedUntil
-          ? t(`${page}.standing.blockedUntil`, { level, date: formatDateTime(standing.createBlockedUntil) })
-          : t(`${page}.standing.blocked`, { level })}
-      </Text>
-      {/* noprofit.space's standing page, when the standing is noprofit.space's */}
-      {standing.url && (
-        <MantineButton
-          component='a'
-          href={standing.url}
-          target='_blank'
-          rel='noopener noreferrer'
-          variant='default'
-          fw={600}
-        >
-          {t(`${page}.standing.view`, {})}
-        </MantineButton>
-      )}
+    <div className='flex flex-col gap-6'>
+      {kindPicker}
+      <div className='flex flex-col items-start gap-4'>
+        <Text c='dimmed'>
+          {standing.createBlockedUntil
+            ? t(`${page}.standing.blockedUntil`, { level, date: formatDateTime(standing.createBlockedUntil) })
+            : t(`${page}.standing.blocked`, { level })}
+        </Text>
+        {/* noprofit.space's standing page, when the standing is noprofit.space's */}
+        {standing.url && (
+          <MantineButton
+            component='a'
+            href={standing.url}
+            target='_blank'
+            rel='noopener noreferrer'
+            variant='default'
+            fw={600}
+          >
+            {t(`${page}.standing.view`, {})}
+          </MantineButton>
+        )}
+      </div>
     </div>
   );
 }
@@ -700,7 +706,7 @@ export default function CreateServer() {
   return (
     <AccountContentContainer title={t(`${page}.title`, {})} subtitle={t(`${page}.subtitle`, {})}>
       {standing ? (
-        <StandingNotice standing={standing} />
+        <StandingNotice standing={standing} kindPicker={kindPicker} />
       ) : discordGate && !blocked ? (
         <DiscordGateNotice gate={discordGate} kindPicker={kindPicker} />
       ) : blocked ? (

@@ -4,7 +4,8 @@
 //! [`report_server_strike`], reference `server:<uuid>`, counted once). The strikes give the
 //! standing: one is a warning, then the account is limited, very limited and finally suspended,
 //! and while a limit lasts (days after the latest strike) or once it is suspended, the account
-//! cannot create servers ([`create_refusal`]; admins are never limited).
+//! cannot create free servers ([`create_refusal`]; admins are never limited). Paid servers are
+//! never limited by it: a suspended account may still pay for servers.
 //!
 //! - **On its own** the panel keeps the strikes (`user_strikes`, kept when the server is deleted)
 //!   and counts them with the rules of Admin › Settings › Security › Abuse ([`Rules`]: 2 limit for
@@ -40,7 +41,7 @@ pub struct Standing {
     pub level: compact_str::CompactString,
     /// The account's suspensions (with noprofit.space: on every service of it).
     pub suspensions: i64,
-    /// Whether the account may create servers now.
+    /// Whether the account may create free servers now (paid servers are never limited).
     pub can_create: bool,
     /// Until when it may not; `None` while it may, or with no end (`suspended`).
     pub create_blocked_until: Option<chrono::DateTime<chrono::Utc>>,
@@ -93,7 +94,7 @@ impl Standing {
     /// stop): the level, until when, and where to read more.
     pub fn refusal(&self) -> String {
         let mut message = format!(
-            "your account's standing is {}, so it cannot create servers",
+            "your account's standing is {}, so it cannot create free servers",
             self.level_label()
         );
         if let Some(until) = self.create_blocked_until {
@@ -631,7 +632,7 @@ mod tests {
 
         assert_eq!(
             standing.refusal(),
-            "your account's standing is very limited, so it cannot create servers until 2026-11-26 18:00 UTC (see https://accounts.example.com/standing)"
+            "your account's standing is very limited, so it cannot create free servers until 2026-11-26 18:00 UTC (see https://accounts.example.com/standing)"
         );
 
         let standing = Standing {
@@ -643,7 +644,7 @@ mod tests {
         };
         assert_eq!(
             standing.refusal(),
-            "your account's standing is suspended, so it cannot create servers"
+            "your account's standing is suspended, so it cannot create free servers"
         );
     }
 

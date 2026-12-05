@@ -2306,8 +2306,8 @@
             "failed": "Gagal membuat server"
           },
           "standing": {
-            "blocked": "Status akun Anda: {level}. Anda tidak dapat membuat server saat ini.",
-            "blockedUntil": "Status akun Anda: {level}. Anda tidak dapat membuat server hingga {date}.",
+            "blocked": "Status akun Anda: {level}. Anda tidak dapat membuat server gratis saat ini. Server berbayar tetap tersedia.",
+            "blockedUntil": "Status akun Anda: {level}. Anda tidak dapat membuat server gratis hingga {date}. Server berbayar tetap tersedia.",
             "view": "Lihat status akun"
           },
           "discordGate": {

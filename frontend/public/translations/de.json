@@ -2305,8 +2305,8 @@
             "failed": "Konnte Server nicht erstellen"
           },
           "standing": {
-            "blocked": "Dein Kontostatus: {level}. Du kannst gerade keine Server erstellen.",
-            "blockedUntil": "Dein Kontostatus: {level}. Du kannst bis {date} keine Server erstellen.",
+            "blocked": "Dein Kontostatus: {level}. Du kannst gerade keine kostenlosen Server erstellen. Bezahlte Server kannst du weiterhin bestellen.",
+            "blockedUntil": "Dein Kontostatus: {level}. Du kannst bis {date} keine kostenlosen Server erstellen. Bezahlte Server kannst du weiterhin bestellen.",
             "view": "Kontostatus ansehen"
           },
           "discordGate": {

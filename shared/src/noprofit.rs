@@ -1352,14 +1352,15 @@ pub async fn apply_snapshot(
     let previous = Link::by_user_uuid(&state.database, user.uuid).await?;
     Link::store(&state.database, user.uuid, snapshot).await?;
 
-    // The central anti-alt system suspended the account: its servers stop here too. This never
-    // lifts a suspension; only a person (or neo with unsuspend_server) does that.
+    // The central anti-alt system suspended the account: its free servers stop here too. Paid
+    // servers keep running: a suspended account may still pay for servers (docs/features/anti-alt.md).
+    // This never lifts a suspension; only a person (or neo with unsuspend_server) does that.
     if snapshot.alt_suspended {
         if let Err(err) = sqlx::query(
             "UPDATE servers SET suspended = TRUE, suspension_kind = 'alt',
                 suspension_reason = $2,
                 suspended_at = NOW()
-             WHERE owner_uuid = $1 AND suspended = FALSE",
+             WHERE owner_uuid = $1 AND suspended = FALSE AND NOT dedicated",
         )
         .bind(user.uuid)
         .bind(crate::models::server::suspension::ALT_REASON)

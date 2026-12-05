@@ -13,8 +13,9 @@
 //! The mode (Admin › Settings › Security › Abuse) decides what happens: `suspend` suspends a server
 //! with a critical finding that is not dismissed (kind `abuse`, deleted after the configured hours
 //! unless it is unsuspended or a finding on it is dismissed), `report` records and alerts only,
-//! `off` checks nothing. Review findings never suspend. The rules are all here and in `signatures`;
-//! Wings only collects.
+//! `off` checks nothing. Review findings never suspend. Paid servers (`dedicated`) are not
+//! checked: nothing is recorded, alerted or suspended for them ([`checked`]). The rules are all
+//! here and in `signatures`; Wings only collects.
 
 pub mod inspect;
 pub mod signatures;
@@ -393,6 +394,15 @@ struct Recorded {
     critical: bool,
 }
 
+/// Whether the checks act on a target: paid servers (`dedicated`) are the paying player's own
+/// threads and are left alone (docs/features/abuse.md); nodes and free servers are checked.
+pub fn checked(target: Target<'_>) -> bool {
+    match target {
+        Target::Server(server) => !server.dedicated,
+        Target::Node(_) => true,
+    }
+}
+
 /// Records findings (one row per target and rule, reopened when it was resolved) and acts on
 /// them as the mode says. Dismissing a finding is the one override: it stays dismissed when it is
 /// seen again. Unsuspending a server without dismissing gets it suspended again on the next hit.
@@ -404,7 +414,7 @@ pub async fn record(
 ) -> Result<RecordResult, anyhow::Error> {
     let mut result = RecordResult::default();
     let mode = state.settings.get().await?.abuse.mode;
-    if findings.is_empty() || mode == AbuseMode::Off {
+    if findings.is_empty() || mode == AbuseMode::Off || !checked(target) {
         return Ok(result);
     }
 
@@ -842,7 +852,7 @@ pub async fn scan_all(state: &crate::State) -> Result<(), anyhow::Error> {
     // kept on a limbo node
     let uuids: Vec<uuid::Uuid> = sqlx::query_scalar(
         "SELECT uuid FROM servers
-        WHERE NOT suspended AND (limbo_state IS NULL OR limbo_state = 'stopped')
+        WHERE NOT suspended AND NOT dedicated AND (limbo_state IS NULL OR limbo_state = 'stopped')
         ORDER BY created",
     )
     .fetch_all(state.database.read())
@@ -954,7 +964,7 @@ async fn watch_cpu(
     };
 
     let limits: Vec<(uuid::Uuid, i32)> = sqlx::query(
-        "SELECT uuid, cpu FROM servers WHERE node_uuid = $1 AND NOT suspended AND cpu > 0",
+        "SELECT uuid, cpu FROM servers WHERE node_uuid = $1 AND NOT suspended AND NOT dedicated AND cpu > 0",
     )
     .bind(node_uuid)
     .fetch_all(state.database.read())

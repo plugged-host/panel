@@ -2306,8 +2306,8 @@
             "failed": "Sunucu oluşturulamadı"
           },
           "standing": {
-            "blocked": "Hesap durumunuz: {level}. Şu anda sunucu oluşturamazsınız.",
-            "blockedUntil": "Hesap durumunuz: {level}. {date} tarihine kadar sunucu oluşturamazsınız.",
+            "blocked": "Hesap durumunuz: {level}. Şu anda ücretsiz sunucu oluşturamazsınız. Ücretli sunucular hâlâ kullanılabilir.",
+            "blockedUntil": "Hesap durumunuz: {level}. {date} tarihine kadar ücretsiz sunucu oluşturamazsınız. Ücretli sunucular hâlâ kullanılabilir.",
             "view": "Hesap durumunu görüntüle"
           },
           "discordGate": {
