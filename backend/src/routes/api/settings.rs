@@ -131,6 +131,8 @@ mod get {
         plusplus_name: &'a str,
         /// The profile badges' labels, colours and optional Discord roles.
         badges: Vec<shared::badges::BadgeConfig>,
+        /// The sale for the holiday strip on every signed-in page, while its look is Holiday.
+        sale: Option<shared::economy::ApiDiscount>,
     }
 
     /// plugged.host: whether the chat with neo is offered (docs/features/neo.md).
@@ -318,6 +320,7 @@ mod get {
                 plus_name: &settings.economy.plus_name,
                 plusplus_name: &settings.economy.plusplus_name,
                 badges: settings.economy.badges.clone(),
+                sale: shared::economy::ApiDiscount::strip_at(&settings.economy, chrono::Utc::now()),
             },
             discord: ResponseDiscord {
                 enabled: settings.discord.active(),

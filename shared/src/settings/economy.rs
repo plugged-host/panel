@@ -107,6 +107,12 @@ pub struct AppSettingsEconomy {
     pub store_discount_name: Option<compact_str::CompactString>,
     /// What the sale covers: the Resource Store, the memberships, or both.
     pub store_discount_covers: DiscountCovers,
+    /// A sliding sale: `store_discount` is the percent on this UTC day; from the start's day it
+    /// climbs to it and after it falls until the end's day (`shaped_percent_on`). Needs both
+    /// the start and the end. `None`: the same percent every day.
+    pub store_discount_peak: Option<chrono::NaiveDate>,
+    /// How the players' pages show the sale: a plain note or the holiday card and strip.
+    pub store_discount_look: DiscountLook,
 
     /// Minutes a player has to come back from a sponsored link.
     pub claim_minutes: i32,
@@ -261,6 +267,8 @@ impl Default for AppSettingsEconomy {
             store_discount_ends: None,
             store_discount_name: None,
             store_discount_covers: DiscountCovers::Store,
+            store_discount_peak: None,
+            store_discount_look: DiscountLook::Plain,
             claim_minutes: 30,
             link_decay_percent: 15,
             link_floor_percent: 25,
@@ -348,19 +356,115 @@ impl DiscountCovers {
     }
 }
 
+/// How the players' pages show a running sale.
+#[derive(ToSchema, Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum DiscountLook {
+    /// A note above the prices.
+    #[default]
+    Plain,
+    /// A winter card with the sale's curve, and a strip on every page.
+    Holiday,
+}
+
+impl DiscountLook {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Plain => "plain",
+            Self::Holiday => "holiday",
+        }
+    }
+
+    fn parse(value: &str) -> Option<Self> {
+        match value {
+            "plain" => Some(Self::Plain),
+            "holiday" => Some(Self::Holiday),
+            _ => None,
+        }
+    }
+}
+
+/// The start of the UTC day after `now`'s: when a sliding sale's percent changes next.
+pub fn next_utc_day(now: chrono::DateTime<chrono::Utc>) -> chrono::DateTime<chrono::Utc> {
+    (now.date_naive() + chrono::Days::new(1))
+        .and_time(chrono::NaiveTime::MIN)
+        .and_utc()
+}
+
 impl AppSettingsEconomy {
-    /// The sale's percent at `now` while its window is open, else 0, whatever it covers.
-    fn discount_window_at(&self, now: chrono::DateTime<chrono::Utc>) -> i64 {
+    /// The sale's percent on the UTC calendar day `day`, its window's times left aside.
+    ///
+    /// Without a peak day: `store_discount` every day. With one, in whole UTC days, `s` the
+    /// start's day, `p` the peak day and `e` the end's day (the first without a sale), and
+    /// `peak` the discount: `peak × (d − s + 1) / (p − s + 1)` from `s` to `p`, then
+    /// `peak × (e − d) / (e − p)` until `e`, rounded half up; 0 outside `[s, e)`, and 0 when the
+    /// start or the end is missing or the peak is not between them.
+    pub fn shaped_percent_on(&self, day: chrono::NaiveDate) -> i64 {
+        let peak = i64::from(self.store_discount.clamp(0, 100));
+        let Some(p) = self.store_discount_peak else {
+            return peak;
+        };
+        let (Some(starts), Some(ends)) = (self.store_discount_starts, self.store_discount_ends)
+        else {
+            return 0;
+        };
+        let (s, e) = (starts.date_naive(), ends.date_naive());
+        if !(s <= p && p < e) {
+            return 0;
+        }
+
+        // n / d rounded half up, in integers (both are never negative, d is at least 1)
+        let round = |n: i64, d: i64| (2 * n + d) / (2 * d);
+        let days = |from: chrono::NaiveDate, to: chrono::NaiveDate| (to - from).num_days();
+
+        if s <= day && day <= p {
+            round(peak * (days(s, day) + 1), days(s, p) + 1)
+        } else if p < day && day < e {
+            round(peak * days(day, e), days(p, e))
+        } else {
+            0
+        }
+    }
+
+    /// Whether the sale's window (starts, ends) is open at `now`.
+    fn discount_window_open(&self, now: chrono::DateTime<chrono::Utc>) -> bool {
         let started = self
             .store_discount_starts
             .is_none_or(|starts| now >= starts);
         let running = self.store_discount_ends.is_none_or(|ends| now < ends);
 
-        if started && running {
-            i64::from(self.store_discount.clamp(0, 100))
+        started && running
+    }
+
+    /// The sale's percent at `now` while its window is open, else 0, whatever it covers. With a
+    /// peak day it follows `shaped_percent_on` and changes at 00:00 UTC.
+    pub fn discount_window_at(&self, now: chrono::DateTime<chrono::Utc>) -> i64 {
+        if self.discount_window_open(now) {
+            self.shaped_percent_on(now.date_naive())
         } else {
             0
         }
+    }
+
+    /// A sliding sale's days with more than 0 % off, oldest first, each with its percent: the
+    /// days from the start's to the one before the end's. Empty without a peak day (the same
+    /// percent every day).
+    pub fn discount_days(&self) -> Vec<(chrono::NaiveDate, i64)> {
+        let (Some(_), Some(starts), Some(ends)) = (
+            self.store_discount_peak,
+            self.store_discount_starts,
+            self.store_discount_ends,
+        ) else {
+            return Vec::new();
+        };
+
+        starts
+            .date_naive()
+            .iter_days()
+            .take_while(|day| *day < ends.date_naive())
+            .map(|day| (day, self.shaped_percent_on(day)))
+            .filter(|(_, percent)| *percent > 0)
+            .collect()
     }
 
     /// The percent off the Resource Store's prices at `now`: the discount while its window is
@@ -534,6 +638,12 @@ pub struct PayloadEconomy {
     store_discount_name: Option<Option<compact_str::CompactString>>,
     #[garde(skip)]
     store_discount_covers: Option<DiscountCovers>,
+    /// `null` clears it (the same percent every day); absent leaves it alone.
+    #[garde(skip)]
+    #[serde(default, with = "::serde_with::rust::double_option")]
+    store_discount_peak: Option<Option<chrono::NaiveDate>>,
+    #[garde(skip)]
+    store_discount_look: Option<DiscountLook>,
 
     #[garde(inner(range(min = 1, max = 1440)))]
     claim_minutes: Option<i32>,
@@ -727,6 +837,7 @@ impl PayloadEconomy {
             doubling,
             store_discount,
             store_discount_covers,
+            store_discount_look,
             claim_minutes,
             link_decay_percent,
             link_floor_percent,
@@ -847,6 +958,21 @@ impl PayloadEconomy {
         }
         if let Some(name) = self.store_discount_name {
             settings.store_discount_name = text(name);
+        }
+        if let Some(peak) = self.store_discount_peak {
+            settings.store_discount_peak = peak;
+        }
+        if let Some(peak) = settings.store_discount_peak {
+            let (Some(starts), Some(ends)) =
+                (settings.store_discount_starts, settings.store_discount_ends)
+            else {
+                return Err("a sale with a peak day needs a start and an end");
+            };
+            if !(starts.date_naive() <= peak && peak < ends.date_naive()) {
+                return Err(
+                    "the peak day must be on or after the start's day and before the end's",
+                );
+            }
         }
 
         if let Some(publisher) = self.linkvertise_publisher {
@@ -1053,6 +1179,13 @@ impl SettingsSerializeExt for AppSettingsEconomy {
                 self.store_discount_name.clone().unwrap_or_default(),
             )
             .write_raw_setting("store_discount_covers", self.store_discount_covers.as_str())
+            .write_raw_setting(
+                "store_discount_peak",
+                self.store_discount_peak
+                    .map(|peak| peak.format("%Y-%m-%d").to_compact_string())
+                    .unwrap_or_default(),
+            )
+            .write_raw_setting("store_discount_look", self.store_discount_look.as_str())
             .write_raw_setting(
                 "ends_soon_enabled",
                 self.ends_soon_enabled.to_compact_string(),
@@ -1264,6 +1397,13 @@ impl SettingsDeserializeExt for AppSettingsEconomyDeserializer {
                 .take_raw_setting("store_discount_covers")
                 .and_then(|s| DiscountCovers::parse(&s))
                 .unwrap_or(defaults.store_discount_covers),
+            store_discount_peak: deserializer
+                .take_raw_setting("store_discount_peak")
+                .and_then(|s| chrono::NaiveDate::parse_from_str(&s, "%Y-%m-%d").ok()),
+            store_discount_look: deserializer
+                .take_raw_setting("store_discount_look")
+                .and_then(|s| DiscountLook::parse(&s))
+                .unwrap_or(defaults.store_discount_look),
             claim_minutes: read!(claim_minutes),
             link_decay_percent: read!(link_decay_percent),
             link_floor_percent: read!(link_floor_percent),
@@ -1371,6 +1511,210 @@ mod tests {
 
         assert_eq!(DiscountCovers::parse("both"), Some(DiscountCovers::Both));
         assert_eq!(DiscountCovers::parse("everything"), None);
+    }
+
+    fn utc(day: &str, time: &str) -> chrono::DateTime<chrono::Utc> {
+        chrono::DateTime::parse_from_rfc3339(&format!("{day}T{time}Z"))
+            .unwrap()
+            .with_timezone(&chrono::Utc)
+    }
+
+    fn date(day: &str) -> chrono::NaiveDate {
+        chrono::NaiveDate::parse_from_str(day, "%Y-%m-%d").unwrap()
+    }
+
+    /// The holiday sale: 10 Dec to 8 Jan, 45 % on 25 Dec.
+    fn holiday_sale() -> AppSettingsEconomy {
+        AppSettingsEconomy {
+            store_discount: 45,
+            store_discount_starts: Some(utc("2026-12-10", "00:00:00")),
+            store_discount_ends: Some(utc("2027-01-09", "00:00:00")),
+            store_discount_peak: Some(date("2026-12-25")),
+            store_discount_covers: DiscountCovers::Both,
+            ..Default::default()
+        }
+    }
+
+    #[test]
+    fn a_sliding_sale_climbs_to_its_peak_and_falls_after() {
+        let economy = holiday_sale();
+        for (day, percent) in [
+            ("2026-12-09", 0),
+            ("2026-12-10", 3),
+            ("2026-12-11", 6),
+            ("2026-12-12", 8),
+            ("2026-12-18", 25),
+            ("2026-12-24", 42),
+            ("2026-12-25", 45),
+            ("2026-12-26", 42),
+            ("2027-01-01", 24),
+            ("2027-01-08", 3),
+            ("2027-01-09", 0),
+            ("2027-06-01", 0),
+        ] {
+            assert_eq!(economy.shaped_percent_on(date(day)), percent, "{day}");
+            // the whole UTC day, from 00:00 to the last second
+            assert_eq!(economy.store_discount_at(utc(day, "00:00:00")), percent);
+            assert_eq!(
+                economy.membership_discount_at(utc(day, "23:59:59")),
+                percent
+            );
+        }
+        assert_eq!(economy.store_discount_at(utc("2026-12-09", "23:59:59")), 0);
+    }
+
+    #[test]
+    fn a_sliding_sale_rounds_half_up() {
+        // 10 % over 4 days up: 2.5, 5, 7.5, 10; 3 days down: 6.67, 3.33
+        let economy = AppSettingsEconomy {
+            store_discount: 10,
+            store_discount_starts: Some(utc("2026-12-01", "00:00:00")),
+            store_discount_ends: Some(utc("2026-12-07", "00:00:00")),
+            store_discount_peak: Some(date("2026-12-04")),
+            ..Default::default()
+        };
+        let percents: Vec<i64> = economy
+            .discount_days()
+            .into_iter()
+            .map(|(_, percent)| percent)
+            .collect();
+        assert_eq!(percents, vec![3, 5, 8, 10, 7, 3]);
+    }
+
+    #[test]
+    fn a_sliding_sale_keeps_to_the_times_of_its_window() {
+        let mut economy = holiday_sale();
+        economy.store_discount_starts = Some(utc("2026-12-10", "12:00:00"));
+        economy.store_discount_ends = Some(utc("2027-01-08", "18:00:00"));
+
+        // the start's and the end's days count whole in the curve, the times still cut
+        assert_eq!(economy.store_discount_at(utc("2026-12-10", "11:59:59")), 0);
+        assert_eq!(economy.store_discount_at(utc("2026-12-10", "12:00:00")), 3);
+        // e is 8 Jan now: 45 × 1 / 14 on 7 Jan
+        assert_eq!(economy.store_discount_at(utc("2027-01-07", "12:00:00")), 3);
+        assert_eq!(economy.store_discount_at(utc("2027-01-08", "12:00:00")), 0);
+        assert_eq!(
+            economy.discount_days().last(),
+            Some(&(date("2027-01-07"), 3))
+        );
+    }
+
+    #[test]
+    fn a_peak_needs_a_start_and_an_end_around_it() {
+        let mut economy = holiday_sale();
+        economy.store_discount_ends = None;
+        assert_eq!(economy.store_discount_at(utc("2026-12-25", "08:00:00")), 0);
+        assert!(economy.discount_days().is_empty());
+
+        let payload =
+            |value: serde_json::Value| -> PayloadEconomy { serde_json::from_value(value).unwrap() };
+        let mut economy = AppSettingsEconomy {
+            store_discount: 45,
+            ..Default::default()
+        };
+        assert!(
+            payload(serde_json::json!({ "store_discount_peak": "2026-12-25" }))
+                .apply(&mut economy)
+                .is_err()
+        );
+        for (starts, peak, ends, ok) in [
+            (
+                "2026-12-10T00:00:00Z",
+                "2026-12-25",
+                "2027-01-09T00:00:00Z",
+                true,
+            ),
+            (
+                "2026-12-25T12:00:00Z",
+                "2026-12-25",
+                "2027-01-09T00:00:00Z",
+                true,
+            ),
+            (
+                "2026-12-26T00:00:00Z",
+                "2026-12-25",
+                "2027-01-09T00:00:00Z",
+                false,
+            ),
+            (
+                "2026-12-10T00:00:00Z",
+                "2026-12-25",
+                "2026-12-25T23:00:00Z",
+                false,
+            ),
+            (
+                "2026-12-10T00:00:00Z",
+                "2026-12-25",
+                "2026-12-26T00:00:00Z",
+                true,
+            ),
+        ] {
+            let mut economy = AppSettingsEconomy::default();
+            let applied = payload(serde_json::json!({
+                "store_discount_starts": starts,
+                "store_discount_ends": ends,
+                "store_discount_peak": peak,
+            }))
+            .apply(&mut economy);
+            assert_eq!(applied.is_ok(), ok, "{starts} {peak} {ends}");
+        }
+    }
+
+    #[test]
+    fn a_sale_without_a_peak_is_flat() {
+        let mut economy = holiday_sale();
+        economy.store_discount_peak = None;
+        assert_eq!(economy.store_discount_at(utc("2026-12-10", "08:00:00")), 45);
+        assert_eq!(economy.store_discount_at(utc("2027-01-08", "23:00:00")), 45);
+        assert_eq!(economy.store_discount_at(utc("2027-01-09", "00:00:00")), 0);
+        assert!(economy.discount_days().is_empty());
+    }
+
+    #[test]
+    fn the_series_holds_every_day_above_zero() {
+        let economy = holiday_sale();
+        let days = economy.discount_days();
+
+        // 10 Dec to 8 Jan: 15 days up, the peak, 14 days down
+        assert_eq!(days.len(), 30);
+        assert_eq!(days.first(), Some(&(date("2026-12-10"), 3)));
+        assert_eq!(days[15], (date("2026-12-25"), 45));
+        assert_eq!(days.last(), Some(&(date("2027-01-08"), 3)));
+        assert!(days.iter().all(|(_, percent)| *percent > 0));
+    }
+
+    #[test]
+    fn the_next_day_starts_at_midnight_utc() {
+        assert_eq!(
+            next_utc_day(utc("2026-12-31", "23:59:59")),
+            utc("2027-01-01", "00:00:00")
+        );
+        assert_eq!(
+            next_utc_day(utc("2026-12-10", "00:00:00")),
+            utc("2026-12-11", "00:00:00")
+        );
+    }
+
+    #[test]
+    fn the_peak_and_look_are_stored_and_read_back() {
+        let payload: PayloadEconomy = serde_json::from_value(serde_json::json!({
+            "store_discount_starts": "2026-12-10T00:00:00Z",
+            "store_discount_ends": "2027-01-09T00:00:00Z",
+            "store_discount_peak": "2026-12-25",
+            "store_discount_look": "holiday",
+        }))
+        .unwrap();
+        let mut economy = AppSettingsEconomy::default();
+        payload.apply(&mut economy).unwrap();
+        assert_eq!(economy.store_discount_peak, Some(date("2026-12-25")));
+        assert_eq!(economy.store_discount_look, DiscountLook::Holiday);
+
+        let clear: PayloadEconomy =
+            serde_json::from_value(serde_json::json!({ "store_discount_peak": null })).unwrap();
+        clear.apply(&mut economy).unwrap();
+        assert_eq!(economy.store_discount_peak, None);
+        assert_eq!(DiscountLook::parse("holiday"), Some(DiscountLook::Holiday));
+        assert_eq!(DiscountLook::parse("snow"), None);
     }
 
     #[test]

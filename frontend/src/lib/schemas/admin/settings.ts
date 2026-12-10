@@ -1025,6 +1025,15 @@ export const adminSettingsEconomySchema = z.object({
   storeDiscountEnds: z.coerce.date().nullable(),
   storeDiscountName: z.preprocess(nullableString, z.string().max(64).nullable()),
   storeDiscountCovers: z.enum(['store', 'memberships', 'both']), // plugged.host: what the sale is taken off
+  // plugged.host: a sliding sale's peak day (YYYY-MM-DD, needs Starts and Ends) and the players' look
+  storeDiscountPeak: z.preprocess(
+    nullableString,
+    z
+      .string()
+      .regex(/^\d{4}-\d{2}-\d{2}$/)
+      .nullable(),
+  ),
+  storeDiscountLook: z.enum(['plain', 'holiday']),
   claimMinutes: z.number().int().min(1).max(1440),
   // plugged.host: each further link of the day pays less (shared/src/earn.rs link_reward)
   linkDecayPercent: z.number().int().min(0).max(90),

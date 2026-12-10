@@ -1725,6 +1725,24 @@
         "get": "Dapatkan {name}",
         "notNow": "Nanti saja"
       },
+      "holidaySale": {
+        "defaultName": "Diskon liburan",
+        "percent": "{percent}%",
+        "offToday": "diskon hari ini",
+        "today": "Diskon {percent}% hari ini. Besok {tomorrow}%.",
+        "peakToday": "Diskon {percent}% hanya hari ini. Besok {tomorrow}%.",
+        "lastDay": "Hari terakhir: diskon {percent}%.",
+        "peakLabel": "{percent}% pada {date}",
+        "curveLabel": "Diskon setiap hari dari {first} sampai {last}, tertinggi pada {date}: {peak}%.",
+        "strip": {
+          "today": "{name}: diskon {percent}% hari ini, {tomorrow}% besok.",
+          "lastDay": "{name}: diskon {percent}%, hari terakhir.",
+          "flat": "{name}: diskon {percent}%.",
+          "toStore": "Buka toko",
+          "toMemberships": "Lihat keanggotaan",
+          "dismiss": "Sembunyikan sampai besok"
+        }
+      },
       "neo": {
         "name": "neo",
         "launcher": {

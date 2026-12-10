@@ -1725,6 +1725,24 @@
         "get": "{name} holen",
         "notNow": "Nicht jetzt"
       },
+      "holidaySale": {
+        "defaultName": "Weihnachtsaktion",
+        "percent": "{percent} %",
+        "offToday": "Rabatt heute",
+        "today": "Heute {percent} % Rabatt. Morgen {tomorrow} %.",
+        "peakToday": "Nur heute {percent} % Rabatt. Morgen {tomorrow} %.",
+        "lastDay": "Letzter Tag: {percent} % Rabatt.",
+        "peakLabel": "{percent} % am {date}",
+        "curveLabel": "Rabatt pro Tag vom {first} bis {last}, am höchsten am {date}: {peak} %.",
+        "strip": {
+          "today": "{name}: heute {percent} % Rabatt, morgen {tomorrow} %.",
+          "lastDay": "{name}: {percent} % Rabatt, letzter Tag.",
+          "flat": "{name}: {percent} % Rabatt.",
+          "toStore": "Zum Shop",
+          "toMemberships": "Zu den Mitgliedschaften",
+          "dismiss": "Bis morgen ausblenden"
+        }
+      },
       "neo": {
         "name": "neo",
         "launcher": {
@@ -5290,6 +5308,16 @@
                   "storeDiscountCoversStore": "Den Ressourcen-Shop",
                   "storeDiscountCoversMemberships": "Die Mitgliedschaften",
                   "storeDiscountCoversBoth": "Beides",
+                  "storeDiscountPeak": "Höhepunkt",
+                  "storeDiscountPeakDescription": "Für eine Aktion, die steigt und fällt: vom Starttag an steigt der Rabatt jeden Tag bis zum Rabatt an diesem Tag und fällt danach jeden Tag bis zum Endtag, in ganzen Prozent, Wechsel um 00:00 UTC. Braucht Start und Ende. Leer: jeden Tag derselbe Rabatt.",
+                  "storeDiscountLook": "Aussehen",
+                  "storeDiscountLookDescription": "Schlicht: ein Hinweis über den Preisen. Weihnachten: eine Winterkarte mit dem Rabatt von heute und morgen und dem ganzen Verlauf, und ein Streifen oben auf den anderen Seiten, solange die Aktion läuft.",
+                  "storeDiscountLookPlain": "Schlicht",
+                  "storeDiscountLookHoliday": "Weihnachten",
+                  "storeDiscountPreview": "Verlauf: {days}",
+                  "storeDiscountPreviewDay": "{date} {percent} %",
+                  "storeDiscountPreviewMissing": "Start und Ende setzen, um den Verlauf zu sehen.",
+                  "storeDiscountPreviewInvalid": "Der Höhepunkt muss am Starttag oder danach und vor dem Endtag liegen (UTC).",
                   "tokensEnabled": "Tokens",
                   "tokensEnabledDescription": "Tokens werden über Umfragen und gesponserte Links verdient und kaufen die Mitgliedschaften.",
                   "dailyTokens": "Tägliche Tokens",

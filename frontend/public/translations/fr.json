@@ -1725,6 +1725,24 @@
         "get": "Obtenir {name}",
         "notNow": "Pas maintenant"
       },
+      "holidaySale": {
+        "defaultName": "Soldes des fêtes",
+        "percent": "{percent} %",
+        "offToday": "de remise aujourd’hui",
+        "today": "{percent} % de remise aujourd’hui. Demain {tomorrow} %.",
+        "peakToday": "{percent} % de remise aujourd’hui seulement. Demain {tomorrow} %.",
+        "lastDay": "Dernier jour : {percent} % de remise.",
+        "peakLabel": "{percent} % le {date}",
+        "curveLabel": "Remise de chaque jour du {first} au {last}, la plus forte le {date} : {peak} %.",
+        "strip": {
+          "today": "{name} : {percent} % de remise aujourd’hui, {tomorrow} % demain.",
+          "lastDay": "{name} : {percent} % de remise, dernier jour.",
+          "flat": "{name} : {percent} % de remise.",
+          "toStore": "Ouvrir la boutique",
+          "toMemberships": "Voir les abonnements",
+          "dismiss": "Masquer jusqu’à demain"
+        }
+      },
       "neo": {
         "name": "neo",
         "launcher": {

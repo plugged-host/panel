@@ -14,8 +14,8 @@ import purchaseResource from '@/api/me/economy/purchaseResource.ts';
 import { AdPageSlot } from '@/elements/ads/AdPlacements.tsx';
 import Button from '@/elements/buttons/Button.tsx';
 import AccountContentContainer from '@/elements/containers/AccountContentContainer.tsx';
+import { SaleNotice } from '@/elements/economy/HolidaySale.tsx';
 import TransactionRows from '@/elements/economy/TransactionRows.tsx';
-import Alert from '@/elements/feedback/Alert.tsx';
 import ConfirmationModal from '@/elements/modals/ConfirmationModal.tsx';
 import ResourceView from '@/elements/ResourceView.tsx';
 import { bytesToString, mbToBytes } from '@/lib/format/size.ts';
@@ -233,17 +233,22 @@ export default function DashboardStore() {
         {(store) => (
           <div className='flex flex-col gap-6'>
             {store.discount && (
-              <Alert color='blue' title={store.discount.name ?? t(`${page}.sale.defaultName`, {})}>
-                {store.discount.ends
-                  ? t(`${page}.sale.until`, {
-                      percent: store.discount.percent,
-                      date: new Intl.DateTimeFormat(intlLocale(language), {
-                        dateStyle: 'medium',
-                        timeStyle: 'short',
-                      }).format(store.discount.ends),
-                    })
-                  : t(`${page}.sale.running`, { percent: store.discount.percent })}
-              </Alert>
+              // plugged.host: a plain note, or the Holiday card (docs/features/economy.md#sales)
+              <SaleNotice
+                sale={store.discount}
+                plainTitle={t(`${page}.sale.defaultName`, {})}
+                flat={
+                  store.discount.ends
+                    ? t(`${page}.sale.until`, {
+                        percent: store.discount.percent,
+                        date: new Intl.DateTimeFormat(intlLocale(language), {
+                          dateStyle: 'medium',
+                          timeStyle: 'short',
+                        }).format(store.discount.ends),
+                      })
+                    : t(`${page}.sale.running`, { percent: store.discount.percent })
+                }
+              />
             )}
 
             <StorePerks perks={store.perks} credits={store.credits} onOpenStore={openResources} />

@@ -1725,6 +1725,24 @@
         "get": "Nhận {name}",
         "notNow": "Để sau"
       },
+      "holidaySale": {
+        "defaultName": "Khuyến mãi mùa lễ",
+        "percent": "{percent}%",
+        "offToday": "giảm hôm nay",
+        "today": "Hôm nay giảm {percent}%. Ngày mai {tomorrow}%.",
+        "peakToday": "Chỉ hôm nay giảm {percent}%. Ngày mai {tomorrow}%.",
+        "lastDay": "Ngày cuối: giảm {percent}%.",
+        "peakLabel": "{percent}% vào {date}",
+        "curveLabel": "Mức giảm mỗi ngày từ {first} đến {last}, cao nhất vào {date}: {peak}%.",
+        "strip": {
+          "today": "{name}: hôm nay giảm {percent}%, ngày mai {tomorrow}%.",
+          "lastDay": "{name}: giảm {percent}%, ngày cuối.",
+          "flat": "{name}: giảm {percent}%.",
+          "toStore": "Mở cửa hàng",
+          "toMemberships": "Xem các gói thành viên",
+          "dismiss": "Ẩn đến ngày mai"
+        }
+      },
       "neo": {
         "name": "neo",
         "launcher": {

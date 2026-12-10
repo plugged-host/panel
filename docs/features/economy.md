@@ -129,6 +129,60 @@ as in the store ([membership sales](#membership-sales)).
   and noprofit.space prices and charges with it ([noprofit.md](../noprofit.md#wire-format)); the
   sale is shown only when noprofit.space answers with the same `discount`, so an accounts app that
   does not know it simply sells at full price.
+- The sale only ever covers what is paid with credits or tokens (the Resource Store, the
+  memberships). Paid servers, paid with noprofit.space Funds, never get it.
+
+#### A sliding sale
+
+**Peak day** (a date, empty by default) turns the sale into one that climbs to a day and falls
+after it. It needs **Starts** and **Ends**, and the start's day must be on or before the peak day
+and the peak day before the end's day; the settings refuse anything else. Everything counts in UTC
+calendar days: `s` is the start's day, `p` the peak day, `e` the end's day (the first day without
+a sale; Ends stays the exact cut-off time), and **Discount** is the percent on the peak day:
+
+- from `s` to `p`: `peak × (d − s + 1) / (p − s + 1)`
+- after `p` until `e`: `peak × (e − d) / (e − p)`
+- outside `[s, e)`: 0
+
+Each is rounded half up to a whole percent, in integer arithmetic (noprofit.space takes a whole
+`discount`). The percent changes at 00:00 UTC, and Starts and Ends still cut the first and last day
+at their times. Without a peak day the sale is flat, as before. Example: Starts 10 Dec 00:00 UTC,
+peak 25 Dec, Ends 9 Jan 00:00 UTC, Discount 45: 10 Dec 3 %, 11 Dec 6 %, 12 Dec 8 %, 18 Dec 25 %,
+24 Dec 42 %, 25 Dec 45 %, 26 Dec 42 %, 1 Jan 24 %, 8 Jan 3 %, 9 Jan none.
+
+`AppSettingsEconomy::shaped_percent_on` is the curve and `discount_window_at` the percent at a
+moment; `store_discount_at`, `membership_discount_at` and everything that prices with them (store,
+purchases, memberships, gifts, automatic renewals, the membership popup) use it, so a price shown
+before midnight answers 409 after it like any other price change. The admin form shows the curve
+in one line under the settings (`10 Dec 3% · 18 Dec 25% · 25 Dec 45% · 1 Jan 24% · 8 Jan 3%`,
+`frontend/src/lib/sale.ts`, the same formula).
+
+The store and membership pages get the sale as `discount` (`ApiDiscount`): `percent` (today),
+`tomorrow` (from 00:00 UTC tomorrow, 0 on the last day), `today`, `peak`, `peak_percent`, `days`
+(every day with more than 0 % off and its percent; empty for a flat sale), `look` and `covers`.
+
+#### Look
+
+**Look** is how players see a running sale:
+
+- **Plain** (the default): the accent banner above, as described.
+- **Holiday**: a winter card instead of the banner on the store and membership pages: a deep night
+  background with white snow drifting down (pure CSS, 18 flakes, still under
+  `prefers-reduced-motion`), a thin red and pine garland along its top edge, the sale's name (empty:
+  "Holiday sale"), today's percent in large type and one line: "24% off today. Tomorrow 27%."
+  while rising, "45% off today only. Tomorrow 42%." on the peak, "21% off today. Tomorrow 18%."
+  while falling, "Last day: 3% off." on the last day (a flat sale keeps the page's own line). A
+  sliding sale adds a bar chart of the whole curve, one bar per day: past days faint, today's in the
+  accent colour, the peak's in pine green labelled "45% on 25 Dec". With the Christmas
+  [seasonal theme](theme.md#seasonal-themes) on, the night takes its evergreen tint and the accent
+  is its holly red.
+- With Holiday, every other signed-in page also gets a slim strip at the top: "Holiday sale: 24% off
+  today, 27% tomorrow." with one link, to the store when the sale covers it (and credits are on),
+  else to the memberships. Closing it hides it until the next UTC day (browser storage; a private
+  window shows it again). It is not shown while an admin impersonates, to a suspended account, in a
+  popped-out window, on the admin pages, or on the store and membership pages (the card is there).
+  The public settings carry it as `economy.sale` (`ApiDiscount::strip_at`), worked out on each page
+  load.
 
 **Without noprofit.space** the account has the games allowance (Admin › Settings › Hosting › Games)
 plus what it bought (`users.extra_cpu`, `extra_memory`, `extra_disk`); a resource the allowance does
@@ -592,6 +646,7 @@ A tab saves only its own fields.
 | Store limits | `economy::limit_{cpu,memory,disk}` | 600 %, 24576 MiB, 102400 MiB |
 | Curve | `economy::price_floor`, `soft_limit`, `soft_multiplier`, `doubling` | 50 %, 125 %, 4 ×, 5 % |
 | Sale: discount, starts, ends, name, covers (`store`, `memberships`, `both`) | `economy::store_discount` (0 to 100), `store_discount_starts`, `store_discount_ends` (RFC 3339, empty: open), `store_discount_name`, `store_discount_covers` | 0, –, –, –, `store` |
+| Sale: peak day, look (`plain`, `holiday`) | `economy::store_discount_peak` (`YYYY-MM-DD`, empty: flat), `store_discount_look` | –, `plain` |
 | Minutes to Finish a Link | `economy::claim_minutes` | 30 |
 | CPX Research: on, App ID (digits), Secure Hash (encrypted), Surveys per Day (finished surveys, 0 = no cap) | `economy::cpx_research_{enabled,app_id,secret,daily_cap}` | off, –, –, 1 |
 | Linkvertise | `economy::linkvertise_{enabled,token (encrypted),publisher,whitelist,link,reward,daily_cap}` | off, –, –, `lvr=`, –, 1, 5 |
@@ -628,6 +683,14 @@ four routes of the accounts app ([noprofit.md](../noprofit.md#wire-format)): `/s
   shows twice its reward and the survey row "Every survey pays 100% more right now."; a link of 1.5
   pays 3 tokens and its ledger data has `bonus: 100`. A CPX postback of 12.5 pays 25. Set Starts to
   tomorrow: no banner, normal rewards. Back to 0: nothing changes anywhere.
+- Sliding sale: Admin › Settings › Economy › Resource Store › Sale › Discount 45, Covers Both,
+  Starts today 00:00 UTC, Peak day in 15 days, Ends 30 days after the start, Look Holiday. The line
+  under the settings reads "Curve: … 3% · … 25% · … 45% · … 24% · … 3%". Clear Ends and save: refused
+  ("a sale with a peak day needs a start and an end"). With Ends back, the store shows the winter
+  card ("3% off today. Tomorrow 6%."), the bars with today's in the accent colour and the peak
+  labelled, each offer 3 % off; the Membership page the same card. Every other page has the strip;
+  close it: gone until 00:00 UTC, also after a reload. Turn on reduced motion in the system: the
+  snow stands still. Look Plain: the accent banner again, no strip.
 - Getting started: a new account sees the list with four rows (three with Discord off). Create a
   server, come back: its row has **Claim**; claim it: "+1 token", the row says Claimed. Start the
   server (through the queue or the waiting room too): its row can be claimed. Claim the same task in

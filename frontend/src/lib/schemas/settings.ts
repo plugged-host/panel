@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { eggConfigurationRouteItemSchema } from '@/lib/schemas/generic.ts';
 import { oobeStepKey } from '@/lib/schemas/oobe.ts';
+import { saleSchema } from '@/lib/schemas/sale.ts'; // plugged.host
 import { twoFactorMethod } from '@/lib/schemas/user.ts';
 
 export const publicSettingsCaptchaProviderNoneSchema = z.object({
@@ -202,6 +203,8 @@ export const publicSettingsSchema = z.object({
         discordRole: z.string().nullable(),
       }),
     ),
+    // plugged.host: the holiday strip's sale, while its look is Holiday (shared/src/economy.rs strip_at)
+    sale: saleSchema.nullable().default(null),
   }),
   // plugged.host: the Discord rewards page and invite links (docs/features/discord.md)
   discord: z.object({

@@ -1158,32 +1158,83 @@ pub struct ApiStore {
     pub discount: Option<ApiDiscount>,
 }
 
-/// A sale on the Resource Store: percent off every price while its window is open (Admin ›
-/// Settings › Economy › Resource Store).
+/// A sale on the Resource Store or the memberships: percent off every price while its window is
+/// open (Admin › Settings › Economy › Resource Store › Sale). A sliding sale's percent changes at
+/// 00:00 UTC, climbing to its peak day and falling after it (docs/features/economy.md#sales).
 #[derive(ToSchema, Serialize, Clone, Debug, PartialEq, Eq)]
 pub struct ApiDiscount {
+    /// Percent off today (the UTC day).
     pub percent: i64,
     /// What the store calls it, such as "Halloween special"; `None`: a plain sale.
     pub name: Option<String>,
     /// When it ends; `None`: when an admin ends it.
     pub ends: Option<chrono::DateTime<chrono::Utc>>,
+    /// Percent off from 00:00 UTC tomorrow; 0: today is the last day.
+    pub tomorrow: i64,
+    /// The UTC day `percent` is for.
+    pub today: chrono::NaiveDate,
+    /// A sliding sale's peak day; `None`: the same percent every day.
+    pub peak: Option<chrono::NaiveDate>,
+    /// The percent on the peak day (the sale's Discount).
+    pub peak_percent: i64,
+    /// A sliding sale's days with more than 0 % off, oldest first; empty for a flat sale.
+    pub days: Vec<ApiDiscountDay>,
+    /// How the page shows it: a plain note or the holiday card.
+    pub look: crate::settings::economy::DiscountLook,
+    /// What it is taken off, of what is sold now.
+    pub covers: crate::settings::economy::DiscountCovers,
+}
+
+/// One day of a sliding sale.
+#[derive(ToSchema, Serialize, Clone, Debug, PartialEq, Eq)]
+pub struct ApiDiscountDay {
+    pub day: chrono::NaiveDate,
+    pub percent: i64,
 }
 
 impl ApiDiscount {
-    /// The sale running at `now`, if one is.
-    pub fn at(
+    /// The sale as players see it at `now`, `percent` off today.
+    fn shaped(
         economy: &crate::settings::economy::AppSettingsEconomy,
         now: chrono::DateTime<chrono::Utc>,
-    ) -> Option<Self> {
-        let percent = economy.store_discount_at(now);
-
-        (percent > 0).then(|| Self {
+        percent: i64,
+        covers: crate::settings::economy::DiscountCovers,
+    ) -> Self {
+        Self {
             percent,
             name: economy
                 .store_discount_name
                 .as_ref()
                 .map(ToString::to_string),
             ends: economy.store_discount_ends,
+            tomorrow: economy.discount_window_at(crate::settings::economy::next_utc_day(now)),
+            today: now.date_naive(),
+            peak: economy.store_discount_peak,
+            peak_percent: i64::from(economy.store_discount.clamp(0, 100)),
+            days: economy
+                .discount_days()
+                .into_iter()
+                .map(|(day, percent)| ApiDiscountDay { day, percent })
+                .collect(),
+            look: economy.store_discount_look,
+            covers,
+        }
+    }
+
+    /// The sale running on the Resource Store at `now`, if one is.
+    pub fn at(
+        economy: &crate::settings::economy::AppSettingsEconomy,
+        now: chrono::DateTime<chrono::Utc>,
+    ) -> Option<Self> {
+        let percent = economy.store_discount_at(now);
+
+        (percent > 0).then(|| {
+            Self::shaped(
+                economy,
+                now,
+                percent,
+                crate::settings::economy::DiscountCovers::Store,
+            )
         })
     }
 
@@ -1194,14 +1245,43 @@ impl ApiDiscount {
     ) -> Option<Self> {
         let percent = economy.membership_discount_at(now);
 
-        (percent > 0).then(|| Self {
-            percent,
-            name: economy
-                .store_discount_name
-                .as_ref()
-                .map(ToString::to_string),
-            ends: economy.store_discount_ends,
+        (percent > 0).then(|| {
+            Self::shaped(
+                economy,
+                now,
+                percent,
+                crate::settings::economy::DiscountCovers::Memberships,
+            )
         })
+    }
+
+    /// The holiday strip's sale on every signed-in page at `now`: while the look is Holiday and
+    /// the sale covers something on sale now (the store with credits on, the memberships while
+    /// they are sold); `covers` says which of the two.
+    pub fn strip_at(
+        economy: &crate::settings::economy::AppSettingsEconomy,
+        now: chrono::DateTime<chrono::Utc>,
+    ) -> Option<Self> {
+        use crate::settings::economy::{DiscountCovers, DiscountLook};
+
+        if economy.store_discount_look != DiscountLook::Holiday {
+            return None;
+        }
+        let store = economy.credits_enabled && economy.store_discount_at(now) > 0;
+        let memberships = economy.membership_enabled && economy.membership_discount_at(now) > 0;
+        let covers = match (store, memberships) {
+            (true, true) => DiscountCovers::Both,
+            (true, false) => DiscountCovers::Store,
+            (false, true) => DiscountCovers::Memberships,
+            (false, false) => return None,
+        };
+
+        Some(Self::shaped(
+            economy,
+            now,
+            economy.discount_window_at(now),
+            covers,
+        ))
     }
 
     fn percent(discount: Option<&Self>) -> i64 {
@@ -2994,11 +3074,12 @@ mod tests {
             "transactions": [],
         }))
         .unwrap();
-        let sale = ApiDiscount {
-            percent: 50,
-            name: Some("Halloween special".into()),
-            ends: None,
+        let economy = crate::settings::economy::AppSettingsEconomy {
+            store_discount: 50,
+            store_discount_name: Some("Halloween special".into()),
+            ..Default::default()
         };
+        let sale = ApiDiscount::at(&economy, chrono::Utc::now()).unwrap();
 
         let page = serde_json::to_value(noprofit_store(answer.clone(), Some(&sale))).unwrap();
         assert_eq!(page["discount"]["percent"], 50);
@@ -3011,6 +3092,84 @@ mod tests {
             ..sale
         };
         assert!(noprofit_store(answer, Some(&other)).discount.is_none());
+    }
+
+    fn utc(at: &str) -> chrono::DateTime<chrono::Utc> {
+        chrono::DateTime::parse_from_rfc3339(at)
+            .unwrap()
+            .with_timezone(&chrono::Utc)
+    }
+
+    fn holiday_sale() -> crate::settings::economy::AppSettingsEconomy {
+        use crate::settings::economy::{AppSettingsEconomy, DiscountCovers, DiscountLook};
+
+        AppSettingsEconomy {
+            credits_enabled: true,
+            membership_enabled: true,
+            store_discount: 45,
+            store_discount_starts: Some(utc("2026-12-10T00:00:00Z")),
+            store_discount_ends: Some(utc("2027-01-09T00:00:00Z")),
+            store_discount_peak: chrono::NaiveDate::from_ymd_opt(2026, 12, 25),
+            store_discount_covers: DiscountCovers::Both,
+            store_discount_look: DiscountLook::Holiday,
+            ..Default::default()
+        }
+    }
+
+    #[test]
+    fn a_sliding_sale_tells_today_and_tomorrow() {
+        let economy = holiday_sale();
+
+        let first = ApiDiscount::at(&economy, utc("2026-12-10T08:00:00Z")).unwrap();
+        assert_eq!((first.percent, first.tomorrow), (3, 6));
+
+        let rising = ApiDiscount::at(&economy, utc("2026-12-18T23:59:59Z")).unwrap();
+        assert_eq!((rising.percent, rising.tomorrow), (25, 28));
+        assert_eq!(rising.peak, chrono::NaiveDate::from_ymd_opt(2026, 12, 25));
+        assert_eq!(rising.peak_percent, 45);
+        assert_eq!(rising.days.len(), 30);
+
+        let peak = ApiDiscount::memberships_at(&economy, utc("2026-12-25T10:00:00Z")).unwrap();
+        assert_eq!((peak.percent, peak.tomorrow), (45, 42));
+
+        let last = ApiDiscount::at(&economy, utc("2027-01-08T10:00:00Z")).unwrap();
+        assert_eq!((last.percent, last.tomorrow), (3, 0));
+
+        // before the start: no sale on the page, even with 3 % tomorrow
+        assert!(ApiDiscount::at(&economy, utc("2026-12-09T10:00:00Z")).is_none());
+
+        // without a peak the same percent until the end, the end's day the last
+        let mut flat = holiday_sale();
+        flat.store_discount_peak = None;
+        flat.store_discount_ends = Some(utc("2026-12-20T18:00:00Z"));
+        let today = ApiDiscount::at(&flat, utc("2026-12-20T10:00:00Z")).unwrap();
+        assert_eq!((today.percent, today.tomorrow), (45, 0));
+        assert!(today.days.is_empty());
+    }
+
+    #[test]
+    fn the_strip_shows_only_the_holiday_look_on_what_is_sold() {
+        use crate::settings::economy::{DiscountCovers, DiscountLook};
+
+        let now = utc("2026-12-18T10:00:00Z");
+        let mut economy = holiday_sale();
+        let strip = ApiDiscount::strip_at(&economy, now).unwrap();
+        assert_eq!(strip.covers, DiscountCovers::Both);
+        assert_eq!(strip.percent, 25);
+
+        economy.credits_enabled = false;
+        assert_eq!(
+            ApiDiscount::strip_at(&economy, now).unwrap().covers,
+            DiscountCovers::Memberships
+        );
+
+        economy.store_discount_covers = DiscountCovers::Store;
+        assert!(ApiDiscount::strip_at(&economy, now).is_none());
+
+        let mut plain = holiday_sale();
+        plain.store_discount_look = DiscountLook::Plain;
+        assert!(ApiDiscount::strip_at(&plain, now).is_none());
+        assert!(ApiDiscount::strip_at(&holiday_sale(), utc("2027-01-09T10:00:00Z")).is_none());
     }
 
     #[test]

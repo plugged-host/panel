@@ -63,27 +63,43 @@ function Snowflake({ className }: { className?: string }) {
   );
 }
 
+// a fir in two greens (the shaded half darker), a gold garland, baubles and a five-point star
 function Tree({ className }: { className?: string }) {
   return (
     <svg className={className} viewBox='0 0 24 30' aria-hidden='true' focusable='false'>
-      <path d='M10.5 25h3v5h-3z' fill='#78350f' />
-      <path d='M12 3 4.5 13h3L3 20h4L1.5 26h21L17 20h4l-4.5-7h3z' fill='#15803d' />
-      <path d='M12 .2l.9 1.9 2.1.3-1.5 1.4.4 2.1-1.9-1-1.9 1 .4-2.1L9 2.4l2.1-.3z' fill='#facc15' />
-      <circle cx='10' cy='11.5' r='1' fill='#dc2626' />
-      <circle cx='14.5' cy='17' r='1' fill='#facc15' />
-      <circle cx='8.5' cy='21.5' r='1' fill='#dc2626' />
-      <circle cx='16' cy='23' r='1' fill='#e0f2fe' />
+      <path d='M10.6 25.5h2.8V30h-2.8z' fill='#7c4a1e' />
+      <path d='M12 3 4.5 13h3L3 20h4L1.5 26h21L17 20h4l-4.5-7h3z' fill='#22a352' />
+      <path d='M12 3v23h10.5L17 20h4l-4.5-7h3z' fill='#15803d' />
+      <path
+        d='M7.2 12.6c3 1.6 6.6 1.6 9.8-.4M5.4 19.6c4.2 2.2 9 2.2 13.4-.4'
+        stroke='#fcd34d'
+        strokeWidth='0.8'
+        strokeLinecap='round'
+        fill='none'
+      />
+      <circle cx='12.2' cy='9.4' r='0.9' fill='#ef4444' />
+      <circle cx='9' cy='15.6' r='1.1' fill='#ef4444' />
+      <circle cx='15.4' cy='16' r='1.1' fill='#f8fafc' />
+      <circle cx='7.6' cy='23.2' r='1.1' fill='#fbbf24' />
+      <circle cx='12.4' cy='22.8' r='1.1' fill='#ef4444' />
+      <circle cx='17' cy='23.4' r='1.1' fill='#f8fafc' />
+      <path d='M12 .2l.65 1.81 1.92.06-1.52 1.17.54 1.84L12 4l-1.59 1.08.54-1.84-1.52-1.17 1.92-.06z' fill='#fbbf24' />
     </svg>
   );
 }
 
-function Present({ box, ribbon, className }: { box: string; ribbon: string; className?: string }) {
+// a box with a darker lid, a ribbon and a two-loop bow
+function Present({ box, lid, ribbon, className }: { box: string; lid: string; ribbon: string; className?: string }) {
   return (
     <svg className={className} viewBox='0 0 20 20' aria-hidden='true' focusable='false'>
-      <path d='M2 7h16v13H2z' fill={box} />
-      <path d='M1 5h18v4H1z' fill={box} />
-      <path d='M8.5 5h3v15h-3zM1 6h18v2H1z' fill={ribbon} />
-      <path d='M10 5C8.5 2 5.5 1.5 5.5 3.3 5.5 5 8.5 5 10 5c1.5 0 4.5 0 4.5-1.7 0-1.8-3-1.3-4.5 1.7z' fill={ribbon} />
+      <path d='M2.5 8.5h15V20h-15z' fill={box} />
+      <path d='M1.5 5.5h17v3.5h-17z' fill={lid} />
+      <path d='M8.75 5.5h2.5V20h-2.5z' fill={ribbon} />
+      <path
+        d='M10 5.5C8.6 3.2 5.6 2 5.4 3.6c-.2 1.5 2.6 1.9 4.6 1.9zM10 5.5c1.4-2.3 4.4-3.5 4.6-1.9.2 1.5-2.6 1.9-4.6 1.9z'
+        fill={ribbon}
+      />
+      <circle cx='10' cy='5.4' r='1' fill={ribbon} />
     </svg>
   );
 }
@@ -117,16 +133,16 @@ function Christmas({ slot }: { slot: Slot }) {
       return (
         <>
           <Snowflake className='theme-season-flake theme-season-logo-start' />
-          <Snowflake className='theme-season-flake theme-season-small theme-season-logo-start-second' />
+          <Snowflake className='theme-season-flake theme-season-flake-second theme-season-small theme-season-logo-start-second' />
           <Snowflake className='theme-season-flake theme-season-logo-end' />
         </>
       );
     case 'shelf':
       return (
         <>
-          <Present box='#b91c1c' ribbon='#fde68a' className='theme-season-small' />
+          <Present box='#dc2626' lid='#b91c1c' ribbon='#fde68a' className='theme-season-small' />
           <Tree />
-          <Present box='#15803d' ribbon='#fecaca' className='theme-season-small' />
+          <Present box='#16a34a' lid='#15803d' ribbon='#f8fafc' className='theme-season-small' />
         </>
       );
     case 'bar':

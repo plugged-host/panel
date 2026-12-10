@@ -1725,6 +1725,24 @@
         "get": "{name} aʼzoligini olish",
         "notNow": "Hozir emas"
       },
+      "holidaySale": {
+        "defaultName": "Bayram chegirmasi",
+        "percent": "{percent}%",
+        "offToday": "bugungi chegirma",
+        "today": "Bugun {percent}% chegirma. Ertaga {tomorrow}%.",
+        "peakToday": "Faqat bugun {percent}% chegirma. Ertaga {tomorrow}%.",
+        "lastDay": "Oxirgi kun: {percent}% chegirma.",
+        "peakLabel": "{date} kuni {percent}%",
+        "curveLabel": "{first} dan {last} gacha har kungi chegirma, eng kattasi {date} kuni: {peak}%.",
+        "strip": {
+          "today": "{name}: bugun {percent}%, ertaga {tomorrow}% chegirma.",
+          "lastDay": "{name}: {percent}% chegirma, oxirgi kun.",
+          "flat": "{name}: {percent}% chegirma.",
+          "toStore": "Do‘konni ochish",
+          "toMemberships": "Obunalarni ko‘rish",
+          "dismiss": "Ertagacha yashirish"
+        }
+      },
       "neo": {
         "name": "neo",
         "launcher": {

@@ -1725,6 +1725,24 @@
         "get": "Отримати {name}",
         "notNow": "Не зараз"
       },
+      "holidaySale": {
+        "defaultName": "Святковий розпродаж",
+        "percent": "{percent}%",
+        "offToday": "знижка сьогодні",
+        "today": "Сьогодні знижка {percent}%. Завтра {tomorrow}%.",
+        "peakToday": "Лише сьогодні знижка {percent}%. Завтра {tomorrow}%.",
+        "lastDay": "Останній день: знижка {percent}%.",
+        "peakLabel": "{percent}% {date}",
+        "curveLabel": "Знижка за днями з {first} по {last}, найбільша {date}: {peak}%.",
+        "strip": {
+          "today": "{name}: сьогодні знижка {percent}%, завтра {tomorrow}%.",
+          "lastDay": "{name}: знижка {percent}%, останній день.",
+          "flat": "{name}: знижка {percent}%.",
+          "toStore": "Відкрити магазин",
+          "toMemberships": "Переглянути підписки",
+          "dismiss": "Сховати до завтра"
+        }
+      },
       "neo": {
         "name": "neo",
         "launcher": {

@@ -16,7 +16,7 @@ import giftMembership from '@/api/me/economy/giftMembership.ts';
 import setMembershipAutoRenew from '@/api/me/economy/setMembershipAutoRenew.ts';
 import Button from '@/elements/buttons/Button.tsx';
 import AccountContentContainer from '@/elements/containers/AccountContentContainer.tsx';
-import Alert from '@/elements/feedback/Alert.tsx';
+import { SaleNotice } from '@/elements/economy/HolidaySale.tsx';
 import Notification from '@/elements/feedback/Notification.tsx';
 import Select from '@/elements/input/Select.tsx';
 import Switch from '@/elements/input/Switch.tsx';
@@ -554,17 +554,22 @@ export default function DashboardMembership() {
               ) : (
                 <>
                   {economy.discount && (
-                    <Alert color='blue' title={economy.discount.name ?? t(`${page}.sale.defaultName`, {})}>
-                      {economy.discount.ends
-                        ? t(`${page}.sale.until`, {
-                            percent: economy.discount.percent,
-                            date: new Intl.DateTimeFormat(intlLocale(language), {
-                              dateStyle: 'medium',
-                              timeStyle: 'short',
-                            }).format(economy.discount.ends),
-                          })
-                        : t(`${page}.sale.running`, { percent: economy.discount.percent })}
-                    </Alert>
+                    // plugged.host: a plain note, or the Holiday card (docs/features/economy.md#sales)
+                    <SaleNotice
+                      sale={economy.discount}
+                      plainTitle={t(`${page}.sale.defaultName`, {})}
+                      flat={
+                        economy.discount.ends
+                          ? t(`${page}.sale.until`, {
+                              percent: economy.discount.percent,
+                              date: new Intl.DateTimeFormat(intlLocale(language), {
+                                dateStyle: 'medium',
+                                timeStyle: 'short',
+                              }).format(economy.discount.ends),
+                            })
+                          : t(`${page}.sale.running`, { percent: economy.discount.percent })
+                      }
+                    />
                   )}
 
                   {activeUntil && (

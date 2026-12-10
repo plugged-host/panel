@@ -1725,6 +1725,24 @@
         "get": "Получить {name}",
         "notNow": "Не сейчас"
       },
+      "holidaySale": {
+        "defaultName": "Праздничная распродажа",
+        "percent": "{percent}%",
+        "offToday": "скидка сегодня",
+        "today": "Сегодня скидка {percent}%. Завтра {tomorrow}%.",
+        "peakToday": "Только сегодня скидка {percent}%. Завтра {tomorrow}%.",
+        "lastDay": "Последний день: скидка {percent}%.",
+        "peakLabel": "{percent}% {date}",
+        "curveLabel": "Скидка по дням с {first} по {last}, больше всего {date}: {peak}%.",
+        "strip": {
+          "today": "{name}: сегодня скидка {percent}%, завтра {tomorrow}%.",
+          "lastDay": "{name}: скидка {percent}%, последний день.",
+          "flat": "{name}: скидка {percent}%.",
+          "toStore": "Открыть магазин",
+          "toMemberships": "Посмотреть подписки",
+          "dismiss": "Скрыть до завтра"
+        }
+      },
       "neo": {
         "name": "neo",
         "launcher": {

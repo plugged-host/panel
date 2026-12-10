@@ -7,6 +7,7 @@ import updateEconomySettings from '@/api/admin/settings/updateEconomySettings.ts
 import CopyOnClick from '@/elements/CopyOnClick.tsx';
 import AdminSubContentContainer from '@/elements/containers/AdminSubContentContainer.tsx';
 import { type FieldDef, FormEngine } from '@/elements/form-engine/index.ts';
+import DatePickerInput from '@/elements/input/DatePickerInput.tsx';
 import Group from '@/elements/layout/Group.tsx';
 import Stack from '@/elements/layout/Stack.tsx';
 import Code from '@/elements/typography/Code.tsx';
@@ -21,6 +22,7 @@ import { useGlobalStore } from '@/stores/global.ts';
 import SettingsSaveButton from '../SettingsSaveButton.tsx';
 import { useSettingsSection } from '../useSettingsSection.ts';
 import BadgesField from './BadgesField.tsx';
+import SalePreview from './SalePreview.tsx';
 
 type EconomyValues = z.infer<typeof adminSettingsEconomySchema>;
 
@@ -37,6 +39,8 @@ const partFields: Record<EconomyPart, (keyof EconomyValues)[]> = {
     'storeDiscountEnds',
     'storeDiscountName',
     'storeDiscountCovers',
+    'storeDiscountPeak',
+    'storeDiscountLook',
     'cpuStep',
     'cpuPrice',
     'limitCpu',
@@ -316,6 +320,41 @@ export default function EconomyContainer({ part }: { part: EconomyPart }) {
         description: t(`${page}.storeDiscountEndsDescription`, {}),
         props: { clearable: true },
         when: sale,
+      },
+      // plugged.host: a sliding sale (shared/src/settings/economy.rs shaped_percent_on) and its look
+      {
+        type: 'custom',
+        name: 'storeDiscountPeak',
+        when: sale,
+        render: (form) => (
+          <DatePickerInput
+            label={t(`${page}.storeDiscountPeak`, {})}
+            description={t(`${page}.storeDiscountPeakDescription`, {})}
+            clearable
+            valueFormat='D MMM YYYY'
+            value={form.values.storeDiscountPeak}
+            onChange={(value) => form.setFieldValue('storeDiscountPeak', value ? value.slice(0, 10) : null)}
+            error={form.errors.storeDiscountPeak}
+          />
+        ),
+      },
+      {
+        type: 'select',
+        name: 'storeDiscountLook',
+        label: t(`${page}.storeDiscountLook`, {}),
+        description: t(`${page}.storeDiscountLookDescription`, {}),
+        options: [
+          { value: 'plain', label: t(`${page}.storeDiscountLookPlain`, {}) },
+          { value: 'holiday', label: t(`${page}.storeDiscountLookHoliday`, {}) },
+        ],
+        when: sale,
+      },
+      {
+        type: 'custom',
+        name: 'storeDiscountPreview',
+        colSpan: 'full',
+        when: (values) => sale(values) && !!values.storeDiscountPeak,
+        render: (form) => <SalePreview values={form.values} />,
       },
       { type: 'divider', name: 'storeDivider', label: t(`${page}.storeSection`, {}), when: credits },
       {

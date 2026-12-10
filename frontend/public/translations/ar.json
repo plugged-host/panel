@@ -1725,6 +1725,24 @@
         "get": "احصل على {name}",
         "notNow": "ليس الآن"
       },
+      "holidaySale": {
+        "defaultName": "تخفيضات الأعياد",
+        "percent": "%{percent}",
+        "offToday": "خصم اليوم",
+        "today": "خصم %{percent} اليوم. غدًا %{tomorrow}.",
+        "peakToday": "خصم %{percent} اليوم فقط. غدًا %{tomorrow}.",
+        "lastDay": "اليوم الأخير: خصم %{percent}.",
+        "peakLabel": "%{percent} في {date}",
+        "curveLabel": "نسبة الخصم في كل يوم من {first} إلى {last}، وأعلاها في {date}: %{peak}.",
+        "strip": {
+          "today": "{name}: خصم %{percent} اليوم، و%{tomorrow} غدًا.",
+          "lastDay": "{name}: خصم %{percent}، اليوم الأخير.",
+          "flat": "{name}: خصم %{percent}.",
+          "toStore": "افتح المتجر",
+          "toMemberships": "اطّلع على العضويات",
+          "dismiss": "إخفاء حتى الغد"
+        }
+      },
       "neo": {
         "name": "neo",
         "launcher": {

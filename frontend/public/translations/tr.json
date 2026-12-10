@@ -1725,6 +1725,24 @@
         "get": "{name} Al",
         "notNow": "Şimdi değil"
       },
+      "holidaySale": {
+        "defaultName": "Yılbaşı indirimi",
+        "percent": "%{percent}",
+        "offToday": "bugün indirim",
+        "today": "Bugün %{percent} indirim. Yarın %{tomorrow}.",
+        "peakToday": "Yalnızca bugün %{percent} indirim. Yarın %{tomorrow}.",
+        "lastDay": "Son gün: %{percent} indirim.",
+        "peakLabel": "{date} günü %{percent}",
+        "curveLabel": "{first} ile {last} arasında günlük indirim, en yüksek {date} günü: %{peak}.",
+        "strip": {
+          "today": "{name}: bugün %{percent}, yarın %{tomorrow} indirim.",
+          "lastDay": "{name}: %{percent} indirim, son gün.",
+          "flat": "{name}: %{percent} indirim.",
+          "toStore": "Mağazayı aç",
+          "toMemberships": "Üyeliklere bak",
+          "dismiss": "Yarına kadar gizle"
+        }
+      },
       "neo": {
         "name": "neo",
         "launcher": {

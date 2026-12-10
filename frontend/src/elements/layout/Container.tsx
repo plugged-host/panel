@@ -4,6 +4,7 @@ import { ReactNode } from 'react';
 import { makeComponentHookable } from 'shared';
 import Copyright from '@/elements/Copyright.tsx';
 import DismissibleAnnouncementAlert from '@/elements/DismissibleAnnouncementAlert.tsx';
+import { HolidaySaleStrip } from '@/elements/economy/HolidaySale.tsx'; // plugged.host
 import Alert from '@/elements/feedback/Alert.tsx';
 import { useAuth } from '@/providers/AuthProvider.tsx';
 import { useCurrentWindow } from '@/providers/CurrentWindowProvider.tsx';
@@ -42,6 +43,8 @@ function Container({ children, isNormal }: LayoutProps) {
           announcements.map((announcement) => (
             <DismissibleAnnouncementAlert key={announcement.uuid} announcement={announcement} />
           ))}
+        {/* plugged.host: the Holiday sale's strip (docs/features/economy.md#sales) */}
+        <HolidaySaleStrip />
 
         {children}
       </div>

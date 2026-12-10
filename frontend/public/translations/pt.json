@@ -1725,6 +1725,24 @@
         "get": "Obter o {name}",
         "notNow": "Agora não"
       },
+      "holidaySale": {
+        "defaultName": "Promoção de fim de ano",
+        "percent": "{percent}%",
+        "offToday": "de desconto hoje",
+        "today": "{percent}% de desconto hoje. Amanhã {tomorrow}%.",
+        "peakToday": "{percent}% de desconto só hoje. Amanhã {tomorrow}%.",
+        "lastDay": "Último dia: {percent}% de desconto.",
+        "peakLabel": "{percent}% em {date}",
+        "curveLabel": "Desconto de cada dia de {first} a {last}, o maior em {date}: {peak}%.",
+        "strip": {
+          "today": "{name}: {percent}% de desconto hoje, {tomorrow}% amanhã.",
+          "lastDay": "{name}: {percent}% de desconto, último dia.",
+          "flat": "{name}: {percent}% de desconto.",
+          "toStore": "Abrir a loja",
+          "toMemberships": "Ver as assinaturas",
+          "dismiss": "Ocultar até amanhã"
+        }
+      },
       "neo": {
         "name": "neo",
         "launcher": {

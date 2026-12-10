@@ -1,6 +1,7 @@
 // plugged.host: credits, tokens, the memberships and the Resource Store (shared/src/economy.rs,
 // shared/src/earn.rs, docs/features/economy.md)
 import { z } from 'zod';
+import { saleSchema } from '@/lib/schemas/sale.ts';
 import { serverCreateAllowanceSchema } from '@/lib/schemas/server/create.ts';
 
 export const economySourceSchema = z.enum(['panel', 'noprofit']);
@@ -63,26 +64,13 @@ export const userStoreSchema = z.object({
   rewardsUrl: z.string().nullable(),
   perks: z.array(storePerkSchema),
   // the sale the prices are on, while one runs (shared/src/economy.rs ApiDiscount)
-  discount: z
-    .object({
-      percent: z.number(),
-      name: z.string().nullable(),
-      ends: z.coerce.date().nullable(),
-    })
-    .nullable(),
+  discount: saleSchema.nullable(),
 });
 
 export const economyPaySchema = z.enum(['tokens', 'credits']);
 
 // plugged.host: one of the two memberships, as routes name them (shared/src/economy.rs MembershipKind)
 export const membershipKindSchema = z.enum(['plus', 'plusplus']);
-
-// the Resource Store's sale while it covers the memberships (shared/src/economy.rs ApiDiscount)
-const membershipDiscountSchema = z.object({
-  percent: z.number(),
-  name: z.string().nullable(),
-  ends: z.coerce.date().nullable(),
-});
 
 const devboxSizeSchema = z.object({
   cpu: z.number(),
@@ -124,7 +112,7 @@ export const userEconomySchema = z.object({
   ),
   // plugged.host: the sale while it covers the memberships, automatic renewal, gifts
   // (docs/features/economy.md#memberships)
-  discount: membershipDiscountSchema.nullable(),
+  discount: saleSchema.nullable(),
   autoRenewEnabled: z.boolean(),
   plusAutoRenew: z.boolean(),
   plusplusAutoRenew: z.boolean(),

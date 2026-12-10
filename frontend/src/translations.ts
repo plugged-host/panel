@@ -1556,6 +1556,25 @@ const baseTranslations = defineTranslations({
         get: 'Get {name}',
         notNow: 'Not now',
       },
+      // plugged.host: the sale's Holiday look (elements/economy/HolidaySale.tsx, docs/features/economy.md#sales)
+      holidaySale: {
+        defaultName: 'Holiday sale',
+        percent: '{percent}%',
+        offToday: 'off today',
+        today: '{percent}% off today. Tomorrow {tomorrow}%.',
+        peakToday: '{percent}% off today only. Tomorrow {tomorrow}%.',
+        lastDay: 'Last day: {percent}% off.',
+        peakLabel: '{percent}% on {date}',
+        curveLabel: 'Percent off each day from {first} to {last}, the most on {date}: {peak}%.',
+        strip: {
+          today: '{name}: {percent}% off today, {tomorrow}% tomorrow.',
+          lastDay: '{name}: {percent}% off, last day.',
+          flat: '{name}: {percent}% off.',
+          toStore: 'Open the store',
+          toMemberships: 'See the memberships',
+          dismiss: 'Hide until tomorrow',
+        },
+      },
       // plugged.host: neo's chat (elements/neo/, docs/features/neo.md), in the Pelican panel's words
       neo: {
         name: 'neo',
@@ -5446,6 +5465,19 @@ const baseTranslations = defineTranslations({
                   storeDiscountCoversStore: 'The Resource Store',
                   storeDiscountCoversMemberships: 'The memberships',
                   storeDiscountCoversBoth: 'Both',
+                  storeDiscountPeak: 'Peak day',
+                  storeDiscountPeakDescription:
+                    'For a sale that climbs and falls: from the day it starts the percent rises each day to the Discount on this day, then falls each day until the day it ends, in whole percents, changing at 00:00 UTC. Needs Starts and Ends. Empty: the same percent every day.',
+                  storeDiscountLook: 'Look',
+                  storeDiscountLookDescription:
+                    'Plain: a note above the prices. Holiday: a winter card with today’s and tomorrow’s percent and the whole curve, and a strip at the top of the other pages while the sale runs.',
+                  storeDiscountLookPlain: 'Plain',
+                  storeDiscountLookHoliday: 'Holiday',
+                  storeDiscountPreview: 'Curve: {days}',
+                  storeDiscountPreviewDay: '{date} {percent}%',
+                  storeDiscountPreviewMissing: 'Set Starts and Ends to see the curve.',
+                  storeDiscountPreviewInvalid:
+                    'The peak day must be on or after the day the sale starts and before the day it ends (UTC).',
                   tokensEnabled: 'Tokens',
                   tokensEnabledDescription:
                     'Tokens are earned through surveys and sponsored links and buy the memberships.',
