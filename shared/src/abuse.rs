@@ -17,6 +17,8 @@
 //! checked: nothing is recorded, alerted or suspended for them ([`checked`]). The rules are all
 //! here and in `signatures`; Wings only collects.
 
+pub mod coordination;
+pub mod enforcement;
 pub mod inspect;
 pub mod signatures;
 
@@ -198,6 +200,29 @@ async fn check_server(
         findings,
         recorded: Some(recorded),
     })
+}
+
+/// Only the digest of a confirmed sample reaches the incident log. Ordinary writes
+/// produce no digest record, and a user cannot supply one in place of the file.
+pub async fn check_write(
+    state: &crate::State,
+    server: &Server,
+    actor: uuid::Uuid,
+    digest: &str,
+) -> Result<(), anyhow::Error> {
+    if server.dedicated || !inspect::known_digest(digest) {
+        return Ok(());
+    }
+    let finding = Finding {
+        rule: "files.malware".into(),
+        category: "malware".into(),
+        severity: Severity::Critical,
+        source: "files".into(),
+        summary: "Confirmed DDoS malware written through the file manager".into(),
+        evidence: json!({"sha256":digest,"operator":actor}),
+    };
+    record_and_sweep(state, server, &[finding]).await?;
+    Ok(())
 }
 
 /// The whole file tree: Wings' search with no filter lists every file (with its size and the

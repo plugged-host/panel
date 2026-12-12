@@ -22,6 +22,7 @@ use std::sync::LazyLock;
 
 /// Categories, by key, with the label admins and owners read.
 pub const CATEGORIES: &[(&str, &str)] = &[
+    ("coordination", "Coordinated activity"),
     ("miner", "Crypto miner"),
     ("proxy", "VPN/proxy server"),
     ("ddos", "DDoS tool"),

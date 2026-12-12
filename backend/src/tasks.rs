@@ -1153,6 +1153,22 @@ pub async fn define_background_tasks(
             },
         )
         .await;
+    // plugged.host: shared operators and coordinated deployments never auto-suspend.
+    background_task_builder
+        .add_cron_task(
+            "review_coordination",
+            croner::Cron::from_str("30 * * * * *").unwrap(),
+            async |state| shared::abuse::coordination::review(&state).await,
+        )
+        .await;
+    // plugged.host: verify even manual suspensions when scanning is off.
+    background_task_builder
+        .add_cron_task(
+            "verify_suspensions",
+            croner::Cron::from_str("45 * * * * *").unwrap(),
+            async |state| shared::abuse::enforcement::retry(&state).await,
+        )
+        .await;
     // plugged.host: abuse protection (shared::abuse): the CPU and process watch every minute, the
     // full scan of every server every three hours.
     background_task_builder

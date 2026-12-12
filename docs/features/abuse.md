@@ -69,6 +69,34 @@ out is a flood (smaller numbers are reviews). Full CPU with a connection to a co
 a review. The node's own processes become node findings (alerts only). A stock Wings answers 404
 and is skipped.
 
+## Matching known malware
+
+The scanner compares SHA-256 digests with the confirmed sample list in
+`shared/src/abuse/inspect.rs`. Add only verified digests with the exact byte length.
+A matching length raises a file to the front of the read list even after a rename.
+Only exact content is critical. The full scan still has its search and 30-file limits.
+Successful file-manager writes are checked as they stream, without storing ordinary
+file hashes. Other upload paths rely on the scheduled scan. A changed sample needs
+a new signature or a match from the other checks.
+
+## Operators and coordinated activity
+
+Every minute the panel checks non-admin subusers across three or more free servers
+belonging to at least two other owners. Admin › Abuse lists a review finding with
+the operator and server IDs. The last five minutes of power and file actions also
+count, including changes by owners who delegated to the same operator. Scheduled
+and impersonated actions are excluded. This evidence alone never suspends anyone.
+
+## Enforcing suspensions
+
+An admin account ban suspends the owner's servers. A central anti-alt ban applies
+to free servers when the account snapshot arrives. Both paths verify Wings after
+the change. Every minute, even with scanning off, the panel clears suspended queue
+entries and verifies suspension and power on Wings. It resends missed configuration,
+rechecks the current node and suspension before forcing a still-running server off,
+and verifies the result. Unreachable nodes are logged and retried. Lifting an account
+ban does not automatically restart or unsuspend an individual server.
+
 ## Severity and findings
 
 | Severity | Means |

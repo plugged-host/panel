@@ -1356,19 +1356,16 @@ pub async fn apply_snapshot(
     // servers keep running: a suspended account may still pay for servers (docs/features/anti-alt.md).
     // This never lifts a suspension; only a person (or neo with unsuspend_server) does that.
     if snapshot.alt_suspended {
-        if let Err(err) = sqlx::query(
+        let ids = sqlx::query_scalar(
             "UPDATE servers SET suspended = TRUE, suspension_kind = 'alt',
-                suspension_reason = $2,
-                suspended_at = NOW()
-             WHERE owner_uuid = $1 AND suspended = FALSE AND NOT dedicated",
+                suspension_reason = $2, suspended_at = NOW()
+             WHERE owner_uuid = $1 AND suspended = FALSE AND NOT dedicated RETURNING uuid",
         )
         .bind(user.uuid)
         .bind(crate::models::server::suspension::ALT_REASON)
-        .execute(state.database.write())
-        .await
-        {
-            tracing::warn!(user = %user.uuid, "failed to suspend servers for an anti-alt decision: {err:#}");
-        }
+        .fetch_all(state.database.write())
+        .await?;
+        crate::abuse::enforcement::verify(state, ids).await;
     }
 
     let (name_first, name_last) = split_name(&snapshot.username);

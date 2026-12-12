@@ -369,6 +369,10 @@ mod patch {
             Err(err) => return ApiResponse::from(err).ok(),
         }
 
+        // plugged.host: enforce an account ban immediately after commit.
+        if user.suspended {
+            shared::abuse::enforcement::local_ban(&state, Some(user.uuid)).await?;
+        }
         if user.email != old_email {
             UserEmailVerification::delete_by_user_uuid(&state.database, user.uuid).await?;
             UserPasswordReset::delete_by_user_uuid(&state.database, user.uuid).await?;

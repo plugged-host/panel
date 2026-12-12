@@ -57,6 +57,10 @@ mod post {
                 .ok();
         }
 
+        // plugged.host: hash the stream without buffering another copy of a file.
+        use sha2::{Digest, Sha256};
+        let digest = std::sync::Arc::new(std::sync::Mutex::new(Sha256::new()));
+        let writer = digest.clone();
         let body_reader = tokio_util::io::StreamReader::new(
             http_body_util::BodyDataStream::new(http_body_util::Limited::new(
                 body,
@@ -65,6 +69,7 @@ mod post {
                     .get_as(|s| s.server.max_file_manager_view_size as usize)
                     .await?,
             ))
+            .inspect_ok(move |chunk| writer.lock().unwrap().update(chunk)) // plugged.host
             .map_err(std::io::Error::other),
         );
 
@@ -81,7 +86,7 @@ mod post {
                     &wings_api::servers_server_files_write::post::Query {
                         file: Some(params.file.clone()),
                         user: Some(user.uuid),
-                        ignored: server.0.subuser_ignored_files,
+                        ignored: server.0.subuser_ignored_files.clone(), // plugged.host: retain the server for the abuse check
                         ..Default::default()
                     },
                 )
@@ -100,6 +105,16 @@ mod post {
                 }
                 Err(err) => return Err(err.into()),
             };
+
+            // plugged.host: only successful writes count.
+            if !server.dedicated {
+                let hash = hex::encode(digest.lock().unwrap().clone().finalize());
+                if let Err(err) =
+                    shared::abuse::check_write(&state, &server.0, user.uuid, &hash).await
+                {
+                    tracing::warn!(server = %server.uuid, "file abuse check failed: {err:#}");
+                }
+            }
 
             activity_logger
                 .log(

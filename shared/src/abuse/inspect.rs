@@ -417,7 +417,9 @@ pub fn plan_files(tree: &[TreeEntry], main_files: HashSet<String>, generic: bool
         let script = SCRIPT_EXTENSIONS.contains(&file.extension.as_str());
         let config = CONFIG_EXTENSIONS.contains(&file.extension.as_str()) || file.base == ".env";
 
-        let score = if main_files.contains(&path) {
+        let score = if CONFIRMED.iter().any(|(size, _)| *size == file.size) {
+            110
+        } else if main_files.contains(&path) {
             100
         } else if tool_dirs.contains(dir) && (script || config) {
             90
@@ -461,9 +463,38 @@ pub fn plan_files(tree: &[TreeEntry], main_files: HashSet<String>, generic: bool
     }
 }
 
+// Exact samples confirmed by incident review. Size only prioritizes reads. Only
+// a full digest match counts, including when a file has been renamed.
+const CONFIRMED: &[(u64, &str)] = &[(
+    25338,
+    "d7dccb932768cbf2fd50dc067e3812853e3fb09343e01fa44d102d86bfe787fe",
+)];
+
+pub fn known_digest(digest: &str) -> bool {
+    CONFIRMED.iter().any(|(_, hash)| *hash == digest)
+}
+
+fn confirmed(content: &[u8], catalog: &[(u64, &str)]) -> bool {
+    use sha2::{Digest, Sha256};
+    let size = content.len() as u64;
+    if !catalog.iter().any(|(n, _)| *n == size) {
+        return false;
+    }
+    let hash = hex::encode(Sha256::digest(content));
+    catalog.contains(&(size, hash.as_str()))
+}
+
 impl FilePlan {
     /// Adds what one read file says.
     pub fn add_content(&mut self, path: &str, content: &[u8]) {
+        if confirmed(content, CONFIRMED) {
+            self.hits.push(Hit::new(
+                "malware",
+                Critical,
+                "Confirmed DDoS malware (SHA-256)",
+                path,
+            ));
+        }
         for found in signatures::match_content(content) {
             self.hits.push(Hit::from_match(found, path));
         }
@@ -1006,6 +1037,22 @@ pub fn inspect_host(processes: &[wings_api::fork::NodeProcess]) -> Vec<Finding> 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn exact_hash_required_even_when_size_matches() {
+        let catalog = [(
+            3,
+            "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad",
+        )];
+        assert!(confirmed(b"abc", &catalog));
+        assert!(!confirmed(b"abd", &catalog));
+        assert!(!confirmed(b"abcd", &catalog));
+        let renamed = entry("cache/file.dat", CONFIRMED[0].0, "application/octet-stream");
+        let mut plan = plan_files(&[renamed], HashSet::new(), false);
+        assert_eq!(plan.reads, ["cache/file.dat"]);
+        plan.add_content("cache/file.dat", &vec![0; CONFIRMED[0].0 as usize]);
+        assert!(plan.findings().is_empty());
+    }
 
     fn entry(path: &str, size: u64, mime: &str) -> TreeEntry {
         TreeEntry {
