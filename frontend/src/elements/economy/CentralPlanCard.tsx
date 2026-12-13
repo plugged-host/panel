@@ -1,6 +1,7 @@
 // plugged.host: the account's plan on the central service, shown in place of the memberships and
 // the ways to earn tokens while that service sells plans (docs/features/central-plans.md)
 import { Button as MantineButton } from '@mantine/core';
+import { useEffect } from 'react';
 import { z } from 'zod';
 import { formatDateTime } from '@/lib/format/time.ts';
 import { intlLocale } from '@/lib/languages.ts';
@@ -33,6 +34,12 @@ export default function CentralPlanCard({
 
   const primary = focus === 'plan' ? plan.plansUrl : plan.tokensUrl;
   const secondary = focus === 'plan' ? plan.tokensUrl : plan.plansUrl;
+
+  // Plans and tokens are the central service's pages: go there, as switched.cloud does. The card
+  // stays as the fallback while the browser leaves (or when it blocks the move).
+  useEffect(() => {
+    window.location.replace(primary);
+  }, [primary]);
 
   return (
     <section className='theme-eco-card'>
