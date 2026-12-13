@@ -34,10 +34,11 @@ drops in level settles the account like an ended membership (servers on locked l
 |---|---|
 | Memberships (`has_plus`, `has_plusplus`, priority, unlocks) | Pro or higher counts as the first membership, Max or higher as the second; `level` opens the locations (a locked one names Pro or Max on the create page); `queue_priority` sets the start queue |
 | Burst cores | `burst_cores` |
+| Start queue | `queue_priority` places the account's servers; a waiting server's page says how many places the next plan would skip, else that the plan puts it ahead |
 | Token balance and spending | Spent and refunded through the central service (`/v1/internal/calagopus/tokens/{spend,refund}`), inside the panel's transaction; a ledger row is still written here |
 | Earning, mining, buying, gifting and renewing memberships | Refused (409) for that account; the Tokens and Membership pages show the plan with links to the central service's plans and tokens pages |
 | Panel access fee | Not charged |
-| neo chat | Only with `neo` (neo still answers tickets) |
+| neo chat | Only with `neo` (neo still answers tickets); `level` picks neo's Plus or Premium models and limits, and the central service gives Ultra half again Max's limits |
 | One-click installs (Minecraft content, modpacks, updates) | Only with `plugin_installs`; the owner sees a Pro mark in the browser instead of the install buttons |
 | Backups per server | `backups_per_server` plus the extra backup slots bought for the server; a server above it keeps its backups and makes no new ones |
 | Limbo | Stopped after `limbo_idle_days` without use, parked a day later; a restore costs `limbo_restore_tokens` (0 is free, null keeps the panel's early and late prices). Spare Members does not apply |

@@ -12269,6 +12269,12 @@
               "body": "{name} place vos serveurs en tête de cette file, devant {plus}."
             }
           },
+          "planPriority": "Votre offre {name} place vos serveurs plus haut dans cette file.",
+          "planOffer": {
+            "heading": "Démarrez plus tôt avec {name}",
+            "body": "{name} démarrerait ce serveur {count} places plus tôt.",
+            "button": "Voir les offres"
+          },
           "plusOffer": {
             "heading": "Passez devant avec {app} {name}",
             "body": "{name} coûte {cost} jetons par mois : la priorité dans cette file pour tous vos serveurs et les emplacements {name}.",

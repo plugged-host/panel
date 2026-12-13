@@ -6702,6 +6702,12 @@
               "body": "O {name} coloca seus servidores no início desta fila, à frente do {plus}."
             }
           },
+          "planPriority": "Seu plano {name} coloca seus servidores à frente nesta fila.",
+          "planOffer": {
+            "heading": "Inicie antes com o {name}",
+            "body": "O {name} iniciaria este servidor {count} posições antes.",
+            "button": "Ver planos"
+          },
           "plusOffer": {
             "heading": "Passe na frente com o {app} {name}",
             "body": "O {name} custa {cost} tokens por mês: prioridade nesta fila para todos os seus servidores e as localizações {name}.",

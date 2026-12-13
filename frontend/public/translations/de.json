@@ -12335,6 +12335,12 @@
               "body": "Mit {name} stehen deine Server ganz vorne in dieser Schlange, noch vor {plus}."
             }
           },
+          "planPriority": "Dein {name}-Plan bringt deine Server in dieser Warteschlange nach vorne.",
+          "planOffer": {
+            "heading": "Schneller starten mit {name}",
+            "body": "{name} würde diesen Server {count} Plätze früher starten.",
+            "button": "Pläne ansehen"
+          },
           "plusOffer": {
             "heading": "Mit {app} {name} nach vorne",
             "body": "{name} kostet {cost} Tokens im Monat: Vorrang in dieser Schlange für alle deine Server und die {name}-Standorte.",

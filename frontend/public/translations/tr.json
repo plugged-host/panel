@@ -6702,6 +6702,12 @@
               "body": "{name} sayesinde sunucularınız bu sıranın en önünde, {plus} üyelerinin de önünde yer alır."
             }
           },
+          "planPriority": "{name} planın sunucularını bu sırada öne alır.",
+          "planOffer": {
+            "heading": "{name} ile daha erken başla",
+            "body": "{name} bu sunucuyu {count} sıra daha erken başlatırdı.",
+            "button": "Planları gör"
+          },
           "plusOffer": {
             "heading": "{app} {name} ile öne geçin",
             "body": "{name} ayda {cost} jetondur: tüm sunucularınız için bu sırada öncelik ve {name} lokasyonları.",

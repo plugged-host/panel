@@ -12269,6 +12269,12 @@
               "body": "{name} đưa máy chủ của bạn lên đầu hàng chờ này, trước cả {plus}."
             }
           },
+          "planPriority": "Gói {name} đưa máy chủ của bạn lên trước trong hàng đợi này.",
+          "planOffer": {
+            "heading": "Khởi động sớm hơn với {name}",
+            "body": "{name} sẽ khởi động máy chủ này sớm hơn {count} vị trí.",
+            "button": "Xem các gói"
+          },
           "plusOffer": {
             "heading": "Vượt lên trước với {app} {name}",
             "body": "{name} có giá {cost} token mỗi tháng: ưu tiên trong hàng chờ này cho mọi máy chủ của bạn và các vị trí {name}.",

@@ -250,6 +250,10 @@ pub async fn ultra(
 /// The account's place in line: 2 with the second membership, 1 with the first, 0 without (and
 /// when memberships are off).
 async fn priority(state: &crate::State, user_uuid: uuid::Uuid) -> Result<i16, anyhow::Error> {
+    // plugged.host: a central plan sets it whatever the panel's memberships say (central_plan.rs)
+    if let Some(plan) = crate::central_plan::of_user(&state.database, user_uuid).await? {
+        return Ok(plan.features.queue_priority.max(0));
+    }
     if !state.settings.get().await?.economy.membership_enabled {
         return Ok(0);
     }
@@ -627,6 +631,41 @@ async fn settle_node(
     release(state, front, REASON_ROOM).await
 }
 
+/// plugged.host: what the next central plan would do for a waiting server.
+#[derive(ToSchema, Serialize)]
+pub struct ApiQueuePlanOffer {
+    pub name: String,
+    pub places: i64,
+}
+
+/// The next plan's name above `key` (Free to Pro, Pro to Max, Max to Ultra).
+pub fn next_plan(key: &str) -> Option<&'static str> {
+    match key {
+        "free" => Some("Pro"),
+        "pro" => Some("Max"),
+        "max" => Some("Ultra"),
+        _ => None,
+    }
+}
+
+/// Servers ahead in line at the same priority: the places a higher priority would skip.
+async fn same_priority_ahead(
+    database: &crate::database::Database,
+    entry: &Entry,
+) -> Result<i64, sqlx::Error> {
+    sqlx::query_scalar(
+        "SELECT COUNT(*) FROM server_start_queue
+        WHERE node_uuid = $1 AND status = 'waiting' AND server_uuid <> $2
+            AND priority = $3 AND (queued, server_uuid) < ($4, $2)",
+    )
+    .bind(entry.node_uuid)
+    .bind(entry.server_uuid)
+    .bind(entry.priority)
+    .bind(entry.queued)
+    .fetch_one(database.read())
+    .await
+}
+
 /// The queue page's view of a server's place.
 #[derive(ToSchema, Serialize)]
 pub struct ApiStartQueue {
@@ -657,6 +696,11 @@ pub struct ApiStartQueue {
     pub plus_cost: i64,
     /// Minutes after a release in which the server's next starts skip the queue.
     pub pass_minutes: i32,
+    /// plugged.host: the owner's central plan, while it has one (docs/features/central-plans.md).
+    pub central_plan: Option<String>,
+    /// The next central plan and how many places earlier it would start the server; `null` without
+    /// a central plan, on the highest plan, or when it would gain nothing.
+    pub plan_offer: Option<ApiQueuePlanOffer>,
     /// The quieter node of the server's location the page offers to move it to; `null` when no
     /// move is offered.
     pub move_node: Option<String>,
@@ -844,6 +888,8 @@ pub async fn view(
 
     let now = chrono::Utc::now().naive_utc();
     let mut entry = entry(&state.database, server.uuid).await?;
+    // plugged.host: the owner's central plan (docs/features/central-plans.md)
+    let central = crate::central_plan::of_user(&state.database, server.owner.uuid).await?;
 
     if let Some(entry) = entry.as_mut().filter(|entry| entry.waiting()) {
         let priority = priority(state, user.uuid).await?;
@@ -876,6 +922,8 @@ pub async fn view(
             membership_offer: false,
             plus_cost,
             pass_minutes: queue.pass_minutes,
+            central_plan: central.map(|plan| plan.name),
+            plan_offer: None,
             move_node: None,
             move_too_big: false,
         });
@@ -932,6 +980,20 @@ pub async fn view(
         }
     };
 
+    let plan_offer = match (&central, waiting) {
+        (Some(plan), true) => match next_plan(&plan.key) {
+            Some(name) => {
+                let places = same_priority_ahead(&state.database, &entry).await?;
+                (places > 0).then(|| ApiQueuePlanOffer {
+                    name: name.to_string(),
+                    places,
+                })
+            }
+            None => None,
+        },
+        _ => None,
+    };
+
     Ok(ApiStartQueue {
         status,
         action: action_name(entry.action),
@@ -945,9 +1007,11 @@ pub async fn view(
         cpu_percent: cpu,
         line,
         reason: pressure(line, memory, cpu),
-        membership_offer: waiting && membership_enabled && entry.priority < 1,
+        membership_offer: waiting && membership_enabled && central.is_none() && entry.priority < 1,
         plus_cost,
         pass_minutes: queue.pass_minutes,
+        central_plan: central.as_ref().map(|plan| plan.name.clone()),
+        plan_offer,
         move_node: offer.node.map(|node| node.name.to_string()),
         move_too_big: offer.too_big,
     })
@@ -956,6 +1020,14 @@ pub async fn view(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_next_plan_up() {
+        assert_eq!(next_plan("free"), Some("Pro"));
+        assert_eq!(next_plan("pro"), Some("Max"));
+        assert_eq!(next_plan("max"), Some("Ultra"));
+        assert_eq!(next_plan("ultra"), None);
+    }
 
     fn at(minute: u32, second: u32) -> chrono::NaiveDateTime {
         chrono::NaiveDate::from_ymd_opt(2026, 10, 23)

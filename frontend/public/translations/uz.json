@@ -6702,6 +6702,12 @@
               "body": "{name} serverlaringizni bu navbatning eng boshiga, {plus} aʼzolaridan ham oldinga qoʻyadi."
             }
           },
+          "planPriority": "{name} tarifingiz serverlaringizni bu navbatda oldinga qoʻyadi.",
+          "planOffer": {
+            "heading": "{name} bilan tezroq ishga tushiring",
+            "body": "{name} bu serverni {count} oʻrin oldinroq ishga tushirgan boʻlardi.",
+            "button": "Tariflarni koʻrish"
+          },
           "plusOffer": {
             "heading": "{app} {name} bilan navbatdan oʻting",
             "body": "{name} narxi oyiga {cost} jeton: barcha serverlaringiz uchun bu navbatda ustuvorlik va {name} joylashuvlari.",

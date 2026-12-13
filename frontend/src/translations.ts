@@ -12845,6 +12845,13 @@ const baseTranslations = defineTranslations({
               body: '{name} puts your servers at the front of this line, ahead of {plus}.',
             },
           },
+          // plugged.host: a central plan's place in line and the next plan's (docs/features/central-plans.md)
+          planPriority: 'Your {name} plan puts your servers ahead in this line.',
+          planOffer: {
+            heading: 'Start sooner with {name}',
+            body: '{name} would start this server {count} places earlier.',
+            button: 'See plans',
+          },
           plusOffer: {
             heading: 'Skip ahead with {app} {name}',
             body: '{name} is {cost} tokens a month: priority in this line for all your servers and the {name} locations.',
@@ -13150,7 +13157,8 @@ const baseTranslations = defineTranslations({
               externalHint:
                 'This plugin is premium or hosted outside SpigotMC, so it cannot be installed from here. Open it on SpigotMC, or look for it on Modrinth.',
               // plugged.host: a central plan without one-click installs (docs/features/central-plans.md)
-              planHint: 'One-click installs come with the Pro plan and up. You can still upload plugins and mods in Files.',
+              planHint:
+                'One-click installs come with the Pro plan and up. You can still upload plugins and mods in Files.',
               badge: {
                 installed: 'Installed',
                 external: 'External download',

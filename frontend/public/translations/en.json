@@ -12330,6 +12330,12 @@
               "body": "{name} puts your servers at the front of this line, ahead of {plus}."
             }
           },
+          "planPriority": "Your {name} plan puts your servers ahead in this line.",
+          "planOffer": {
+            "heading": "Start sooner with {name}",
+            "body": "{name} would start this server {count} places earlier.",
+            "button": "See plans"
+          },
           "plusOffer": {
             "heading": "Skip ahead with {app} {name}",
             "body": "{name} is {cost} tokens a month: priority in this line for all your servers and the {name} locations.",

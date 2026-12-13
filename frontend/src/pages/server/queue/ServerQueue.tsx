@@ -174,7 +174,32 @@ function Waiting({ queue, refetch }: { queue: Queue; refetch: () => void }) {
         </section>
       )}
       <AdStack part='above' />
-      {queue.priority > 0 ? (
+      {queue.centralPlan ? (
+        // plugged.host: a central plan sets the place in line (docs/features/central-plans.md)
+        queue.planOffer ? (
+          <section className='theme-eco-card'>
+            <div className='theme-row'>
+              <div className='flex min-w-0 flex-col gap-1'>
+                <h3 className='theme-eco-heading'>{t(`${page}.planOffer.heading`, { name: queue.planOffer.name })}</h3>
+                <p className='theme-row-body'>
+                  {t(`${page}.planOffer.body`, { name: queue.planOffer.name, count: queue.planOffer.places })}
+                </p>
+              </div>
+              <div className='theme-row-action'>
+                <Button className='w-full' onClick={() => leavePage('/account/membership')}>
+                  {t(`${page}.planOffer.button`, {})}
+                </Button>
+              </div>
+            </div>
+          </section>
+        ) : queue.priority > 0 ? (
+          <Notification
+            className='theme-callout'
+            color='green'
+            title={t(`${page}.planPriority`, { name: queue.centralPlan })}
+          />
+        ) : null
+      ) : queue.priority > 0 ? (
         <Notification
           className='theme-callout'
           color='green'

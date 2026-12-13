@@ -6702,6 +6702,12 @@
               "body": "{name} menempatkan server Anda di urutan terdepan antrean ini, di depan {plus}."
             }
           },
+          "planPriority": "Paket {name} menaruh servermu lebih depan di antrean ini.",
+          "planOffer": {
+            "heading": "Mulai lebih cepat dengan {name}",
+            "body": "{name} akan memulai server ini {count} posisi lebih awal.",
+            "button": "Lihat paket"
+          },
           "plusOffer": {
             "heading": "Lompati antrean dengan {app} {name}",
             "body": "{name} seharga {cost} token per bulan: prioritas di antrean ini untuk semua server Anda dan lokasi {name}.",
