@@ -1045,7 +1045,8 @@
           "goalReady": "Cukup untuk {name}",
           "openMembership": "Buka halaman Keanggotaan",
           "streak": "Token runtunan hari ini sudah menunggu Anda",
-          "funds": "Dana {amount}"
+          "funds": "Dana {amount}",
+          "plan": "Paket {name}"
         },
         "more": "More",
         "accountSettings": "Account settings",
@@ -1725,6 +1726,17 @@
         "get": "Dapatkan {name}",
         "notNow": "Nanti saja"
       },
+      "centralPlan": {
+        "title": "Paketmu: {name}",
+        "free": "Free tidak punya tanggal berakhir.",
+        "renews": "Diperpanjang pada {date}.",
+        "ends": "Berakhir pada {date}. Perpanjangan otomatis mati.",
+        "pending": "Pindah ke {plan} pada {date}.",
+        "tokens": "{count} token",
+        "explainer": "Paket dan token milik akunmu dan berlaku di setiap layanan yang kamu masuki dengan akun itu.",
+        "managePlan": "Ganti paket",
+        "earnTokens": "Dapatkan token"
+      },
       "holidaySale": {
         "defaultName": "Diskon liburan",
         "percent": "{percent}%",
@@ -2299,6 +2311,10 @@
           },
           "freeTier": "Termasuk di semua paket",
           "getTier": "Dapatkan {name}",
+          "centralTier": {
+            "plus": "Pro",
+            "premium": "Max"
+          },
           "resources": "Sumber Daya",
           "resourcesDescription": "Pilih paket, atau atur nilai kustom.",
           "planSize": "{cpu}% CPU · Memori {memory} MB · Ruang Disk {disk} MB",
@@ -6973,9 +6989,11 @@
               "emptyHeading": "Tidak ada hasil",
               "empty": "Coba kata kunci lain, atau hapus filter versi Minecraft - tidak semua pembuat mencantumkan setiap versi yang mereka dukung.",
               "externalHint": "Plugin ini premium atau di-host di luar SpigotMC, jadi tidak dapat diinstal dari sini. Buka di SpigotMC, atau cari di Modrinth.",
+              "planHint": "Pemasangan sekali klik tersedia mulai paket Pro. Kamu tetap bisa mengunggah plugin dan mod di File.",
               "badge": {
                 "installed": "Terinstal",
-                "external": "Unduhan eksternal"
+                "external": "Unduhan eksternal",
+                "plan": "Pro"
               },
               "button": {
                 "quickInstall": "Instal 1-Klik",

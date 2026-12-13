@@ -540,6 +540,50 @@ impl Config {
         }
     }
 
+    /// plugged.host: takes `amount` hundredths of the central service's tokens for something this
+    /// panel sells for tokens while the central service sells the plans
+    /// ([`crate::central_plan`]). Sent again with the same `key`, nothing more is taken. `None`
+    /// when the account has too few tokens; otherwise the balance after, in hundredths.
+    pub async fn change_tokens(
+        &self,
+        client: &reqwest::Client,
+        spend: bool,
+        account_id: i64,
+        amount: i64,
+        description: &str,
+        key: &str,
+    ) -> Result<Option<i64>, anyhow::Error> {
+        let path = format!(
+            "/api/v1/internal/calagopus/tokens/{}",
+            if spend { "spend" } else { "refund" }
+        );
+
+        let response = self
+            .post(
+                client,
+                &path,
+                &serde_json::json!({
+                    "account_id": account_id,
+                    "amount": amount,
+                    "description": description.chars().take(255).collect::<String>(),
+                    "idempotency_key": key,
+                }),
+            )
+            .await?;
+        let status = response.status();
+
+        #[derive(Deserialize)]
+        struct Changed {
+            tokens: i64,
+        }
+
+        match status {
+            status if status.is_success() => Ok(Some(response.json::<Changed>().await?.tokens)),
+            reqwest::StatusCode::UNPROCESSABLE_ENTITY => Ok(None),
+            status => anyhow::bail!("Zaleris answered {status} to a token change"),
+        }
+    }
+
     /// Whether the central service considers this account an alt for a vote or reward. A failed
     /// call is no verdict: callers must not block the person for it.
     pub async fn alt_check(
@@ -1009,6 +1053,10 @@ pub struct Snapshot {
     /// The central anti-alt review suspended the account: suspend its servers here too.
     #[serde(default)]
     pub alt_suspended: bool,
+    /// The account's plan on the central service with what it gives here, null while the central
+    /// service sells none ([`crate::central_plan`]).
+    #[serde(default)]
+    pub tier: Option<serde_json::Value>,
     #[serde(default)]
     pub is_admin: bool,
     #[serde(default)]
@@ -1078,6 +1126,8 @@ pub struct Link {
     pub credits: i64,
     /// Euro cents ([`Snapshot::funds`]).
     pub funds: i64,
+    /// The central plan ([`Snapshot::tier`]).
+    pub tier: Option<serde_json::Value>,
     pub plan: Option<serde_json::Value>,
     pub discord: Option<serde_json::Value>,
     pub deleted: Option<chrono::NaiveDateTime>,
@@ -1085,7 +1135,7 @@ pub struct Link {
     pub created: chrono::NaiveDateTime,
 }
 
-const LINK_COLUMNS: &str = "user_uuid, account_id, username, ultra, is_admin, avatar, credits, funds, plan, discord, deleted, synced, created";
+const LINK_COLUMNS: &str = "user_uuid, account_id, username, ultra, is_admin, avatar, credits, funds, tier, plan, discord, deleted, synced, created";
 
 impl Link {
     pub async fn by_user_uuid(
@@ -1146,8 +1196,8 @@ impl Link {
         let old_plan: Option<serde_json::Value> = sqlx::query_scalar(
             "WITH old AS (SELECT plan FROM user_noprofit_accounts WHERE user_uuid = $1)
             INSERT INTO user_noprofit_accounts
-                (user_uuid, account_id, username, ultra, is_admin, avatar, credits, plan, discord, funds, deleted, synced)
-            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, NULL, NOW())
+                (user_uuid, account_id, username, ultra, is_admin, avatar, credits, plan, discord, funds, tier, deleted, synced)
+            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, NULL, NOW())
             ON CONFLICT (user_uuid) DO UPDATE SET
                 account_id = EXCLUDED.account_id,
                 username = EXCLUDED.username,
@@ -1158,6 +1208,7 @@ impl Link {
                 plan = EXCLUDED.plan,
                 discord = EXCLUDED.discord,
                 funds = EXCLUDED.funds,
+                tier = EXCLUDED.tier,
                 deleted = NULL,
                 synced = NOW()
             RETURNING (SELECT plan FROM old)",
@@ -1172,6 +1223,7 @@ impl Link {
         .bind(&snapshot.plan)
         .bind(&snapshot.discord)
         .bind(snapshot.funds)
+        .bind(snapshot.tier.as_ref().filter(|tier| tier.is_object()))
         .fetch_one(database.write())
         .await?;
 
@@ -1351,6 +1403,25 @@ pub async fn apply_snapshot(
 
     let previous = Link::by_user_uuid(&state.database, user.uuid).await?;
     Link::store(&state.database, user.uuid, snapshot).await?;
+    crate::central_plan::remember_service(state).await; // plugged.host
+    // plugged.host: a central plan that changed moves burst cores and queued starts, and a lower
+    // location tier moves servers off the locations it no longer opens (crate::central_plan)
+    {
+        use crate::central_plan::CentralPlan;
+        let before = previous
+            .as_ref()
+            .and_then(|link| CentralPlan::from_json(link.tier.as_ref()));
+        let after = CentralPlan::from_json(snapshot.tier.as_ref());
+        let key = |plan: &Option<CentralPlan>| {
+            plan.as_ref()
+                .map(|plan| (plan.key.clone(), plan.features.clone()))
+        };
+        if key(&before) != key(&after) {
+            let lowered = before.as_ref().map_or(0, |plan| plan.features.level)
+                > after.as_ref().map_or(0, |plan| plan.features.level);
+            crate::economy::central_plan_changed(state, user.uuid, lowered).await;
+        }
+    }
 
     // The central anti-alt system suspended the account: its free servers stop here too. Paid
     // servers keep running: a suspended account may still pay for servers (docs/features/anti-alt.md).
@@ -1426,6 +1497,8 @@ pub async fn apply_snapshot(
 /// every minute on the primary instance (backend tasks.rs).
 pub async fn sync_all(state: &crate::State) -> Result<(), anyhow::Error> {
     use crate::models::ByUuid;
+
+    crate::central_plan::remember_service(state).await; // plugged.host
 
     let (noprofit, deleted_days) = {
         let settings = state.settings.get().await?;

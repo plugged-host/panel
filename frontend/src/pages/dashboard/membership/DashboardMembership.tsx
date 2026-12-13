@@ -16,6 +16,7 @@ import giftMembership from '@/api/me/economy/giftMembership.ts';
 import setMembershipAutoRenew from '@/api/me/economy/setMembershipAutoRenew.ts';
 import Button from '@/elements/buttons/Button.tsx';
 import AccountContentContainer from '@/elements/containers/AccountContentContainer.tsx';
+import CentralPlanCard from '@/elements/economy/CentralPlanCard.tsx'; // plugged.host
 import { SaleNotice } from '@/elements/economy/HolidaySale.tsx';
 import Notification from '@/elements/feedback/Notification.tsx';
 import Select from '@/elements/input/Select.tsx';
@@ -200,6 +201,11 @@ export default function DashboardMembership() {
     >
       <ResourceView resource={membership}>
         {(economy) => {
+          // plugged.host: the central service's plans replace the memberships (docs/features/central-plans.md)
+          if (economy.centralPlan) {
+            return <CentralPlanCard plan={economy.centralPlan} focus='plan' />;
+          }
+
           const hasPlus = economy.plusUntil !== null;
           const hasPlusplus = economy.plusplusUntil !== null;
           // the membership the page reports as running: the second one when both run

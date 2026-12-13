@@ -58,6 +58,7 @@ mod post {
 
         permissions.has_server_permission("minecraft.content")?;
         shared::minecraft::require(&server)?;
+        shared::minecraft::require_installs(&state, &server).await?; // plugged.host
 
         let software = shared::minecraft::software(&state, &server).await?;
         let Some(loader) = software.loader else {

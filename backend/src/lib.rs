@@ -777,6 +777,7 @@ pub async fn handle_startup() -> Result<
     shared::server_software::register(); // plugged.host: docs/features/minecraft.md#setup
     shared::limbo::register(); // plugged.host: docs/features/limbo.md
     shared::anti_alt::register(); // plugged.host: docs/features/anti-alt.md
+    shared::central_plan::keep_service_current(state.clone()); // plugged.host: docs/features/central-plans.md
     shared::rux::register(); // plugged.host: docs/features/rux.md
     shared::allocations::register(); // plugged.host: docs/features/allocations.md
     shared::neo::discord::register(&state).await; // plugged.host: docs/features/neo-discord.md

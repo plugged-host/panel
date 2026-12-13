@@ -2,6 +2,7 @@ use shared::extensions::commands::CliCommandGroupBuilder;
 
 mod create;
 mod disable_2fa;
+mod export_plans; // plugged.host
 mod report_ssh_keys; // plugged.host
 mod reset_password;
 mod verify_email;
@@ -21,6 +22,12 @@ pub fn commands(cli: CliCommandGroupBuilder) -> CliCommandGroupBuilder {
         "reset-password",
         "Resets a user's password.",
         reset_password::ResetPasswordCommand,
+    )
+    // plugged.host: docs/features/central-plans.md
+    .add_command(
+        "export-plans",
+        "Prints every linked account's tokens and membership for the central service's plans import.",
+        export_plans::ExportPlansCommand,
     )
     // plugged.host: docs/features/anti-alt.md
     .add_command(

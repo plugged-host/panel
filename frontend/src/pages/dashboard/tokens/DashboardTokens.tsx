@@ -4,17 +4,19 @@
 // double-token window's banner, the daily streak under the balance (its claim button is then the
 // filled one), the first-week tasks and the referral link.
 import { Button as MantineButton } from '@mantine/core';
-import { useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { ReactNode, useEffect, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router';
 import { z } from 'zod';
 import { getHttpStatus } from '@/api/axios.ts';
+import getBalance from '@/api/me/economy/getBalance.ts';
 import getTokens from '@/api/me/economy/getTokens.ts';
 import redeemTokens from '@/api/me/economy/redeemTokens.ts';
 import startEarn from '@/api/me/economy/startEarn.ts';
 import Button from '@/elements/buttons/Button.tsx';
 import AccountContentContainer from '@/elements/containers/AccountContentContainer.tsx';
 import Badge from '@/elements/data-display/Badge.tsx';
+import CentralPlanCard from '@/elements/economy/CentralPlanCard.tsx';
 import TransactionRows from '@/elements/economy/TransactionRows.tsx';
 import Alert from '@/elements/feedback/Alert.tsx';
 import ResourceView from '@/elements/ResourceView.tsx';
@@ -288,6 +290,17 @@ export default function DashboardTokens() {
         queryClient.invalidateQueries({ queryKey: queryKeys.user.tokens() });
       });
   }, []);
+
+  // plugged.host: with a central plan the tokens are earned and spent on the central service
+  // (docs/features/central-plans.md)
+  const { data: balance } = useQuery({ queryKey: queryKeys.user.balance(), queryFn: getBalance });
+  if (balance?.centralPlan) {
+    return (
+      <AccountContentContainer title={t(`${page}.title`, {})} subtitle={t(`${page}.subheading`, {})}>
+        <CentralPlanCard plan={balance.centralPlan} focus='tokens' />
+      </AccountContentContainer>
+    );
+  }
 
   return (
     <AccountContentContainer title={t(`${page}.title`, {})} subtitle={t(`${page}.subheading`, {})}>

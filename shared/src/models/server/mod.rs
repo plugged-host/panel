@@ -2267,6 +2267,8 @@ impl super::IntoApiObject for Server {
         // plugged.host: when an install began, for the stuck-install way out (stuck_installs.rs)
         let installing_since =
             crate::stuck_installs::installing_since(&state.database, &self).await?;
+        // plugged.host: a central plan sets the backup count (central_plan.rs)
+        let backup_limit = crate::central_plan::backup_limit(&state.database, &self).await? as i32;
 
         let allocation_uuid = self.allocation.as_ref().map(|a| a.uuid);
         let allocation = match self.allocation {
@@ -2285,7 +2287,7 @@ impl super::IntoApiObject for Server {
             ApiServerFeatureLimits {
                 allocations: self.allocation_limit,
                 databases: self.database_limit,
-                backups: self.backup_limit,
+                backups: backup_limit,
                 schedules: self.schedule_limit,
             },
             feature_limits,

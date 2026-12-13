@@ -99,9 +99,10 @@ impl Tool for ListBackupsTool {
         .await?;
         let used = ServerBackup::count_by_server_uuid(&context.state.database, server.uuid).await?;
 
+        // plugged.host: a central plan sets the count
+        let limit = crate::central_plan::backup_limit(&context.state.database, server).await?;
         let mut lines = vec![format!(
-            "limit: {} backups, {used} used (system backups do not count)",
-            server.backup_limit
+            "limit: {limit} backups, {used} used (system backups do not count)"
         )];
         let backups: Vec<&ServerBackup> = backups
             .data
@@ -214,7 +215,8 @@ impl Tool for CreateBackupTool {
             )
             .await?;
 
-        let limit = server.backup_limit as i64;
+        // plugged.host: a central plan sets the count
+        let limit = crate::central_plan::backup_limit(&context.state.database, server).await?;
         let count =
             ServerBackup::count_by_server_uuid(&context.state.database, server.uuid).await?;
         if count >= limit {

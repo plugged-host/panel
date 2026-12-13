@@ -1045,7 +1045,8 @@
           "goalReady": "Assez pour {name}",
           "openMembership": "Ouvrir la page Adhésion",
           "streak": "Les jetons de série du jour vous attendent",
-          "funds": "{amount} de fonds"
+          "funds": "{amount} de fonds",
+          "plan": "Offre {name}"
         },
         "more": "More",
         "accountSettings": "Account settings",
@@ -1725,6 +1726,17 @@
         "get": "Obtenir {name}",
         "notNow": "Pas maintenant"
       },
+      "centralPlan": {
+        "title": "Votre offre : {name}",
+        "free": "Free n’a pas de date de fin.",
+        "renews": "Se renouvelle le {date}.",
+        "ends": "Se termine le {date}. Le renouvellement automatique est désactivé.",
+        "pending": "Passe à {plan} le {date}.",
+        "tokens": "{count} jetons",
+        "explainer": "Votre offre et vos jetons appartiennent à votre compte et valent pour chaque service où vous vous connectez avec.",
+        "managePlan": "Changer d’offre",
+        "earnTokens": "Gagner des jetons"
+      },
       "holidaySale": {
         "defaultName": "Soldes des fêtes",
         "percent": "{percent} %",
@@ -2299,6 +2311,10 @@
           },
           "freeTier": "Inclus dans toutes les offres",
           "getTier": "Obtenir {name}",
+          "centralTier": {
+            "plus": "Pro",
+            "premium": "Max"
+          },
           "resources": "Ressources",
           "resourcesDescription": "Choisissez une offre ou configurez des valeurs personnalisées.",
           "planSize": "{cpu}% CPU · {memory} MB de mémoire · {disk} MB d'espace disque",
@@ -12540,9 +12556,11 @@
               "emptyHeading": "Aucun résultat",
               "empty": "Essayez un autre terme de recherche, ou retirez le filtre de version de Minecraft - tous les auteurs n'indiquent pas toutes les versions qu'ils prennent en charge.",
               "externalHint": "Ce plugin est premium ou hébergé en dehors de SpigotMC, il ne peut donc pas être installé d'ici. Ouvrez-le sur SpigotMC, ou cherchez-le sur Modrinth.",
+              "planHint": "Les installations en un clic viennent avec l’offre Pro et au-delà. Vous pouvez toujours envoyer plugins et mods dans Fichiers.",
               "badge": {
                 "installed": "Installé",
-                "external": "Téléchargement externe"
+                "external": "Téléchargement externe",
+                "plan": "Pro"
               },
               "button": {
                 "quickInstall": "Installer en 1 clic",

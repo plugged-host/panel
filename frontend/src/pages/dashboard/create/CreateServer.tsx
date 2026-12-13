@@ -11,6 +11,7 @@ import { ReactNode, useEffect, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
 import { z } from 'zod';
 import { httpErrorToHuman } from '@/api/axios.ts';
+import getBalance from '@/api/me/economy/getBalance.ts';
 import createServer from '@/api/server/createServer.ts';
 import getDedicatedOptions from '@/api/server/getDedicatedOptions.ts';
 import getServerCreateOptions from '@/api/server/getServerCreateOptions.ts';
@@ -70,8 +71,21 @@ function TierRow({ location }: { location: Location }) {
           ? t(`${page}.tiers.premium`, {})
           : tier;
   const uptime = tier === 'free' || tier === 'plus' || tier === 'premium' ? t(`${page}.uptime.${tier}`, {}) : null;
-  // Plus opens the plus locations, PlusPlus the premium ones (shared/src/economy.rs)
-  const membership = tier === 'plus' ? economy?.plusName : tier === 'premium' ? economy?.plusplusName : null;
+  // Plus opens the plus locations, PlusPlus the premium ones (shared/src/economy.rs); with a
+  // central plan, Pro and Max do (docs/features/central-plans.md)
+  const { data: balance } = useQuery({ queryKey: queryKeys.user.balance(), queryFn: getBalance });
+  const central = !!balance?.centralPlan;
+  const membership = central
+    ? tier === 'plus'
+      ? t(`${page}.centralTier.plus`, {})
+      : tier === 'premium'
+        ? t(`${page}.centralTier.premium`, {})
+        : null
+    : tier === 'plus'
+      ? economy?.plusName
+      : tier === 'premium'
+        ? economy?.plusplusName
+        : null;
 
   return (
     <span className='theme-choice-tier'>
@@ -85,7 +99,7 @@ function TierRow({ location }: { location: Location }) {
           </Tooltip>
         )}
       </span>
-      {!location.unlocked && membership && economy?.membershipEnabled ? (
+      {!location.unlocked && membership && (central || economy?.membershipEnabled) ? (
         <Link to='/account/membership' className='theme-choice-unlock'>
           {t(`${page}.getTier`, { name: membership })}
         </Link>

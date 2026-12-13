@@ -175,6 +175,29 @@ mod patch {
     }
 }
 
+/// plugged.host: an account on a central plan (docs/features/central-plans.md) earns, buys and
+/// renews on the central service, so the panel's own earning, mining and memberships only read.
+async fn central_plan_reads_only(
+    req: axum::extract::Request,
+    next: axum::middleware::Next,
+) -> axum::response::Response {
+    use axum::response::IntoResponse;
+
+    let central = req
+        .extensions()
+        .get::<shared::models::user::User>()
+        .is_some_and(|user| user.central_plan);
+    if central && req.method() != axum::http::Method::GET {
+        return shared::response::ApiResponse::error(
+            "your plan and tokens are managed on your central account",
+        )
+        .with_status(axum::http::StatusCode::CONFLICT)
+        .into_response();
+    }
+
+    next.run(req).await
+}
+
 pub fn router(state: &State) -> OpenApiRouter<State> {
     OpenApiRouter::new()
         .routes(routes!(get::route))
@@ -212,9 +235,19 @@ pub fn router(state: &State) -> OpenApiRouter<State> {
         .nest("/balance", balance::router(state)) // plugged.host
         .nest("/ads", ads::router(state)) // plugged.host
         .nest("/credits", credits::router(state)) // plugged.host
-        .nest("/tokens", tokens::router(state)) // plugged.host
-        .nest("/mining", mining::router(state)) // plugged.host: the desktop app's AFK page
-        .nest("/membership", membership::router(state)) // plugged.host
+        .nest(
+            "/tokens",
+            tokens::router(state).route_layer(axum::middleware::from_fn(central_plan_reads_only)),
+        ) // plugged.host
+        .nest(
+            "/mining",
+            mining::router(state).route_layer(axum::middleware::from_fn(central_plan_reads_only)),
+        ) // plugged.host: the desktop app's AFK page
+        .nest(
+            "/membership",
+            membership::router(state)
+                .route_layer(axum::middleware::from_fn(central_plan_reads_only)),
+        ) // plugged.host
         .nest("/panel-access", panel_access::router(state)) // plugged.host
         .nest("/discord", discord::router(state)) // plugged.host
         .nest("/devboxes", devboxes::router(state)) // plugged.host

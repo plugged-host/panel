@@ -490,6 +490,8 @@ export const userNoprofitAccountsTable = pgTable(
     credits: bigint({ mode: 'number' }).default(0).notNull(),
     // plugged.host: the account's Funds on the central service (real money, euro cents)
     funds: bigint({ mode: 'number' }).default(0).notNull(),
+    // plugged.host: the account's plan on the central service with what it gives (null while plans are off)
+    tier: jsonb(),
     plan: jsonb(),
     discord: jsonb(),
     deleted: timestamp(),

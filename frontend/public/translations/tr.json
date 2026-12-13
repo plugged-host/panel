@@ -1045,7 +1045,8 @@
           "goalReady": "{name} için yeterli",
           "openMembership": "Üyelik sayfasını aç",
           "streak": "Bugünkü seri jetonlarınız sizi bekliyor",
-          "funds": "{amount} bakiye"
+          "funds": "{amount} bakiye",
+          "plan": "{name} planı"
         },
         "more": "More",
         "accountSettings": "Account settings",
@@ -1725,6 +1726,17 @@
         "get": "{name} Al",
         "notNow": "Şimdi değil"
       },
+      "centralPlan": {
+        "title": "Planın: {name}",
+        "free": "Free planın bitiş tarihi yok.",
+        "renews": "{date} tarihinde yenilenir.",
+        "ends": "{date} tarihinde biter. Otomatik yenileme kapalı.",
+        "pending": "{date} tarihinde {plan} planına geçer.",
+        "tokens": "{count} token",
+        "explainer": "Planın ve tokenların hesabına aittir ve onunla giriş yaptığın her hizmette geçerlidir.",
+        "managePlan": "Planı değiştir",
+        "earnTokens": "Token kazan"
+      },
       "holidaySale": {
         "defaultName": "Yılbaşı indirimi",
         "percent": "%{percent}",
@@ -2299,6 +2311,10 @@
           },
           "freeTier": "Tüm planlara dahil",
           "getTier": "{name} Al",
+          "centralTier": {
+            "plus": "Pro",
+            "premium": "Max"
+          },
           "resources": "Kaynaklar",
           "resourcesDescription": "Bir plan seçin veya özel değerler yapılandırın.",
           "planSize": "%{cpu} CPU · {memory} MB Bellek · {disk} MB Disk Alanı",
@@ -6973,9 +6989,11 @@
               "emptyHeading": "Hiçbir şey bulunamadı",
               "empty": "Farklı bir arama terimi deneyin veya Minecraft sürümü filtresini temizleyin - her geliştirici desteklediği her sürümü listelemez.",
               "externalHint": "Bu eklenti premium veya SpigotMC dışında barındırılıyor, bu yüzden buradan kurulamaz. SpigotMC'de açın veya Modrinth'te arayın.",
+              "planHint": "Tek tıkla kurulum Pro planla ve üstünde gelir. Eklenti ve modları yine Dosyalar’dan yükleyebilirsin.",
               "badge": {
                 "installed": "Kurulu",
-                "external": "Harici indirme"
+                "external": "Harici indirme",
+                "plan": "Pro"
               },
               "button": {
                 "quickInstall": "Tek Tıkla Kur",

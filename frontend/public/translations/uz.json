@@ -1045,7 +1045,8 @@
           "goalReady": "{name} uchun yetarli",
           "openMembership": "Aʼzolik sahifasini ochish",
           "streak": "Bugungi seriya jetonlari sizni kutmoqda",
-          "funds": "{amount} mablag‘"
+          "funds": "{amount} mablag‘",
+          "plan": "{name} tarifi"
         },
         "more": "More",
         "accountSettings": "Account settings",
@@ -1725,6 +1726,17 @@
         "get": "{name} aʼzoligini olish",
         "notNow": "Hozir emas"
       },
+      "centralPlan": {
+        "title": "Tarifingiz: {name}",
+        "free": "Free tarifining tugash sanasi yoʻq.",
+        "renews": "{date} kuni yangilanadi.",
+        "ends": "{date} kuni tugaydi. Avtomatik yangilash oʻchirilgan.",
+        "pending": "{date} kuni {plan} tarifiga oʻtadi.",
+        "tokens": "{count} token",
+        "explainer": "Tarif va tokenlar hisobingizga tegishli va u bilan kiradigan har bir xizmatda amal qiladi.",
+        "managePlan": "Tarifni oʻzgartirish",
+        "earnTokens": "Token ishlash"
+      },
       "holidaySale": {
         "defaultName": "Bayram chegirmasi",
         "percent": "{percent}%",
@@ -2299,6 +2311,10 @@
           },
           "freeTier": "Barcha tariflarga kiritilgan",
           "getTier": "{name} aʼzoligini olish",
+          "centralTier": {
+            "plus": "Pro",
+            "premium": "Max"
+          },
           "resources": "Resurslar",
           "resourcesDescription": "Tarifni tanlang yoki maxsus qiymatlarni sozlang.",
           "planSize": "{cpu}% CPU · {memory} MB xotira · {disk} MB disk maydoni",
@@ -6973,9 +6989,11 @@
               "emptyHeading": "Hech narsa topilmadi",
               "empty": "Boshqa qidiruv soʻzini sinab koʻring yoki Minecraft versiyasi filtrini tozalang - har bir muallif oʻzi qoʻllab-quvvatlaydigan barcha versiyalarni koʻrsatavermaydi.",
               "externalHint": "Bu plagin premium yoki SpigotMCdan tashqarida joylashtirilgan, shuning uchun uni shu yerdan oʻrnatib boʻlmaydi. Uni SpigotMCda oching yoki Modrinthdan qidirib koʻring.",
+              "planHint": "Bir bosishda oʻrnatish Pro tarifidan boshlab mavjud. Plaginlar va modlarni hali ham Fayllar boʻlimiga yuklashingiz mumkin.",
               "badge": {
                 "installed": "Oʻrnatilgan",
-                "external": "Tashqi yuklab olish"
+                "external": "Tashqi yuklab olish",
+                "plan": "Pro"
               },
               "button": {
                 "quickInstall": "1 bosishda oʻrnatish",

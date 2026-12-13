@@ -20,6 +20,7 @@ version:
 | Credits and the Resource Store | The panel's own (`users.credits`, its own prices) | noprofit.space's balance, store and prices ([features/economy.md](features/economy.md)); credits the panel gives or takes (Discord invites, admins) are sent to it |
 | Deleting an account | Admins delete users | Deleting the noprofit.space account deletes the panel user and its servers (asked by noprofit.space, or by the sync once the account is gone) |
 | Plan, Discord (later phases) | Settings and the panel's own tables | noprofit.space's, synced every minute |
+| Plans and tokens | The panel's own memberships, tokens and panel access fee | While noprofit.space sells plans: its plan and tokens for each account ([features/central-plans.md](features/central-plans.md)) |
 | Account standing | The panel's own strikes, counted with Admin › Settings › Security › Abuse | noprofit.space's, counted across all its services ([features/standing.md](features/standing.md)) |
 
 Code that needs one of these asks the settings (`settings.noprofit.connected()`, `.config()`), never

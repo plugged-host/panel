@@ -1045,7 +1045,8 @@
           "goalReady": "يكفي لـ {name}",
           "openMembership": "فتح صفحة العضوية",
           "streak": "توكن سلسلة اليوم بانتظارك",
-          "funds": "الرصيد {amount}"
+          "funds": "الرصيد {amount}",
+          "plan": "خطة {name}"
         },
         "more": "More",
         "accountSettings": "Account settings",
@@ -1725,6 +1726,17 @@
         "get": "احصل على {name}",
         "notNow": "ليس الآن"
       },
+      "centralPlan": {
+        "title": "خطتك: {name}",
+        "free": "الخطة المجانية ليس لها تاريخ انتهاء.",
+        "renews": "تتجدد في {date}.",
+        "ends": "تنتهي في {date}. التجديد التلقائي متوقف.",
+        "pending": "تنتقل إلى {plan} في {date}.",
+        "tokens": "{count} رموز",
+        "explainer": "خطتك ورموزك تابعة لحسابك وتسري على كل خدمة تسجّل الدخول إليها به.",
+        "managePlan": "تغيير الخطة",
+        "earnTokens": "اكسب رموزًا"
+      },
       "holidaySale": {
         "defaultName": "تخفيضات الأعياد",
         "percent": "%{percent}",
@@ -2299,6 +2311,10 @@
           },
           "freeTier": "مُضمَّن في جميع الخطط",
           "getTier": "احصل على {name}",
+          "centralTier": {
+            "plus": "Pro",
+            "premium": "Max"
+          },
           "resources": "الموارد",
           "resourcesDescription": "اختر خطة، أو حدّد قيمًا مخصصة.",
           "planSize": "CPU {cpu}% · الذاكرة {memory} MB · مساحة القرص {disk} MB",
@@ -6973,9 +6989,11 @@
               "emptyHeading": "لم يُعثر على شيء",
               "empty": "جرّب كلمة بحث مختلفة، أو امسح فلتر إصدار Minecraft - فليس كل مؤلف يذكر كل الإصدارات التي يدعمها.",
               "externalHint": "هذه الإضافة مدفوعة أو مستضافة خارج SpigotMC، لذا لا يمكن تثبيتها من هنا. افتحها على SpigotMC، أو ابحث عنها على Modrinth.",
+              "planHint": "التثبيت بنقرة واحدة متاح بدءًا من خطة Pro. لا يزال بإمكانك رفع الإضافات والمودات من الملفات.",
               "badge": {
                 "installed": "مثبّت",
-                "external": "تنزيل خارجي"
+                "external": "تنزيل خارجي",
+                "plan": "Pro"
               },
               "button": {
                 "quickInstall": "تثبيت بنقرة واحدة",

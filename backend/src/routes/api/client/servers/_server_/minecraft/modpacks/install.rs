@@ -65,6 +65,7 @@ mod post {
         // a pack brings its own loader and version, which reinstalls the server
         permissions.has_server_permission("settings.software")?;
         shared::minecraft::require(&server)?;
+        shared::minecraft::require_installs(&state, &server).await?; // plugged.host
 
         // one install (or setup) of the server at a time, held until it ends
         let Some(lock) =

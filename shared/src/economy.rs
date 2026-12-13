@@ -202,6 +202,9 @@ pub struct Membership {
     /// plugged.host: Plus that comes with the second membership of the bundle's other panel, until
     /// then (set by that panel, crate::membership_bundle).
     pub bundle_plus_until: Option<chrono::NaiveDateTime>,
+    /// plugged.host: the central service's plan. While there is one it answers every question
+    /// below instead of the panel's own memberships (crate::central_plan).
+    pub central: Option<crate::central_plan::CentralPlan>,
 }
 
 impl Membership {
@@ -209,6 +212,9 @@ impl Membership {
     /// ([`Self::bundle_active`]). PlusPlus gives everything Plus does: ask [`Self::is_member`]
     /// for "any membership".
     pub fn has_plus(&self, now: chrono::NaiveDateTime) -> bool {
+        if let Some(central) = &self.central {
+            return central.is_member();
+        }
         self.plus_until.is_some_and(|until| until > now) || self.bundle_active(now)
     }
 
@@ -223,6 +229,9 @@ impl Membership {
     }
 
     pub fn has_plusplus(&self, now: chrono::NaiveDateTime) -> bool {
+        if let Some(central) = &self.central {
+            return central.is_second();
+        }
         self.plusplus_until.is_some_and(|until| until > now)
     }
 
@@ -233,6 +242,9 @@ impl Membership {
 
     /// The account's place in the start queue: 2 with PlusPlus, 1 with Plus, 0 without.
     pub fn priority(&self, now: chrono::NaiveDateTime) -> u8 {
+        if let Some(central) = &self.central {
+            return central.features.queue_priority.clamp(0, 9) as u8;
+        }
         if self.has_plusplus(now) {
             2
         } else if self.has_plus(now) {
@@ -245,6 +257,14 @@ impl Membership {
     /// Whether a location of `tier` is open to the account. A tier the economy does not know
     /// stays closed to players.
     pub fn unlocks(&self, tier: Option<&str>, now: chrono::NaiveDateTime) -> bool {
+        if let Some(central) = &self.central {
+            return match tier.filter(|tier| !tier.is_empty()) {
+                None => true,
+                Some(TIER_PLUS) => central.features.level >= 1,
+                Some(TIER_PREMIUM) => central.features.level >= 2,
+                Some(_) => false,
+            };
+        }
         match tier.filter(|tier| !tier.is_empty()) {
             None => true,
             Some(TIER_PLUS) => self.is_member(now),
@@ -260,6 +280,9 @@ impl Membership {
         settings: &crate::settings::economy::AppSettingsEconomy,
         now: chrono::NaiveDateTime,
     ) -> i16 {
+        if let Some(central) = &self.central {
+            return central.features.burst_cores.clamp(0, 16);
+        }
         let cores = if self.has_plusplus(now) {
             settings.plusplus_burst_cores
         } else if self.has_plus(now) {
@@ -328,6 +351,7 @@ impl Membership {
             plus_auto_renew: row.try_get("plus_auto_renew")?,
             plusplus_auto_renew: row.try_get("plusplus_auto_renew")?,
             bundle_plus_until: row.try_get("bundle_plus_until")?,
+            central: None,
         })
     }
 }
@@ -343,10 +367,14 @@ pub async fn membership(
     .fetch_optional(database.write())
     .await?;
 
-    match row {
-        Some(row) => Membership::from_row(&row),
-        None => Ok(Membership::default()),
-    }
+    let mut membership = match row {
+        Some(row) => Membership::from_row(&row)?,
+        None => Membership::default(),
+    };
+    // plugged.host: the central service's plan replaces the panel's own memberships
+    membership.central = crate::central_plan::of_user(database, user_uuid).await?;
+
+    Ok(membership)
 }
 
 /// The CPU limit (%) Wings enforces: the paid limit plus 100 % per burst core. Unlimited (0) stays
@@ -387,11 +415,15 @@ pub async fn sync_burst(
 
     let rows = sqlx::query(
         "SELECT users.uuid, users.burst_cores, user_memberships.plus_until,
-            user_memberships.plusplus_until, user_memberships.bundle_plus_until
+            user_memberships.plusplus_until, user_memberships.bundle_plus_until,
+            user_noprofit_accounts.tier
         FROM users
         LEFT JOIN user_memberships ON user_memberships.user_uuid = users.uuid
+        LEFT JOIN user_noprofit_accounts ON user_noprofit_accounts.user_uuid = users.uuid
+            AND user_noprofit_accounts.deleted IS NULL
         WHERE ($1::uuid IS NULL OR users.uuid = $1)
-            AND (user_memberships.user_uuid IS NOT NULL OR users.burst_cores <> 0)",
+            AND (user_memberships.user_uuid IS NOT NULL OR users.burst_cores <> 0
+                OR jsonb_typeof(user_noprofit_accounts.tier) = 'object')",
     )
     .bind(user_uuid)
     .fetch_all(state.database.write())
@@ -404,6 +436,10 @@ pub async fn sync_burst(
             plus_until: row.try_get("plus_until")?,
             plusplus_until: row.try_get("plusplus_until")?,
             bundle_plus_until: row.try_get("bundle_plus_until")?, // plugged.host: the bundle's Plus
+            central: crate::central_plan::CentralPlan::from_json(
+                row.try_get::<Option<serde_json::Value>, _>("tier")?
+                    .as_ref(),
+            ),
             ..Default::default()
         }
         .burst_cores(&economy, now);
@@ -486,6 +522,32 @@ pub async fn change(
     description: &str,
     data: serde_json::Value,
 ) -> Result<Option<i64>, sqlx::Error> {
+    // plugged.host: with a central plan the central service holds the tokens (crate::central_plan);
+    // the row below still records the change for the account's history
+    if currency == Currency::Tokens
+        && let Some(central) =
+            crate::central_plan::change_tokens(transaction, user_uuid, amount, kind, description)
+                .await?
+    {
+        let Some(balance) = central else {
+            return Ok(None);
+        };
+        sqlx::query(sqlx::AssertSqlSafe(format!(
+            "INSERT INTO {} (user_uuid, amount, balance_after, type, description, data)
+            VALUES ($1, $2, $3, $4, $5, $6)",
+            currency.table()
+        )))
+        .bind(user_uuid)
+        .bind(amount)
+        .bind(balance)
+        .bind(kind)
+        .bind(truncate(description, 255))
+        .bind(data)
+        .execute(&mut **transaction)
+        .await?;
+        return Ok(Some(balance));
+    }
+
     let column = currency.column();
     // Tokens that came in (not an admin's correction) count towards what the account earned.
     let earned = if currency == Currency::Tokens && amount > 0 && kind != TYPE_ADMIN {
@@ -591,17 +653,33 @@ async fn balances(
     database: &crate::database::Database,
     user_uuid: uuid::Uuid,
 ) -> Result<(i64, i64, i64), sqlx::Error> {
-    let row = sqlx::query("SELECT credits, tokens, tokens_earned FROM users WHERE uuid = $1")
-        .bind(user_uuid)
-        .fetch_optional(database.write())
-        .await?;
+    // plugged.host: with a central plan the tokens are the central service's (crate::central_plan)
+    let row = sqlx::query(
+        "SELECT users.credits, users.tokens, users.tokens_earned, user_noprofit_accounts.tier
+        FROM users
+        LEFT JOIN user_noprofit_accounts ON user_noprofit_accounts.user_uuid = users.uuid
+            AND user_noprofit_accounts.deleted IS NULL
+        WHERE users.uuid = $1",
+    )
+    .bind(user_uuid)
+    .fetch_optional(database.write())
+    .await?;
 
     match row {
-        Some(row) => Ok((
-            row.try_get("credits")?,
-            row.try_get("tokens")?,
-            row.try_get("tokens_earned")?,
-        )),
+        Some(row) => {
+            let central = crate::central_plan::CentralPlan::from_json(
+                row.try_get::<Option<serde_json::Value>, _>("tier")?
+                    .as_ref(),
+            );
+            Ok((
+                row.try_get("credits")?,
+                match &central {
+                    Some(central) => central.whole_tokens(),
+                    None => row.try_get("tokens")?,
+                },
+                row.try_get("tokens_earned")?,
+            ))
+        }
         None => Ok((0, 0, 0)),
     }
 }
@@ -774,6 +852,9 @@ pub struct ApiEconomy {
     /// what that membership is called (such as "switched.cloud Premium").
     pub bundle_plus_until: Option<chrono::DateTime<chrono::Utc>>,
     pub bundle_source_name: compact_str::CompactString,
+    /// plugged.host: the central service's plan, while it sells them: the membership page then
+    /// shows it and links there instead of selling the panel's own (crate::central_plan).
+    pub central_plan: Option<ApiCentralPlan>,
 }
 
 /// A devbox's resources: CPU in % of one thread, memory and disk in MiB.
@@ -901,6 +982,13 @@ pub async fn summary(state: &crate::State, user: &User) -> Result<ApiEconomy, an
         .filter(|_| membership.bundle_active(now))
         .map(|until| until.and_utc());
     let bundle_source_name = economy.bundle_source_name.clone();
+    let central_plan = match (
+        membership.central.clone(),
+        state.settings.get().await?.noprofit.config(),
+    ) {
+        (Some(plan), Some(noprofit)) => Some(ApiCentralPlan::of(plan, &noprofit.accounts_url)),
+        _ => None,
+    };
 
     Ok(ApiEconomy {
         source: if connected {
@@ -952,6 +1040,7 @@ pub async fn summary(state: &crate::State, user: &User) -> Result<ApiEconomy, an
         bundle_name,
         bundle_plus_until,
         bundle_source_name,
+        central_plan,
     })
 }
 
@@ -971,6 +1060,31 @@ pub struct ApiBalance {
     /// plugged.host: the account's Funds on noprofit.space (real money, euro cents); `None`
     /// without noprofit.space (docs/noprofit.md#funds).
     pub funds: Option<i64>,
+    /// plugged.host: the central service's plan, while it sells them (crate::central_plan).
+    pub central_plan: Option<ApiCentralPlan>,
+}
+
+/// plugged.host: the central plan as the panel shows it, with where to buy and earn
+/// (crate::central_plan).
+#[derive(ToSchema, Serialize, Clone, Debug)]
+pub struct ApiCentralPlan {
+    #[serde(flatten)]
+    pub plan: crate::central_plan::CentralPlan,
+    /// The plans page on the central service.
+    pub plans_url: String,
+    /// The central service's page to earn tokens.
+    pub tokens_url: String,
+}
+
+impl ApiCentralPlan {
+    pub fn of(plan: crate::central_plan::CentralPlan, accounts_url: &str) -> Self {
+        let base = accounts_url.trim_end_matches('/');
+        Self {
+            plan,
+            plans_url: format!("{base}/plans"),
+            tokens_url: format!("{base}/tokens"),
+        }
+    }
 }
 
 /// A membership the sidebar counts tokens toward.
@@ -1023,15 +1137,25 @@ pub async fn balance(state: &crate::State, user: &User) -> Result<ApiBalance, an
     };
     // plugged.host: progress toward a membership, in the tokens row
     let economy = state.settings.get().await?.economy.clone();
-    let membership_goal = if tokens_enabled && economy.membership_enabled {
-        membership_goal(
-            &economy,
-            &membership(&state.database, user.uuid).await?,
-            chrono::Utc::now(),
-        )
-    } else {
-        None
-    };
+    let accounts_url = state
+        .settings
+        .get()
+        .await?
+        .noprofit
+        .config()
+        .map(|noprofit| noprofit.accounts_url);
+    let current = membership(&state.database, user.uuid).await?;
+    let membership_goal =
+        if tokens_enabled && economy.membership_enabled && current.central.is_none() {
+            membership_goal(&economy, &current, chrono::Utc::now())
+        } else {
+            None
+        };
+    let central_plan = current
+        .central
+        .clone()
+        .zip(accounts_url)
+        .map(|(plan, url)| ApiCentralPlan::of(plan, &url));
 
     let (local_credits, tokens, _) = balances(&state.database, user.uuid).await?;
     let link = if connected {
@@ -1048,11 +1172,13 @@ pub async fn balance(state: &crate::State, user: &User) -> Result<ApiBalance, an
 
     Ok(ApiBalance {
         credits: credits_enabled.then_some(credits),
-        tokens: tokens_enabled.then_some(tokens),
+        tokens: (tokens_enabled || central_plan.is_some()).then_some(tokens),
         allowance: crate::allowance::for_user(state, user.uuid).await?,
         membership_goal,
-        streak_claimable: crate::streak::claimable(state, user.uuid).await?,
+        streak_claimable: central_plan.is_none()
+            && crate::streak::claimable(state, user.uuid).await?,
         funds,
+        central_plan,
     })
 }
 
@@ -1896,6 +2022,10 @@ async fn buy_membership(
     if !economy.membership_enabled {
         return Err(EconomyError::Disabled);
     }
+    // plugged.host: the central service sells the plans now (crate::central_plan)
+    if payer.central_plan || recipient.central_plan {
+        return Err(EconomyError::Unavailable);
+    }
 
     let percent = economy.membership_discount_at(chrono::Utc::now());
     let offer = membership_offer(&economy, kind, pay, percent).ok_or(EconomyError::Unavailable)?;
@@ -2573,6 +2703,7 @@ async fn renew_memberships(state: &crate::State) -> Result<(), anyhow::Error> {
                     AND {column}_until <= NOW() + make_interval(mins => $1)
                     AND {column}_until > NOW() - make_interval(mins => $2)
                     AND {column}_renew_failed IS DISTINCT FROM {column}_until
+                    AND NOT EXISTS (SELECT 1 FROM user_noprofit_accounts n WHERE n.user_uuid = user_memberships.user_uuid AND n.deleted IS NULL AND jsonb_typeof(n.tier) = 'object')
                 ORDER BY {column}_until
                 LIMIT 50"
             )))
@@ -2680,6 +2811,7 @@ async fn remind_ending(state: &crate::State) -> Result<(), anyhow::Error> {
                     WHERE {column}_until > NOW()
                         AND {column}_until <= NOW() + make_interval(hours => $1)
                         AND {column}_reminded IS DISTINCT FROM {column}_until
+                        AND NOT EXISTS (SELECT 1 FROM user_noprofit_accounts n WHERE n.user_uuid = user_memberships.user_uuid AND n.deleted IS NULL AND jsonb_typeof(n.tier) = 'object')
                     ORDER BY {column}_until
                     LIMIT 100"
                 )))
@@ -2794,6 +2926,15 @@ pub async fn settle_memberships(state: &crate::State) -> Result<(), anyhow::Erro
 
     // a membership that ran out drops to the other's burst cores, or none
     sync_burst(state, None).await
+}
+
+/// plugged.host: the central plan changed (crate::central_plan): burst cores and queued starts
+/// follow at once, and a lower location tier is settled like a lapsed membership.
+pub async fn central_plan_changed(state: &crate::State, user_uuid: uuid::Uuid, lowered: bool) {
+    sync_burst_now(state, user_uuid).await;
+    if lowered && let Err(err) = settle_lapse(state, user_uuid).await {
+        tracing::warn!(user = %user_uuid, "failed to settle a lower central plan: {err:#}");
+    }
 }
 
 /// The location tiers a lapse takes away from an account with `membership` now.

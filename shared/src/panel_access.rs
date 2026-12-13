@@ -44,7 +44,8 @@ pub fn required(
     {
         return false;
     }
-    if user.admin || user.has_plus || user.has_plusplus {
+    // plugged.host: a central plan (Free included) carries panel access (crate::central_plan)
+    if user.admin || user.has_plus || user.has_plusplus || user.central_plan {
         return false;
     }
 
@@ -76,7 +77,7 @@ pub async fn status(state: &State, user: &User) -> Result<ApiPanelAccess, anyhow
             && economy.panel_access_tokens > 0
             && economy.tokens_enabled,
         required: required(user, &economy, now),
-        exempt: user.admin || user.has_plus || user.has_plusplus,
+        exempt: user.admin || user.has_plus || user.has_plusplus || user.central_plan,
         tokens: economy.panel_access_tokens.max(0) as i64,
         days: economy.panel_access_days.max(1) as i64,
         until: user
@@ -98,7 +99,7 @@ pub async fn buy(state: &State, user: &User) -> Result<ApiPanelAccess, EconomyEr
     if cost > 0 && !economy.tokens_enabled {
         return Err(EconomyError::Unavailable);
     }
-    if user.admin || user.has_plus || user.has_plusplus {
+    if user.admin || user.has_plus || user.has_plusplus || user.central_plan {
         return Err(EconomyError::Owned);
     }
 
@@ -146,7 +147,7 @@ pub async fn buy(state: &State, user: &User) -> Result<ApiPanelAccess, EconomyEr
     Ok(ApiPanelAccess {
         enabled: true,
         required: false,
-        exempt: user.admin || user.has_plus || user.has_plusplus,
+        exempt: user.admin || user.has_plus || user.has_plusplus || user.central_plan,
         tokens: cost,
         days,
         until: Some(until.and_utc()),
@@ -198,10 +199,8 @@ pub async fn remind_ending(
             continue;
         }
 
-        if crate::economy::membership(&state.database, user_uuid)
-            .await?
-            .is_member(until)
-        {
+        let membership = crate::economy::membership(&state.database, user_uuid).await?;
+        if membership.central.is_some() || membership.is_member(until) {
             continue;
         }
 

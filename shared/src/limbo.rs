@@ -236,6 +236,20 @@ pub fn cost(
     .max(0) as i64
 }
 
+/// What a restore costs the owner: a central plan's flat `limbo_restore_tokens` (0 on the plan
+/// that restores for free), else [`cost`]. plugged.host
+pub fn plan_cost(
+    settings: &AppSettingsLimbo,
+    plan: Option<&crate::central_plan::CentralPlan>,
+    parked: Option<chrono::NaiveDateTime>,
+    now: chrono::NaiveDateTime,
+) -> i64 {
+    match plan.and_then(|plan| plan.features.limbo_restore_tokens) {
+        Some(tokens) => tokens.max(0),
+        None => cost(settings, parked, now),
+    }
+}
+
 /// When a server parked at `parked` is deleted (`delete_after_days`), or `None` when it is not.
 pub fn deletes_at(
     settings: &AppSettingsLimbo,
@@ -322,17 +336,37 @@ pub enum Action {
 }
 
 /// A candidate's fate from its idle minutes and whether Wings says it is running.
-pub fn action(settings: &AppSettingsLimbo, idle_minutes: i64, running: bool) -> Action {
+/// `plan_idle_days` is the owner's central plan's `limbo_idle_days`: with it the server stops
+/// after that many days and parks a day after the stop; without it the settings apply
+/// (docs/features/central-plans.md). plugged.host
+pub fn action(
+    settings: &AppSettingsLimbo,
+    plan_idle_days: Option<i32>,
+    idle_minutes: i64,
+    running: bool,
+) -> Action {
+    let (stop_minutes, park_minutes) = thresholds(settings, plan_idle_days);
     if running {
-        if idle_minutes >= settings.stop_minutes as i64 {
+        if idle_minutes >= stop_minutes {
             Action::Stop
         } else {
             Action::Nothing
         }
-    } else if idle_minutes >= settings.park_minutes as i64 {
+    } else if idle_minutes >= park_minutes {
         Action::Park
     } else {
         Action::Nothing
+    }
+}
+
+/// Idle minutes before a stop and before parking. plugged.host
+pub fn thresholds(settings: &AppSettingsLimbo, plan_idle_days: Option<i32>) -> (i64, i64) {
+    match plan_idle_days {
+        Some(days) => {
+            let stop = days.max(1) as i64 * 24 * 60;
+            (stop, stop + 24 * 60)
+        }
+        None => (settings.stop_minutes as i64, settings.park_minutes as i64),
     }
 }
 
@@ -1038,6 +1072,8 @@ struct Candidate {
     idle_minutes: i64,
     /// Minutes since limbo stopped it, while it is `stopped`.
     stopped_minutes: Option<i64>,
+    /// The owner's central plan's idle days, if any. plugged.host
+    plan_idle_days: Option<i32>,
 }
 
 async fn candidates(
@@ -1050,10 +1086,20 @@ async fn candidates(
             (EXTRACT(EPOCH FROM NOW() - servers.last_activity) / 60)::BIGINT AS idle_minutes,
             CASE WHEN servers.limbo_state = 'stopped'
                 THEN (EXTRACT(EPOCH FROM NOW() - server_limbo.since) / 60)::BIGINT END
-                AS stopped_minutes
+                AS stopped_minutes,
+            plan.idle_days AS plan_idle_days
         FROM servers
         JOIN users ON users.uuid = servers.owner_uuid
         LEFT JOIN server_limbo ON server_limbo.server_uuid = servers.uuid
+        -- plugged.host: the owner's central plan (docs/features/central-plans.md)
+        LEFT JOIN LATERAL (
+            SELECT GREATEST(COALESCE((tier->'features'->>'limbo_idle_days')::INT, 1), 1) AS idle_days
+            FROM user_noprofit_accounts
+            WHERE user_noprofit_accounts.user_uuid = users.uuid
+                AND user_noprofit_accounts.deleted IS NULL
+                AND jsonb_typeof(user_noprofit_accounts.tier) = 'object'
+            LIMIT 1
+        ) plan ON TRUE
         WHERE NOT servers.suspended
             AND servers.status IS NULL
             AND servers.destination_node_uuid IS NULL
@@ -1070,9 +1116,9 @@ async fn candidates(
                     AND server_upgrades.kind = 'keep_awake'
                     AND server_upgrades.ended IS NULL AND server_upgrades.until > NOW()
             )
-            AND servers.last_activity < NOW() - make_interval(mins => $1)
+            AND servers.last_activity < NOW() - make_interval(mins => COALESCE(plan.idle_days * 1440, $1))
             AND (server_limbo.failed IS NULL OR server_limbo.failed < NOW() - make_interval(hours => $2))
-            AND NOT ($3 AND EXISTS (
+            AND NOT ($3 AND plan.idle_days IS NULL AND EXISTS (
                 SELECT 1 FROM user_memberships
                 WHERE user_memberships.user_uuid = users.uuid
                     AND (user_memberships.plus_until > NOW()
@@ -1097,6 +1143,7 @@ async fn candidates(
                 node_uuid: row.try_get("node_uuid")?,
                 idle_minutes: row.try_get("idle_minutes")?,
                 stopped_minutes: row.try_get("stopped_minutes")?,
+                plan_idle_days: row.try_get("plan_idle_days")?,
             })
         })
         .collect()
@@ -1382,7 +1429,12 @@ pub async fn settle(state: &crate::State) -> Result<(), anyhow::Error> {
                 .get(&candidate.uuid)
                 .is_some_and(|usage| !matches!(usage.state, wings_api::ServerState::Offline));
 
-            match action(&limbo, candidate.idle_minutes, running) {
+            match action(
+                &limbo,
+                candidate.plan_idle_days,
+                candidate.idle_minutes,
+                running,
+            ) {
                 Action::Stop if stops > 0 => {
                     let result = match after_stop(candidate.stopped_minutes) {
                         Running::Wait => continue,
@@ -1931,7 +1983,9 @@ pub async fn restore(
     let cost = if admin || !tokens_enabled {
         0
     } else {
-        cost(&limbo, details.parked, now)
+        // plugged.host: the owner's central plan may set its own price
+        let plan = crate::central_plan::of_user(&state.database, server.owner.uuid).await?;
+        plan_cost(&limbo, plan.as_ref(), details.parked, now)
     };
 
     if server.limbo == Some(LimboState::Dormant) {
@@ -2070,13 +2124,18 @@ pub async fn view(
             .bind(server.uuid)
             .fetch_optional(state.database.read())
             .await?;
-    let tokens: Option<i64> = if tokens_enabled {
+    // plugged.host: with a central plan the owner's tokens are the central balance
+    let plan = crate::central_plan::of_user(&state.database, server.owner.uuid).await?;
+    let tokens: Option<i64> = if !tokens_enabled {
+        None
+    } else if let Some(user_plan) = crate::central_plan::of_user(&state.database, user.uuid).await?
+    {
+        Some(user_plan.whole_tokens())
+    } else {
         sqlx::query_scalar("SELECT tokens FROM users WHERE uuid = $1")
             .bind(user.uuid)
             .fetch_optional(state.database.write())
             .await?
-    } else {
-        None
     };
 
     let parked = server.limbo.is_some_and(LimboState::parked);
@@ -2109,7 +2168,12 @@ pub async fn view(
         cost: if admin || !tokens_enabled {
             0
         } else {
-            cost(&limbo, details.parked, chrono::Utc::now().naive_utc())
+            plan_cost(
+                &limbo,
+                plan.as_ref(),
+                details.parked,
+                chrono::Utc::now().naive_utc(),
+            )
         },
         tokens,
         home_available,
@@ -2162,11 +2226,31 @@ mod tests {
     fn running_servers_stop_and_stopped_ones_park() {
         let settings = AppSettingsLimbo::default();
 
-        assert_eq!(action(&settings, 48 * 60 - 1, true), Action::Nothing);
-        assert_eq!(action(&settings, 48 * 60, true), Action::Stop);
-        assert_eq!(action(&settings, 500 * 60, true), Action::Stop);
-        assert_eq!(action(&settings, 72 * 60 - 1, false), Action::Nothing);
-        assert_eq!(action(&settings, 72 * 60, false), Action::Park);
+        assert_eq!(action(&settings, None, 48 * 60 - 1, true), Action::Nothing);
+        assert_eq!(action(&settings, None, 48 * 60, true), Action::Stop);
+        assert_eq!(action(&settings, None, 500 * 60, true), Action::Stop);
+        assert_eq!(action(&settings, None, 72 * 60 - 1, false), Action::Nothing);
+        assert_eq!(action(&settings, None, 72 * 60, false), Action::Park);
+    }
+
+    #[test]
+    fn a_central_plan_sets_the_idle_days_and_parks_a_day_later() {
+        let settings = AppSettingsLimbo::default();
+        let day = 24 * 60;
+
+        assert_eq!(action(&settings, Some(1), day - 1, true), Action::Nothing);
+        assert_eq!(action(&settings, Some(1), day, true), Action::Stop);
+        assert_eq!(
+            action(&settings, Some(1), 2 * day - 1, false),
+            Action::Nothing
+        );
+        assert_eq!(action(&settings, Some(1), 2 * day, false), Action::Park);
+        assert_eq!(
+            action(&settings, Some(7), 7 * day - 1, true),
+            Action::Nothing
+        );
+        assert_eq!(action(&settings, Some(7), 8 * day, false), Action::Park);
+        assert_eq!(thresholds(&settings, Some(0)), (day, 2 * day));
     }
 
     #[test]
@@ -2232,6 +2316,27 @@ mod tests {
             ..Default::default()
         };
         assert_eq!(cost(&negative, Some(at(0)), at(1)), 0);
+
+        // plugged.host: a central plan's flat price, free at 0, the panel's own without one
+        let flat = |tokens: Option<i64>| {
+            crate::central_plan::CentralPlan::from_json(Some(&serde_json::json!({
+                "key": "max", "features": {"limbo_restore_tokens": tokens}
+            })))
+            .unwrap()
+        };
+        assert_eq!(
+            plan_cost(&settings, Some(&flat(Some(5))), Some(at(0)), at(100)),
+            5
+        );
+        assert_eq!(
+            plan_cost(&settings, Some(&flat(Some(0))), Some(at(0)), at(100)),
+            0
+        );
+        assert_eq!(
+            plan_cost(&settings, Some(&flat(None)), Some(at(0)), at(73)),
+            10
+        );
+        assert_eq!(plan_cost(&settings, None, Some(at(0)), at(1)), 5);
     }
 
     #[test]

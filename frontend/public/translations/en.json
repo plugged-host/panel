@@ -1049,7 +1049,8 @@
           "goalReady": "Enough for {name}",
           "openMembership": "Open the Membership page",
           "streak": "Today’s streak tokens are waiting",
-          "funds": "{amount} Funds"
+          "funds": "{amount} Funds",
+          "plan": "{name} plan"
         }
       },
       "notifications": {
@@ -1725,6 +1726,17 @@
         "get": "Get {name}",
         "notNow": "Not now"
       },
+      "centralPlan": {
+        "title": "Your plan: {name}",
+        "free": "Free has no end date.",
+        "renews": "Renews on {date}.",
+        "ends": "Ends on {date}. Automatic renewal is off.",
+        "pending": "Moves to {plan} on {date}.",
+        "tokens": "{count} tokens",
+        "explainer": "Your plan and tokens belong to your account and count for every service you sign in to with it.",
+        "managePlan": "Change plan",
+        "earnTokens": "Earn tokens"
+      },
       "holidaySale": {
         "defaultName": "Holiday sale",
         "percent": "{percent}%",
@@ -2298,6 +2310,10 @@
           },
           "freeTier": "Included with all plans",
           "getTier": "Get {name}",
+          "centralTier": {
+            "plus": "Pro",
+            "premium": "Max"
+          },
           "resources": "Resources",
           "resourcesDescription": "Pick a plan, or configure custom values.",
           "planSize": "{cpu}% CPU · {memory} MB Memory · {disk} MB Disk Space",
@@ -12600,9 +12616,11 @@
               "emptyHeading": "Nothing found",
               "empty": "Try a different search term, or clear the Minecraft version filter - not every author lists every version they support.",
               "externalHint": "This plugin is premium or hosted outside SpigotMC, so it cannot be installed from here. Open it on SpigotMC, or look for it on Modrinth.",
+              "planHint": "One-click installs come with the Pro plan and up. You can still upload plugins and mods in Files.",
               "badge": {
                 "installed": "Installed",
-                "external": "External download"
+                "external": "External download",
+                "plan": "Pro"
               },
               "button": {
                 "quickInstall": "1-Click Install",

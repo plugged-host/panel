@@ -1209,19 +1209,23 @@ async fn idle_stop_notification(
     server_uuid: uuid::Uuid,
     idle_minutes: i64,
 ) -> Result<(), anyhow::Error> {
-    let (settings, tokens_enabled, limbo_enabled, park_minutes) = {
+    let (settings, tokens_enabled, limbo_enabled, limbo) = {
         let settings = state.settings.get().await?;
         (
             settings.upgrades.clone(),
             settings.economy.tokens_enabled,
             settings.limbo.enabled,
-            settings.limbo.park_minutes as i64,
+            settings.limbo.clone(),
         )
     };
 
     let Some(server) = Server::by_uuid_optional(&state.database, server_uuid).await? else {
         return Ok(());
     };
+    // plugged.host: a central plan parks a day after its own idle days
+    let plan = crate::central_plan::of_user(&state.database, server.owner.uuid).await?;
+    let (_, park_minutes) =
+        crate::limbo::thresholds(&limbo, plan.map(|plan| plan.features.limbo_idle_days));
     let off_node =
         crate::limbo::can_park(server.backup_configuration(&state.database).await.as_ref());
 

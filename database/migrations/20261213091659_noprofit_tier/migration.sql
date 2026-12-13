@@ -1,0 +1,1 @@
+ALTER TABLE "user_noprofit_accounts" ADD COLUMN "tier" jsonb;

@@ -849,6 +849,8 @@ const baseTranslations = defineTranslations({
           streak: 'Today’s streak tokens are waiting',
           // plugged.host: the account's Funds on Zaleris (real money), shown once there are any
           funds: '{amount} Funds',
+          // plugged.host: the central service's plan (docs/features/central-plans.md)
+          plan: '{name} plan',
         },
       },
       // plugged.host: the notification inbox, the Pelican panel's bell (elements/notifications,
@@ -1556,6 +1558,19 @@ const baseTranslations = defineTranslations({
         get: 'Get {name}',
         notNow: 'Not now',
       },
+      // plugged.host: the central service's plan in place of the memberships and earning
+      // (elements/economy/CentralPlanCard.tsx, docs/features/central-plans.md)
+      centralPlan: {
+        title: 'Your plan: {name}',
+        free: 'Free has no end date.',
+        renews: 'Renews on {date}.',
+        ends: 'Ends on {date}. Automatic renewal is off.',
+        pending: 'Moves to {plan} on {date}.',
+        tokens: '{count} tokens',
+        explainer: 'Your plan and tokens belong to your account and count for every service you sign in to with it.',
+        managePlan: 'Change plan',
+        earnTokens: 'Earn tokens',
+      },
       // plugged.host: the sale's Holiday look (elements/economy/HolidaySale.tsx, docs/features/economy.md#sales)
       holidaySale: {
         defaultName: 'Holiday sale',
@@ -2155,6 +2170,8 @@ const baseTranslations = defineTranslations({
           },
           freeTier: 'Included with all plans',
           getTier: 'Get {name}',
+          // plugged.host: the central service's plans that open these locations (docs/features/central-plans.md)
+          centralTier: { plus: 'Pro', premium: 'Max' },
           resources: 'Resources',
           resourcesDescription: 'Pick a plan, or configure custom values.',
           planSize: '{cpu}% CPU · {memory} MB Memory · {disk} MB Disk Space',
@@ -13132,9 +13149,12 @@ const baseTranslations = defineTranslations({
                 'Try a different search term, or clear the Minecraft version filter - not every author lists every version they support.',
               externalHint:
                 'This plugin is premium or hosted outside SpigotMC, so it cannot be installed from here. Open it on SpigotMC, or look for it on Modrinth.',
+              // plugged.host: a central plan without one-click installs (docs/features/central-plans.md)
+              planHint: 'One-click installs come with the Pro plan and up. You can still upload plugins and mods in Files.',
               badge: {
                 installed: 'Installed',
                 external: 'External download',
+                plan: 'Pro',
               },
               button: {
                 quickInstall: '1-Click Install',

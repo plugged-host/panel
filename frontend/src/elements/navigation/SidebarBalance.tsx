@@ -23,6 +23,7 @@ export function balanceCardShown(balance: z.infer<typeof userBalanceSchema>): bo
     limit.disk > 0 ||
     balance.tokens !== null ||
     balance.credits !== null ||
+    balance.centralPlan !== null || // plugged.host
     (balance.funds ?? 0) !== 0
   );
 }
@@ -167,7 +168,7 @@ export default function SidebarBalance() {
         </Part>
       )}
 
-      {(pills.length > 0 || funds) && (
+      {(pills.length > 0 || funds || balance.centralPlan) && (
         <div className={classNames('theme-balance-pills', goal && 'theme-balance-pills-goal')}>
           {pills.map((pill) => (
             <Part
@@ -186,6 +187,20 @@ export default function SidebarBalance() {
               )}
             </Part>
           ))}
+
+          {/* plugged.host: the central service's plan (docs/features/central-plans.md) */}
+          {balance.centralPlan && (
+            <Part
+              to='/account/membership'
+              title={t('elements.sidebar.balance.openMembership', {})}
+              className='theme-balance-item'
+            >
+              <BalanceAmount
+                text={t('elements.sidebar.balance.plan', { name: balance.centralPlan.name })}
+                value={balance.centralPlan.name}
+              />
+            </Part>
+          )}
 
           {funds && (
             <div className='theme-balance-item'>

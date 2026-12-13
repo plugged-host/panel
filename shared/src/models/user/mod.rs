@@ -58,6 +58,8 @@ pub struct User {
     #[serde(default)]
     pub has_plusplus: bool, // plugged.host: shared/src/panel_access.rs
     #[serde(default)]
+    pub central_plan: bool, // plugged.host: shared/src/central_plan.rs
+    #[serde(default)]
     pub badge: Option<compact_str::CompactString>, // plugged.host: shared/src/badges.rs
 
     pub created: chrono::NaiveDateTime,
@@ -166,13 +168,19 @@ impl BaseModel for User {
                 compact_str::format_compact!("{prefix}panel_access_until"),
             ),
             (
-                // plugged.host: Plus bought or with the membership bundle (shared/src/membership_bundle.rs)
-                "EXISTS (SELECT 1 FROM user_memberships WHERE user_memberships.user_uuid = users.uuid AND (user_memberships.plus_until > NOW() OR user_memberships.bundle_plus_until > NOW())) OR EXISTS (SELECT 1 FROM user_noprofit_accounts WHERE user_noprofit_accounts.user_uuid = users.uuid AND user_noprofit_accounts.ultra AND user_noprofit_accounts.deleted IS NULL)",
+                // plugged.host: Plus bought or with the membership bundle (shared/src/membership_bundle.rs);
+                // a central plan (shared/src/central_plan.rs) answers instead while there is one
+                "COALESCE((SELECT (user_noprofit_accounts.tier->>'key') IN ('pro', 'max', 'ultra') FROM user_noprofit_accounts WHERE user_noprofit_accounts.user_uuid = users.uuid AND user_noprofit_accounts.deleted IS NULL AND jsonb_typeof(user_noprofit_accounts.tier) = 'object'), EXISTS (SELECT 1 FROM user_memberships WHERE user_memberships.user_uuid = users.uuid AND (user_memberships.plus_until > NOW() OR user_memberships.bundle_plus_until > NOW())) OR EXISTS (SELECT 1 FROM user_noprofit_accounts WHERE user_noprofit_accounts.user_uuid = users.uuid AND user_noprofit_accounts.ultra AND user_noprofit_accounts.deleted IS NULL))",
                 compact_str::format_compact!("{prefix}has_plus"),
             ),
             (
-                "EXISTS (SELECT 1 FROM user_memberships WHERE user_memberships.user_uuid = users.uuid AND user_memberships.plusplus_until > NOW()) OR EXISTS (SELECT 1 FROM user_noprofit_accounts WHERE user_noprofit_accounts.user_uuid = users.uuid AND user_noprofit_accounts.ultra AND user_noprofit_accounts.deleted IS NULL)",
+                "COALESCE((SELECT (user_noprofit_accounts.tier->>'key') IN ('max', 'ultra') FROM user_noprofit_accounts WHERE user_noprofit_accounts.user_uuid = users.uuid AND user_noprofit_accounts.deleted IS NULL AND jsonb_typeof(user_noprofit_accounts.tier) = 'object'), EXISTS (SELECT 1 FROM user_memberships WHERE user_memberships.user_uuid = users.uuid AND user_memberships.plusplus_until > NOW()) OR EXISTS (SELECT 1 FROM user_noprofit_accounts WHERE user_noprofit_accounts.user_uuid = users.uuid AND user_noprofit_accounts.ultra AND user_noprofit_accounts.deleted IS NULL))",
                 compact_str::format_compact!("{prefix}has_plusplus"),
+            ),
+            // plugged.host: the central service sells the plans (shared/src/central_plan.rs)
+            (
+                crate::central_plan::HAS_PLAN_SQL,
+                compact_str::format_compact!("{prefix}central_plan"),
             ),
             // plugged.host: the profile badge shown (shared/src/badges.rs)
             ("users.badge", compact_str::format_compact!("{prefix}badge")),
@@ -239,6 +247,8 @@ impl BaseModel for User {
             has_plus: row.try_get(compact_str::format_compact!("{prefix}has_plus").as_str())?, // plugged.host
             has_plusplus: row
                 .try_get(compact_str::format_compact!("{prefix}has_plusplus").as_str())?, // plugged.host
+            central_plan: row
+                .try_get(compact_str::format_compact!("{prefix}central_plan").as_str())?, // plugged.host
             badge: row.try_get(compact_str::format_compact!("{prefix}badge").as_str())?, // plugged.host
             created: row.try_get(compact_str::format_compact!("{prefix}created").as_str())?,
             extension_data: Self::map_extensions(prefix, row)?,

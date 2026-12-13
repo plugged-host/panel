@@ -1045,7 +1045,8 @@
           "goalReady": "Dá para o {name}",
           "openMembership": "Abrir a página Assinatura",
           "streak": "Os tokens da sequência de hoje estão esperando por você",
-          "funds": "{amount} em fundos"
+          "funds": "{amount} em fundos",
+          "plan": "Plano {name}"
         },
         "more": "More",
         "accountSettings": "Account settings",
@@ -1725,6 +1726,17 @@
         "get": "Obter o {name}",
         "notNow": "Agora não"
       },
+      "centralPlan": {
+        "title": "Seu plano: {name}",
+        "free": "O Free não tem data de término.",
+        "renews": "Renova em {date}.",
+        "ends": "Termina em {date}. A renovação automática está desligada.",
+        "pending": "Muda para {plan} em {date}.",
+        "tokens": "{count} tokens",
+        "explainer": "Seu plano e seus tokens pertencem à sua conta e valem em todos os serviços em que você entra com ela.",
+        "managePlan": "Mudar de plano",
+        "earnTokens": "Ganhar tokens"
+      },
       "holidaySale": {
         "defaultName": "Promoção de fim de ano",
         "percent": "{percent}%",
@@ -2299,6 +2311,10 @@
           },
           "freeTier": "Incluída em todos os planos",
           "getTier": "Obter o {name}",
+          "centralTier": {
+            "plus": "Pro",
+            "premium": "Max"
+          },
           "resources": "Recursos",
           "resourcesDescription": "Escolha um plano ou configure valores personalizados.",
           "planSize": "{cpu}% CPU · {memory} MB de memória · {disk} MB de disco",
@@ -6973,9 +6989,11 @@
               "emptyHeading": "Nada encontrado",
               "empty": "Tente outro termo de pesquisa ou limpe o filtro de versão do Minecraft - nem todo autor lista todas as versões que suporta.",
               "externalHint": "Este plugin é premium ou está hospedado fora do SpigotMC, então não pode ser instalado daqui. Abra-o no SpigotMC ou procure-o no Modrinth.",
+              "planHint": "A instalação com um clique vem a partir do plano Pro. Você ainda pode enviar plugins e mods em Arquivos.",
               "badge": {
                 "installed": "Instalado",
-                "external": "Download externo"
+                "external": "Download externo",
+                "plan": "Pro"
               },
               "button": {
                 "quickInstall": "Instalar com 1 clique",

@@ -30,6 +30,7 @@ pub mod cache;
 pub mod cap;
 pub mod captcha;
 pub mod censor;
+pub mod central_plan; // plugged.host
 pub mod crypt;
 pub mod database;
 pub mod dedicated; // plugged.host

@@ -27,6 +27,19 @@ fn may_chat(permissions: &PermissionManager, server: Option<&Server>) -> Result<
     Ok(())
 }
 
+/// plugged.host: a central plan without neo keeps the chat closed (neo still answers tickets,
+/// shared/src/central_plan.rs).
+async fn plan_allows(state: &shared::State, user: &User) -> Result<(), ApiResponse> {
+    if shared::neo::chat_allowed(state, user.uuid).await {
+        Ok(())
+    } else {
+        Err(
+            ApiResponse::error("your plan does not include the neo chat")
+                .with_status(axum::http::StatusCode::FORBIDDEN),
+        )
+    }
+}
+
 fn agent<'a>(
     state: &'a shared::State,
     user: &'a User,
@@ -157,6 +170,7 @@ mod get {
     ) -> ApiResponseResult {
         let server = server.as_deref();
         super::may_chat(&permissions, server)?;
+        super::plan_allows(&state, &user).await?; // plugged.host
 
         let agent = super::agent(&state, &user, server, &permissions, *ip);
         let conversation = agent.conversation().await?;
@@ -351,6 +365,7 @@ mod step {
             server: Option<GetServer>,
         ) -> ApiResponseResult {
             super::super::may_chat(&permissions, server.as_deref())?;
+            super::super::plan_allows(&state, &user).await?; // plugged.host
 
             let state = state.0;
             let ip = ip.0;
@@ -482,6 +497,7 @@ mod decide {
         message: Option<uuid::Uuid>,
     ) -> ApiResponseResult {
         super::may_chat(permissions, server)?;
+        super::plan_allows(state, user).await?; // plugged.host
 
         let agent = super::agent(state, user, server, permissions, ip);
         let mut conversation = agent.conversation().await?;

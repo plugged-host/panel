@@ -487,11 +487,18 @@ pub async fn create(
         return Err(TicketError::Forbidden);
     }
 
+    // a central plan with ticket priority opens its tickets at high priority
+    // (docs/features/central-plans.md)
+    let priority = match crate::central_plan::of_user(&state.database, user.uuid).await? {
+        Some(plan) if plan.features.ticket_priority => HIGH,
+        _ => NORMAL,
+    };
+
     let mut transaction = state.database.write().begin().await?;
     let ticket_uuid = sqlx::query_scalar::<_, uuid::Uuid>(
         "INSERT INTO tickets (user_uuid, server_uuid, subject, category, bug_steps, bug_expected,
-            bug_actual, bug_environment)
-        VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING uuid",
+            bug_actual, bug_environment, priority)
+        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) RETURNING uuid",
     )
     .bind(user.uuid)
     .bind(request.server_uuid)
@@ -525,6 +532,7 @@ pub async fn create(
             .map(str::trim)
             .filter(|v| !v.is_empty()),
     )
+    .bind(priority)
     .fetch_one(&mut *transaction)
     .await?;
     sqlx::query(
@@ -756,6 +764,7 @@ pub async fn admin_list(
             AND ($4::uuid IS NULL OR tickets.assigned_to = $4)
         ORDER BY
             CASE WHEN tickets.status = 'open' THEN 0 WHEN tickets.status = 'waiting' THEN 1 ELSE 2 END,
+            CASE WHEN tickets.priority = 'high' THEN 0 WHEN tickets.priority = 'normal' THEN 1 ELSE 2 END,
             tickets.updated DESC
         LIMIT $5 OFFSET $6"
     )))

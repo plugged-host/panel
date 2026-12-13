@@ -1045,7 +1045,8 @@
           "goalReady": "Хватает на {name}",
           "openMembership": "Открыть страницу «Подписка»",
           "streak": "Сегодняшние токены за серию ждут вас",
-          "funds": "{amount} средств"
+          "funds": "{amount} средств",
+          "plan": "План {name}"
         },
         "more": "More",
         "accountSettings": "Account settings",
@@ -1725,6 +1726,17 @@
         "get": "Получить {name}",
         "notNow": "Не сейчас"
       },
+      "centralPlan": {
+        "title": "Ваш план: {name}",
+        "free": "У Free нет даты окончания.",
+        "renews": "Продлится {date}.",
+        "ends": "Закончится {date}. Автопродление выключено.",
+        "pending": "Перейдёт на {plan} {date}.",
+        "tokens": "Токены: {count}",
+        "explainer": "План и токены принадлежат вашему аккаунту и действуют во всех сервисах, в которые вы входите с ним.",
+        "managePlan": "Сменить план",
+        "earnTokens": "Заработать токены"
+      },
       "holidaySale": {
         "defaultName": "Праздничная распродажа",
         "percent": "{percent}%",
@@ -2299,6 +2311,10 @@
           },
           "freeTier": "Входит во все тарифы",
           "getTier": "Получить {name}",
+          "centralTier": {
+            "plus": "Pro",
+            "premium": "Max"
+          },
           "resources": "Ресурсы",
           "resourcesDescription": "Выберите тариф или задайте свои значения.",
           "planSize": "{cpu}% CPU · {memory} MB памяти · {disk} MB на диске",
@@ -6973,9 +6989,11 @@
               "emptyHeading": "Ничего не найдено",
               "empty": "Попробуйте другой запрос или сбросьте фильтр версии Minecraft — не все авторы указывают все поддерживаемые версии.",
               "externalHint": "Этот плагин платный или размещён вне SpigotMC, поэтому его нельзя установить отсюда. Откройте его на SpigotMC или поищите на Modrinth.",
+              "planHint": "Установка в один клик доступна с плана Pro. Плагины и моды по-прежнему можно загрузить в «Файлах».",
               "badge": {
                 "installed": "Установлено",
-                "external": "Внешняя загрузка"
+                "external": "Внешняя загрузка",
+                "plan": "Pro"
               },
               "button": {
                 "quickInstall": "Установить в 1 клик",

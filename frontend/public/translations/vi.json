@@ -1045,7 +1045,8 @@
           "goalReady": "Đủ để có {name}",
           "openMembership": "Mở trang Hội Viên",
           "streak": "Token chuỗi hôm nay đang chờ bạn",
-          "funds": "Số dư {amount}"
+          "funds": "Số dư {amount}",
+          "plan": "Gói {name}"
         },
         "more": "More",
         "accountSettings": "Account settings",
@@ -1725,6 +1726,17 @@
         "get": "Nhận {name}",
         "notNow": "Để sau"
       },
+      "centralPlan": {
+        "title": "Gói của bạn: {name}",
+        "free": "Gói Free không có ngày hết hạn.",
+        "renews": "Gia hạn vào {date}.",
+        "ends": "Kết thúc vào {date}. Tự động gia hạn đang tắt.",
+        "pending": "Chuyển sang {plan} vào {date}.",
+        "tokens": "{count} token",
+        "explainer": "Gói và token thuộc về tài khoản của bạn và dùng được ở mọi dịch vụ bạn đăng nhập bằng tài khoản đó.",
+        "managePlan": "Đổi gói",
+        "earnTokens": "Kiếm token"
+      },
       "holidaySale": {
         "defaultName": "Khuyến mãi mùa lễ",
         "percent": "{percent}%",
@@ -2299,6 +2311,10 @@
           },
           "freeTier": "Có trong mọi gói",
           "getTier": "Nhận {name}",
+          "centralTier": {
+            "plus": "Pro",
+            "premium": "Max"
+          },
           "resources": "Tài Nguyên",
           "resourcesDescription": "Chọn một gói, hoặc tự cấu hình giá trị.",
           "planSize": "{cpu}% CPU · {memory} MB Bộ Nhớ · {disk} MB Ổ Đĩa",
@@ -12540,9 +12556,11 @@
               "emptyHeading": "Không tìm thấy gì",
               "empty": "Hãy thử từ khóa tìm kiếm khác, hoặc bỏ bộ lọc phiên bản Minecraft - không phải tác giả nào cũng liệt kê mọi phiên bản họ hỗ trợ.",
               "externalHint": "Plugin này là bản trả phí hoặc được lưu trữ bên ngoài SpigotMC, nên không thể cài từ đây. Hãy mở nó trên SpigotMC, hoặc tìm trên Modrinth.",
+              "planHint": "Cài đặt một chạm có từ gói Pro trở lên. Bạn vẫn có thể tải plugin và mod lên trong Tệp.",
               "badge": {
                 "installed": "Đã Cài Đặt",
-                "external": "Tải xuống bên ngoài"
+                "external": "Tải xuống bên ngoài",
+                "plan": "Pro"
               },
               "button": {
                 "quickInstall": "Cài Đặt 1 Chạm",

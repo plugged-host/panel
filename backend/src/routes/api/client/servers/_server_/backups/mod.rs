@@ -354,7 +354,9 @@ mod post {
         };
 
         let backups = ServerBackup::count_by_server_uuid(&state.database, server.uuid).await?;
-        if backups >= server.backup_limit as i64 {
+        // plugged.host: a central plan sets the count (docs/features/central-plans.md)
+        let backup_limit = shared::central_plan::backup_limit(&state.database, &server).await?;
+        if backups >= backup_limit {
             let outcome = match ServerBackup::evict_for_create(
                 &state,
                 server.uuid,
@@ -375,7 +377,7 @@ mod post {
                 }
             };
 
-            if backups - outcome.evicted as i64 >= server.backup_limit as i64 {
+            if backups - outcome.evicted as i64 >= backup_limit {
                 return if outcome.failed > 0 {
                     ApiResponse::error("failed to delete old backups to make room for a new one")
                         .with_status(StatusCode::INTERNAL_SERVER_ERROR)

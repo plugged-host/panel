@@ -1045,7 +1045,8 @@
           "goalReady": "Genug für {name}",
           "openMembership": "Mitgliedschaftsseite öffnen",
           "streak": "Deine Serien-Tokens für heute warten",
-          "funds": "{amount} Guthaben"
+          "funds": "{amount} Guthaben",
+          "plan": "{name}-Plan"
         },
         "more": "Mehr",
         "accountSettings": "Kontoeinstellungen",
@@ -1725,6 +1726,17 @@
         "get": "{name} holen",
         "notNow": "Nicht jetzt"
       },
+      "centralPlan": {
+        "title": "Dein Plan: {name}",
+        "free": "Free hat kein Enddatum.",
+        "renews": "Verlängert sich am {date}.",
+        "ends": "Endet am {date}. Die automatische Verlängerung ist aus.",
+        "pending": "Wechselt am {date} zu {plan}.",
+        "tokens": "{count} Tokens",
+        "explainer": "Dein Plan und deine Tokens gehören zu deinem Konto und gelten für jeden Dienst, bei dem du dich damit anmeldest.",
+        "managePlan": "Plan ändern",
+        "earnTokens": "Tokens verdienen"
+      },
       "holidaySale": {
         "defaultName": "Weihnachtsaktion",
         "percent": "{percent} %",
@@ -2298,6 +2310,10 @@
           },
           "freeTier": "In jedem Paket enthalten",
           "getTier": "{name} holen",
+          "centralTier": {
+            "plus": "Pro",
+            "premium": "Max"
+          },
           "resources": "Ressourcen",
           "resourcesDescription": "Wähle ein Paket oder konfiguriere eigene Werte.",
           "planSize": "{cpu}% CPU · {memory} MB RAM · {disk} MB Speicherplatz",
@@ -12606,9 +12622,11 @@
               "emptyHeading": "Nichts gefunden",
               "empty": "Versuche einen anderen Suchbegriff oder entferne den Minecraft Version Filter - nicht jeder Autor listet alle unterstützten Versionen.",
               "externalHint": "Dieses Plugin ist kostenpflichtig oder wird außerhalb von SpigotMC gehostet und kann deshalb nicht von hier installiert werden. Öffne es auf SpigotMC oder suche es auf Modrinth.",
+              "planHint": "1-Klick-Installationen gibt es ab dem Pro-Plan. Plugins und Mods kannst du weiterhin unter Dateien hochladen.",
               "badge": {
                 "installed": "Installiert",
-                "external": "Externer Download"
+                "external": "Externer Download",
+                "plan": "Pro"
               },
               "button": {
                 "quickInstall": "1-Klick-Installation",

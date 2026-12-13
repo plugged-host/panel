@@ -67,6 +67,32 @@ export const userStoreSchema = z.object({
   discount: saleSchema.nullable(),
 });
 
+// plugged.host: the account's plan on the central service, while it sells them; replaces the
+// memberships and the token balance here (shared/src/central_plan.rs, docs/features/central-plans.md)
+export const centralPlanSchema = z.object({
+  key: z.enum(['free', 'pro', 'max', 'ultra']),
+  name: z.string(),
+  until: z.coerce.date().nullable(),
+  autoRenew: z.boolean(),
+  pending: z.string().nullable(),
+  // hundredths of a token
+  tokens: z.number(),
+  features: z.object({
+    burstCores: z.number(),
+    queuePriority: z.number(),
+    level: z.number(),
+    neo: z.boolean(),
+    pluginInstalls: z.boolean(),
+    backupsPerServer: z.number(),
+    limboIdleDays: z.number(),
+    limboRestoreTokens: z.number().nullable(),
+    storeDiscount: z.number(),
+    ticketPriority: z.boolean(),
+  }),
+  plansUrl: z.string(),
+  tokensUrl: z.string(),
+});
+
 export const economyPaySchema = z.enum(['tokens', 'credits']);
 
 // plugged.host: one of the two memberships, as routes name them (shared/src/economy.rs MembershipKind)
@@ -136,6 +162,7 @@ export const userEconomySchema = z.object({
   // Plus that comes with the other panel's second membership, while it runs, and that membership's name
   bundlePlusUntil: z.coerce.date().nullable(),
   bundleSourceName: z.string(),
+  centralPlan: centralPlanSchema.nullable().default(null), // plugged.host
 });
 
 export const earnProviderSchema = z.enum([
@@ -293,4 +320,6 @@ export const userBalanceSchema = z.object({
     .default(null),
   // plugged.host: the account's Funds on noprofit.space (real money, euro cents); null without it
   funds: z.number().nullable().default(null),
+  // plugged.host: the central service's plan, while it sells them
+  centralPlan: centralPlanSchema.nullable().default(null),
 });

@@ -103,6 +103,25 @@ pub fn require_any(server: &Server) -> Result<(), crate::response::ApiResponse> 
     }
 }
 
+/// Refuses one-click installs (content, modpacks, updates) when the owner's central plan does not
+/// include them (docs/features/central-plans.md). Without a central plan nothing changes.
+pub async fn require_installs(
+    state: &crate::State,
+    server: &Server,
+) -> Result<(), crate::response::ApiResponse> {
+    let plan = crate::central_plan::of_user(&state.database, server.owner.uuid)
+        .await
+        .map_err(|err| crate::response::ApiResponse::from(anyhow::Error::from(err)))?;
+    if plan.is_some_and(|plan| !plan.features.plugin_installs) {
+        return Err(crate::response::ApiResponse::error(
+            "your plan does not include one-click installs",
+        )
+        .with_status(axum::http::StatusCode::FORBIDDEN));
+    }
+
+    Ok(())
+}
+
 fn not_minecraft() -> crate::response::ApiResponse {
     crate::response::ApiResponse::error("this server does not run minecraft")
         .with_status(axum::http::StatusCode::NOT_FOUND)

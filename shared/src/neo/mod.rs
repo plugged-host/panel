@@ -170,6 +170,15 @@ pub async fn plan(
     settings: &crate::settings::AppSettings,
     user_uuid: uuid::Uuid,
 ) -> NeoPlan {
+    // plugged.host: a central plan decides on its own, whatever the panel's memberships say
+    // (crate::central_plan)
+    if let Ok(Some(central)) = crate::central_plan::of_user(&state.database, user_uuid).await {
+        return match central.features.level {
+            level if level >= 2 => NeoPlan::Plusplus,
+            1 => NeoPlan::Plus,
+            _ => NeoPlan::Free,
+        };
+    }
     if !settings.economy.membership_enabled {
         return NeoPlan::Free;
     }
@@ -184,6 +193,15 @@ pub async fn plan(
             tracing::warn!("failed to read a membership for neo: {err:#}");
             NeoPlan::Free
         }
+    }
+}
+
+/// plugged.host: whether the account may use the chat: always without a central plan, else when
+/// its plan includes neo (neo still answers tickets either way, crate::central_plan).
+pub async fn chat_allowed(state: &crate::State, user_uuid: uuid::Uuid) -> bool {
+    match crate::central_plan::of_user(&state.database, user_uuid).await {
+        Ok(Some(central)) => central.features.neo,
+        _ => true,
     }
 }
 
