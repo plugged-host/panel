@@ -648,6 +648,39 @@ pub async fn transactions(
         .collect()
 }
 
+/// plugged.host: the whole tokens the account can spend: the central service's with a central
+/// plan (crate::central_plan), else the panel's own; 0 for an unknown account. `lock` takes the
+/// user row FOR UPDATE, for a check right before a purchase in the same transaction.
+pub async fn token_balance<'e, E: sqlx::PgExecutor<'e>>(
+    executor: E,
+    user_uuid: uuid::Uuid,
+    lock: bool,
+) -> Result<i64, sqlx::Error> {
+    let row = sqlx::query(sqlx::AssertSqlSafe(format!(
+        "SELECT users.tokens, user_noprofit_accounts.tier
+        FROM users
+        LEFT JOIN user_noprofit_accounts ON user_noprofit_accounts.user_uuid = users.uuid
+            AND user_noprofit_accounts.deleted IS NULL
+        WHERE users.uuid = $1{}",
+        if lock { " FOR UPDATE OF users" } else { "" }
+    )))
+    .bind(user_uuid)
+    .fetch_optional(executor)
+    .await?;
+
+    let Some(row) = row else {
+        return Ok(0);
+    };
+    let central = crate::central_plan::CentralPlan::from_json(
+        row.try_get::<Option<serde_json::Value>, _>("tier")?
+            .as_ref(),
+    );
+    match central {
+        Some(central) => Ok(central.whole_tokens()),
+        None => row.try_get("tokens"),
+    }
+}
+
 /// The account's balances: `(credits, tokens, tokens earned)`, credits being the panel's own.
 async fn balances(
     database: &crate::database::Database,

@@ -177,11 +177,8 @@ async fn answer(
     };
 
     let locale = config.locale();
-    let tokens: i64 = sqlx::query_scalar("SELECT tokens FROM users WHERE uuid = $1")
-        .bind(user_uuid)
-        .fetch_optional(state.database.read())
-        .await?
-        .unwrap_or(0);
+    // plugged.host: the central service's tokens with a central plan (crate::central_plan)
+    let tokens = crate::economy::token_balance(state.database.read(), user_uuid, false).await?;
 
     let mut fields = vec![json!({
         "name": config.say("tokens.balance", &[]),

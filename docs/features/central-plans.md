@@ -36,6 +36,7 @@ drops in level settles the account like an ended membership (servers on locked l
 | Burst cores | `burst_cores` |
 | Start queue | `queue_priority` places the account's servers; a waiting server's page says how many places the next plan would skip, else that the plan puts it ahead |
 | Token balance and spending | Spent and refunded through the central service (`/v1/internal/calagopus/tokens/{spend,refund}`), inside the panel's transaction; a ledger row is still written here |
+| Balance checks (subdomain deposits, server upgrades, neo, rux) | `economy::token_balance`: the central service's tokens with a central plan, else the panel's own |
 | Earning, mining, buying, gifting and renewing memberships | Refused (409) for that account; the Membership page sends the account to the central service's plans page, the Tokens page to its tokens page |
 | Panel access fee | Not charged |
 | neo chat | Only with `neo` (neo still answers tickets); `level` picks neo's Plus or Premium models and limits, and the central service gives Ultra half again Max's limits |

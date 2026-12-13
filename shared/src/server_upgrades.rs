@@ -549,11 +549,8 @@ pub async fn view(
 ) -> Result<ApiUpgrades, anyhow::Error> {
     let (settings, tokens_enabled, limbo_enabled) = offered(state).await?;
     let purchases = running(&state.database, server.uuid).await?;
-    let balance: i64 = sqlx::query_scalar("SELECT tokens FROM users WHERE uuid = $1")
-        .bind(viewer.uuid)
-        .fetch_optional(state.database.read())
-        .await?
-        .unwrap_or(0);
+    // plugged.host: the central service's tokens with a central plan (crate::central_plan)
+    let balance = crate::economy::token_balance(state.database.read(), viewer.uuid, false).await?;
     let away = server.limbo.is_some_and(|limbo| limbo.away());
 
     let mut offers = Vec::new();
@@ -749,10 +746,8 @@ pub async fn buy(
         .bind(server.uuid)
         .execute(&mut *transaction)
         .await?;
-    let balance: i64 = sqlx::query_scalar("SELECT tokens FROM users WHERE uuid = $1 FOR UPDATE")
-        .bind(buyer.uuid)
-        .fetch_one(&mut *transaction)
-        .await?;
+    // plugged.host: the central service's tokens with a central plan (crate::central_plan)
+    let balance = crate::economy::token_balance(&mut *transaction, buyer.uuid, true).await?;
     if balance < price {
         return Err(UpgradeError::Short {
             cost: price,

@@ -583,10 +583,8 @@ pub async fn overview(
     };
 
     let balance = if tokens_enabled && server.owner.uuid == viewer_uuid {
-        sqlx::query_scalar::<_, i64>("SELECT tokens FROM users WHERE uuid = $1")
-            .bind(server.owner.uuid)
-            .fetch_optional(state.database.read())
-            .await?
+        // plugged.host: the central service's tokens with a central plan (crate::central_plan)
+        Some(crate::economy::token_balance(state.database.read(), server.owner.uuid, false).await?)
     } else {
         None
     };
@@ -906,10 +904,8 @@ pub async fn create(
         .await?
         .is_none()
     {
-        let balance: i64 = sqlx::query_scalar("SELECT tokens FROM users WHERE uuid = $1")
-            .bind(server.owner.uuid)
-            .fetch_one(&mut *transaction)
-            .await?;
+        let balance =
+            crate::economy::token_balance(&mut *transaction, server.owner.uuid, false).await?;
 
         return Err(SubdomainError::Tokens { cost, balance });
     }

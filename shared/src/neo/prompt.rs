@@ -551,10 +551,10 @@ async fn account_state(
     };
 
     let tokens = if economy.tokens_enabled {
-        match sqlx::query_scalar::<_, i64>("SELECT tokens FROM users WHERE uuid = $1")
-            .bind(user.uuid)
-            .fetch_optional(state.database.read())
+        // plugged.host: the central service's tokens with a central plan (crate::central_plan)
+        match crate::economy::token_balance(state.database.read(), user.uuid, false)
             .await
+            .map(Some)
         {
             Ok(tokens) => tokens,
             Err(err) => {
