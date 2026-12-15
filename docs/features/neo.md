@@ -365,8 +365,9 @@ top-left corner (double-click resets); its size and whether it is open are remem
   waiting for approval as a card with its risk, its preview ("Show change"), Approve and Decline,
   and "Approve all (n)" when more than one waits. Notices are worded from their codes, with "Try
   again" on the last one while the chat is `error`, `limited` or `unlinked` (not after `refused`).
-- **The foot** has the model picker (only with two models or more, in the order noprofit.space
-  sends them, with "Featured" on the ones it features: each with its description, its
+- **The foot** has the model picker (even for one model, in the order noprofit.space
+  sends them. A saved pick that is no longer available leaves nothing checked so the person can
+  select the default. Models appear with "Featured" on the ones it features: each with its description, its
   usage multiplier, its own limit, the membership it needs; a locked one leads to the membership
   page when memberships are sold), the usage bars of the windows that apply (the shared windows,
   or only the picked model's own in limits by model), images waiting to be sent (picked, pasted or

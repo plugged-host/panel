@@ -61,9 +61,10 @@ export function orderedWindows(limits: Record<string, NeoWindow>): [string, NeoW
   return Object.entries(limits).sort(([a], [b]) => order(a) - order(b) || a.localeCompare(b));
 }
 
-/** The model the chat uses: the person's pick while they may use it, else the default. */
+/** Only an empty preference uses the default. A stale pick must leave the default selectable. */
 export function currentModel(usage: NeoUsage, picked: string | null): string | null {
-  return usage.models.some((model) => model.allowed && model.key === picked) ? picked : usage.defaultModel;
+  if (!picked) return usage.defaultModel;
+  return usage.models.some((model) => model.allowed && model.key === picked) ? picked : null;
 }
 
 function ModelPicker({ usage, info, disabled }: { usage: NeoUsage; info: Info; disabled: boolean }) {
@@ -274,7 +275,7 @@ export default function NeoComposer({ place, info, chat }: { place: NeoPlace; in
   };
 
   const flash = chat.flash ? (chat.flash.message ?? text.notice(chat.flash.code, chat.flash.params)) : null;
-  const showTools = usage.data && (usage.data.models.length > 1 || usage.data.limits || usage.data.mode === 'models');
+  const showTools = usage.data && (usage.data.models.length > 0 || usage.data.limits || usage.data.mode === 'models');
 
   return (
     <div className='theme-neo-foot'>
@@ -287,7 +288,7 @@ export default function NeoComposer({ place, info, chat }: { place: NeoPlace; in
 
       {usage.data && showTools && (
         <div className='theme-neo-tools'>
-          {usage.data.models.length > 1 && <ModelPicker usage={usage.data} info={info} disabled={chat.working} />}
+          {usage.data.models.length > 0 && <ModelPicker usage={usage.data} info={info} disabled={chat.working} />}
           <Meter usage={usage.data} info={info} />
         </div>
       )}
