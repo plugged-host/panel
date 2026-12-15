@@ -10,6 +10,7 @@ mod account;
 mod backups;
 pub mod console;
 mod files;
+mod guide;
 mod mclogs;
 mod minecraft;
 mod servers;
@@ -286,6 +287,7 @@ static TOOLS: LazyLock<Vec<Box<dyn Tool>>> = LazyLock::new(|| {
         // the account chat, and everywhere
         Box::new(servers::ListServersTool),
         Box::new(mclogs::ReadMclogsTool),
+        Box::new(guide::HostGuide),
         Box::new(account::AccountOverviewTool),
         Box::new(account::ListCreateOptionsTool),
         Box::new(account::CreateServerTool),
@@ -448,6 +450,7 @@ mod tests {
                 "delete_backup",
                 "list_servers",
                 "read_mclogs",
+                "host_guide",
                 "account_overview",
                 "list_create_options",
                 "create_server",

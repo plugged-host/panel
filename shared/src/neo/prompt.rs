@@ -27,9 +27,8 @@ use std::{fmt::Write as _, sync::LazyLock};
 /// How noprofit.space is named, only ever while it is connected.
 const NOPROFIT_NAME: &str = "Zaleris";
 
-/// Where its Terms and Privacy Policy are (the site keeps the noprofit.space address until the
-/// move to zaleris.com).
-const NOPROFIT_SITE: &str = "noprofit.space";
+/// Where its Terms and Privacy Policy are.
+const NOPROFIT_SITE: &str = "zaleris.com";
 
 /// The longest server or Discord name quoted in a prompt, in characters.
 const MAX_NAME: usize = 100;
@@ -215,6 +214,7 @@ pub struct KnowledgeFacts {
     /// Where the Resource Store's steps reach their full price for this account (its noprofit.space
     /// plan's `max_*`), when known.
     pub account_limits: Option<Resources>,
+    pub central: Option<crate::central_plan::CentralPlan>,
     pub devboxes: DevboxFacts,
     /// plugged.host: the desktop app, while its installer is offered.
     pub desktop_app: Option<DesktopAppFacts>,
@@ -258,6 +258,7 @@ impl KnowledgeFacts {
             fivem: false,
             earn: Vec::new(),
             account_limits: None,
+            central: None,
             devboxes: DevboxFacts::default(),
             desktop_app: None,
             paid: None,
@@ -459,6 +460,10 @@ async fn gather(state: &crate::State, user: Option<&User>) -> KnowledgeFacts {
     if let (Some(_), Some(user)) = (&facts.accounts, user) {
         match crate::noprofit::Link::by_user_uuid(&state.database, user.uuid).await {
             Ok(link) => {
+                let link = link.filter(|link| link.deleted.is_none());
+                facts.central = link.as_ref().and_then(|link| {
+                    crate::central_plan::CentralPlan::from_json(link.tier.as_ref())
+                });
                 facts.account_limits = link
                     .and_then(|link| link.plan)
                     .and_then(|plan| plan_limits(&plan));
@@ -591,7 +596,7 @@ pub async fn discord(state: &crate::State, user: Option<&User>, discord_name: &s
 
 /// neo on Discord's system prompt for one conversation.
 pub async fn discord_chat(state: &crate::State, chat: &DiscordChat<'_>) -> String {
-    let knowledge = gather(state, chat.user).await;
+    let knowledge = gather(state, chat.user.filter(|_| chat.direct && chat.linked)).await;
     let unlinked_percent = knowledge.neo.discord_unlinked_percent;
 
     discord_text(&DiscordTextFacts {
@@ -1167,7 +1172,7 @@ pub fn knowledge_text(facts: &KnowledgeFacts) -> String {
     let economy = &facts.economy;
     let credits = economy.credits_enabled;
     let tokens = economy.tokens_enabled;
-    let memberships = economy.membership_enabled;
+    let memberships = economy.membership_enabled && facts.central.is_none();
     let plus = economy.plus_name.trim();
     let plusplus = economy.plusplus_name.trim();
     let noprofit = facts.accounts.as_ref();
@@ -1181,6 +1186,72 @@ pub fn knowledge_text(facts: &KnowledgeFacts) -> String {
         out,
         "What {app} is and how it works (answer from this; if something is not covered, say you are not sure and point to support):"
     );
+
+    heading(&mut out, "How to answer host questions");
+    item(
+        &mut out,
+        "Use current panel results for availability, permissions, balances and prices. Separate a general rule from what you verified for this person. Never invent a deadline, outage, region, refund or recovery. A missing control can mean the viewer lacks permission. Check whose server it is before applying account benefits.",
+    );
+    item(
+        &mut out,
+        "For a problem, identify the last successful step, the exact error and what changed. Use available read tools first. Ask only for missing evidence, with secrets removed. Give the shortest working path through the panel, what success looks like and one fallback. For a handoff include the server identifier, time with timezone, error and checks already tried, only in private.",
+    );
+    item(
+        &mut out,
+        "Server Settings shows the identifier and node in Server Information, SFTP details with files.sftp, and Behaviour for timezone and automatic power settings. Startup is a separate page. Notifications in the sidebar can explain background jobs and address changes. Never ask for a password, key or session cookie.",
+    );
+    item(
+        &mut out,
+        "Distinguish a request blocked before launch from a process that starts and exits. A pending action is not a successful start. Once launched, use the first relevant error from that attempt. If running but unreachable, compare the current Network allocation with the listening port and the address players entered before editing files.",
+    );
+    if creating {
+        item(
+            &mut out,
+            "For creation failures distinguish account standing, permission, remaining allowance, location access and actual capacity. An abuse strike counts against the owner. A restriction on new free servers is separate from a suspension of one server. Use the displayed reason and end date. Never suggest bypassing a restriction.",
+        );
+    }
+    if let Some(np) = noprofit {
+        if let Some(plan) = &facts.central {
+            let links = crate::economy::ApiCentralPlan::of(plan.clone(), &np.url);
+            let f = &plan.features;
+            let _ = writeln!(
+                out,
+                "This account uses {} plan {}. Manage Free, Pro, Max and Ultra at {} and earn or check tokens at {}. This replaces local memberships, local token earning and the panel access fee. A server size is separate from the account plan. Apply these benefits only to this account's eligible servers. Base backup slots per server: {} plus extra slots. Existing backups survive a lower limit, but new ones need room. neo chat enabled: {}. Ticket support remains available.",
+                np.name,
+                plan.key,
+                links.plans_url,
+                links.tokens_url,
+                crate::central_plan::plan_backups(plan, 0),
+                f.neo
+            );
+            if facts.minecraft {
+                let _ = writeln!(
+                    out,
+                    "One-click Minecraft installs enabled: {}.",
+                    f.plugin_installs
+                );
+            }
+            if facts.queue.enabled {
+                let _ = writeln!(
+                    out,
+                    "Start queue priority: {}. Priority affects order, never guarantees a start time.",
+                    f.queue_priority.clamp(0, 9)
+                );
+            }
+            if facts.plus_locations || facts.premium_locations {
+                let _ = writeln!(
+                    out,
+                    "Location access level: {}. Pro opens level 1, Max opens level 2. Check current availability separately.",
+                    f.level
+                );
+            }
+        } else {
+            item(
+                &mut out,
+                "If Membership or Tokens redirects to the accounts service, its plans and token history take precedence over local offers below. Without a verified account, do not assume which applies.",
+            );
+        }
+    }
 
     // Accounts and support
     heading(&mut out, "Accounts and support");
@@ -1585,7 +1656,7 @@ pub fn knowledge_text(facts: &KnowledgeFacts) -> String {
         }
         item(&mut out, &sentence);
     }
-    if tokens {
+    if tokens && facts.central.is_none() {
         let mut uses = Vec::new();
         if memberships {
             uses.push(format!(
@@ -1970,6 +2041,13 @@ pub fn knowledge_text(facts: &KnowledgeFacts) -> String {
     }
     if facts.limbo.enabled {
         let limbo = &facts.limbo;
+        let (stop, park) = crate::limbo::thresholds(
+            limbo,
+            facts
+                .central
+                .as_ref()
+                .map(|plan| plan.features.limbo_idle_days),
+        );
         let spared = if limbo.exempt_members && memberships {
             "; servers of accounts with a membership are spared"
         } else {
@@ -1982,7 +2060,20 @@ pub fn knowledge_text(facts: &KnowledgeFacts) -> String {
                 "for free".to_string()
             }
         };
-        let cost = if tokens && (limbo.cost_early > 0 || limbo.cost_late > 0) {
+        let flat = facts
+            .central
+            .as_ref()
+            .and_then(|plan| plan.features.limbo_restore_tokens);
+        let cost = if let Some(flat) = flat.filter(|_| tokens) {
+            format!(
+                " {}",
+                if flat <= 0 {
+                    "for free".into()
+                } else {
+                    format!("for {}", count(flat, "token"))
+                }
+            )
+        } else if tokens && (limbo.cost_early > 0 || limbo.cost_late > 0) {
             if limbo.cost_window_hours > 0 {
                 format!(
                     " {} within {} of parking, {} after that",
@@ -1999,18 +2090,25 @@ pub fn knowledge_text(facts: &KnowledgeFacts) -> String {
         let text = if facts.limbo_off_node {
             format!(
                 "Servers nobody uses (no power action, console command, file change, SFTP login or setting by a person) are stopped after {} and parked after {}: backed up off their node and removed from it until their owner restores them{spared}. A parked server's pages show its restore page, where the owner restores it{cost}. It goes back to its own node, with its old address, when that node has room; otherwise the owner picks a location and the address changes.",
-                minutes(limbo.stop_minutes as i64),
-                minutes(limbo.park_minutes as i64)
+                minutes(stop),
+                minutes(park)
             )
         } else {
             // no storage off the nodes: parked in place, suspended on their node (limbo.rs)
             format!(
                 "Servers nobody uses (no power action, console command, file change, SFTP login or setting by a person) are stopped after {} and parked after {}: they stay on their node with all their files and their address, but are locked (suspended) so nothing can start them until their owner restores them{spared}. A parked server's pages show its restore page, where the owner restores it{cost}; it is back at once, on the same node with the same address, and can be started again.",
-                minutes(limbo.stop_minutes as i64),
-                minutes(limbo.park_minutes as i64)
+                minutes(stop),
+                minutes(park)
             )
         };
         item(&mut out, &text);
+        if limbo.delete_after_days > 0 {
+            let _ = writeln!(
+                out,
+                "A server still parked after {} from parking is due for deletion. Check the displayed deadline before advising the owner.",
+                plural(limbo.delete_after_days as i64, "day")
+            );
+        }
     }
 
     // Backups
@@ -2019,7 +2117,7 @@ pub fn knowledge_text(facts: &KnowledgeFacts) -> String {
     if facts.recovery.deleted_hold_days > 0 {
         let _ = write!(
             backups,
-            ", and the panel's copy of a server they deleted stays downloadable there for {} after the deletion",
+            ", and an available copy of a server they deleted stays downloadable there for {} after the deletion",
             plural(facts.recovery.deleted_hold_days as i64, "day")
         );
     }
@@ -2275,6 +2373,10 @@ pub fn system_text(facts: &SystemFacts) -> String {
     out.push_str(&knowledge_text(knowledge));
     out.push_str("\n\n");
 
+    item(
+        &mut out,
+        "Use host_guide for detailed troubleshooting and panel workflows. Use account_overview and list_create_options for live limits and choices when offered. Never treat a generic guide as proof of this server’s state. For changes, preserve data, change one cause at a time and verify the original symptom. Do not restart a working server just to answer a question.",
+    );
     out.push_str("Rules:\n");
     item(
         &mut out,
@@ -2357,7 +2459,7 @@ pub fn system_text(facts: &SystemFacts) -> String {
     // plugged.host: what the user has, so an offer is only one they do not have yet
     if let Some(account) = &facts.account {
         let mut parts = Vec::new();
-        if economy.membership_enabled {
+        if economy.membership_enabled && knowledge.central.is_none() {
             parts.push(match &account.membership {
                 Some((name, until)) => format!("{name} until {until}"),
                 None => "no membership".to_string(),
@@ -2508,7 +2610,7 @@ pub fn discord_text(facts: &DiscordTextFacts) -> String {
         topics.push("giveaways".to_string());
     }
     topics.push("locations".to_string());
-    if economy.membership_enabled {
+    if economy.membership_enabled && knowledge.central.is_none() {
         topics.push(format!(
             "{} and {}",
             economy.plus_name.trim(),
@@ -2758,6 +2860,34 @@ mod tests {
 
     fn example() -> KnowledgeFacts {
         KnowledgeFacts::defaults("Example Host", "https://panel.example.com/")
+    }
+
+    #[test]
+    fn central_plan_replaces_local_offers_and_idle_rules() {
+        let mut facts = example();
+        facts.accounts = Some(accounts_facts("https://accounts.example.com"));
+        facts.economy.membership_enabled = true;
+        facts.economy.tokens_enabled = true;
+        facts.limbo.enabled = true;
+        facts.limbo.delete_after_days = 7;
+        facts.minecraft = true;
+        facts.central = crate::central_plan::CentralPlan::from_json(Some(&serde_json::json!({
+            "key": "max", "features": {"backups_per_server": 5, "limbo_idle_days": 3,
+                "limbo_restore_tokens": 0, "plugin_installs": true}
+        })));
+        let text = knowledge_text(&facts);
+        for expected in [
+            "Zaleris plan max",
+            "Base backup slots per server: 5",
+            "Minecraft installs enabled: true",
+            "restores it for free",
+            "7 days from parking",
+        ] {
+            assert!(text.contains(expected), "{expected}: {text}");
+        }
+        assert!(!text.contains("/account/membership"));
+        assert!(!text.contains("sponsored links"));
+        assert!(!system_text(&system_facts(facts, None)).contains("no membership"));
     }
 
     #[test]
@@ -3094,7 +3224,7 @@ mod tests {
 
         assert!(knowledge.contains("handled on Zaleris (accounts.example.com)"));
         assert!(knowledge.contains(
-            "Terms: noprofit.space/terms, privacy: noprofit.space/privacy (they cover Zaleris and Example Host; legal questions to legal@example.com)"
+            "Terms: zaleris.com/terms, privacy: zaleris.com/privacy (they cover Zaleris and Example Host; legal questions to legal@example.com)"
         ));
         assert!(knowledge.contains("the Zaleris account's plan"));
         assert!(knowledge.contains("full price at 400% CPU / 8 GB RAM / 50 GB disk"));

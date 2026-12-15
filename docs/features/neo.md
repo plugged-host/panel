@@ -65,9 +65,21 @@ Images reach only models that can see them; the others get a placeholder line.
 
 ## The prompt
 
-`shared/src/neo/prompt.rs` writes what the model is told. Everything comes from the settings and the
-database, and a feature that is off is never mentioned. The prompt names no host, service or link the
-settings do not give; noprofit.space is named only while it is connected.
+Panel chat, Discord and support tickets share the host reference in `shared/src/neo/prompt.rs`.
+It combines settings, public server sizes, enabled features and troubleshooting guidance.
+Only linked direct messages get account-specific facts on Discord. Tickets retain their own
+escalation and suspension rules. The reference does not grant permission to act.
+
+For a [central plan](central-plans.md), the account snapshot supplies the plan key, backup
+limit, install and chat access, queue priority and idle rules. Plan and token links come from
+the account service. Local membership pitches and earning instructions stay out of these replies.
+The server owner's benefits can differ from a subuser's. Live results take precedence over general advice.
+
+Panel chat and tickets can call the read-only `host_guide` tool. Its eight topics cover creation,
+startup, networking, files, backups, performance, Minecraft and access. Update the curated text
+in `shared/src/neo/tools/guide.rs` alongside changes to the corresponding feature pages.
+The tool accepts only listed topics and never reads arbitrary files, private runbooks or URLs.
+Discord keeps its own limited tool list.
 
 - **Panel chat** (`prompt::system`, called by the agent loop before every model call):
   1. who neo is and how it works;

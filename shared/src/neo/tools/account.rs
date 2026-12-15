@@ -31,6 +31,18 @@ async fn names(state: &crate::State) -> Result<Names, ToolError> {
     })
 }
 
+async fn creation_names(context: &ToolContext<'_>) -> Result<Names, ToolError> {
+    let mut names = names(context.state).await?;
+    if crate::central_plan::of_user(&context.state.database, context.user.uuid)
+        .await?
+        .is_some()
+    {
+        names.plus = "Pro".into();
+        names.plusplus = "Max".into();
+    }
+    Ok(names)
+}
+
 impl Names {
     /// A location tier as players see it.
     fn tier(&self, tier: Option<&str>) -> String {
@@ -167,7 +179,12 @@ impl Tool for AccountOverviewTool {
             );
         }
 
-        if names.membership {
+        if let Some(central) = &balance.central_plan {
+            lines.push(format!(
+                "Account plan: {}, location access level: {}. Manage plan at {}.",
+                central.plan.key, central.plan.features.level, central.plans_url
+            ));
+        } else if names.membership {
             let membership =
                 crate::economy::membership(&context.state.database, context.user.uuid).await?;
             let now = chrono::Utc::now().naive_utc();
@@ -249,7 +266,13 @@ impl Tool for ListCreateOptionsTool {
             return Ok(ToolResult::ok(standing_refusal(standing))
                 .with_display("Creating servers is blocked by the account's standing"));
         }
-        let names = names(context.state).await?;
+        if let Some(gate) = &options.discord_gate {
+            return Ok(ToolResult::ok(format!(
+                "Free server creation blocked: {}",
+                gate.refusal()
+            )));
+        }
+        let names = creation_names(context).await?;
 
         let games: Vec<String> = options
             .games
@@ -449,7 +472,7 @@ impl Tool for CreateServerTool {
             Ok(server) => server,
             Err(CreateError::Other(err)) => return Err(ToolError::Failed(err)),
             Err(err) => {
-                let names = names(context.state).await?;
+                let names = creation_names(context).await?;
                 return Err(ToolError::invalid(create_refusal(&err, &names)));
             }
         };
