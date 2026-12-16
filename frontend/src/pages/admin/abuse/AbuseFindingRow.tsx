@@ -2,6 +2,7 @@
 import { faCheck, faEye, faXmark } from '@fortawesome/free-solid-svg-icons';
 import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
+import { z } from 'zod';
 import updateAbuseFinding from '@/api/admin/abuse/updateAbuseFinding.ts';
 import { httpErrorToHuman } from '@/api/axios.ts';
 import Badge from '@/elements/data-display/Badge.tsx';
@@ -25,10 +26,15 @@ import {
 } from './abuseLabels.ts';
 import AbuseFindingModal from './modals/AbuseFindingModal.tsx';
 
+const neoReview = z.object({ priority: z.enum(['urgent', 'routine', 'uncertain']) });
+const evidenceSchema = z.object({ neo_review: neoReview.optional(), neoReview: neoReview.optional() });
+
 export default function AbuseFindingRow({ finding }: { finding: AdminAbuseFinding }) {
   const { t } = useTranslations();
   const { addToast } = useToast();
   const queryClient = useQueryClient();
+  const evidence = evidenceSchema.safeParse(finding.evidence).data;
+  const priority = (evidence?.neo_review ?? evidence?.neoReview)?.priority;
   const canManage = useAdminCan('abuse.manage');
   const [openModal, setOpenModal] = useState<'view' | 'dismiss' | null>(null);
 
@@ -116,6 +122,11 @@ export default function AbuseFindingRow({ finding }: { finding: AdminAbuseFindin
               <Badge color={severityColorMapping[finding.severity]} variant='light'>
                 {severityLabelMapping[finding.severity]()}
               </Badge>
+              {priority && (
+                <Badge color={priority === 'urgent' ? 'orange' : 'gray'} variant='light'>
+                  {t(`pages.admin.abuse.enum.priority.${priority}`, {})}
+                </Badge>
+              )}
             </TableData>
             <TableData>
               <Text size='sm' lineClamp={2}>

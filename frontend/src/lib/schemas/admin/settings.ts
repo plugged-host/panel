@@ -376,6 +376,7 @@ export const adminSettingsAbuseSchema = z.object({
   mode: z.enum(['suspend', 'report', 'off']),
   alertWebhook: z.union([z.literal(''), z.url({ protocol: /^https$/ }).max(512)]).nullable(),
   cpuPercent: z.number().int().min(50).max(100),
+  neoSlot: z.number().int().min(0).max(6),
   cpuMinutes: z.number().int().min(5).max(1440),
   deleteAfterHours: z.number().int().min(0).max(8760),
   // the panel's own account standing (shared/src/standing.rs, docs/features/standing.md)

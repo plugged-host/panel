@@ -179,3 +179,19 @@ Admin › Settings › Security › Abuse (`shared/src/settings/abuse.rs`, secti
 | `POST` | `/api/admin/abuse/scan` `{server_uuid}` | `abuse.manage` |
 
 Admin activity: `abuse:finding.dismiss`, `abuse:finding.resolve`, `abuse:scan`.
+
+## Telegram and optional Neo review
+
+A Telegram library with a bot handler, or a Telegram integration alongside attack terms,
+creates a review finding. Legitimate bots can match. Existing independent critical rules still apply.
+
+In Admin › Settings › Security › Abuse, choose a Neo provider slot (1–6) or leave 0 to disable
+AI review. Enable Neo and configure that slot first. Each minute the watch picks one open review
+finding seen in the last day on an unsuspended, non-trashed free server, preferring DDoS.
+It sends up to 16 recent open findings for that server as category, source and hit count only.
+The selected slot uses Neo's token cap and cooldown, without tools or provider fallback.
+
+The badge shows the suggested staff priority. Invalid answers become uncertain. Timeouts and
+provider failures leave the finding open for retry. A change to the evidence, reopening a finding
+or selecting another slot allows a new review. Priorities never change severity or status,
+suspend a server, issue strikes or clear a finding. Verify the evidence before taking action.

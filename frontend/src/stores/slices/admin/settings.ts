@@ -208,6 +208,7 @@ export const createSettingsSlice: StateCreator<AdminStore, [], [], SettingsSlice
     mode: 'report',
     alertWebhook: null,
     cpuPercent: 90,
+    neoSlot: 0,
     cpuMinutes: 20,
     deleteAfterHours: 24,
     standingLimitedAt: 2,

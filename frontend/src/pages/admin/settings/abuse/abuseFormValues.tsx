@@ -10,6 +10,7 @@ export const abuseEmptyFormValues: AbuseFormValues = {
   mode: 'report',
   alertWebhook: '',
   cpuPercent: 90,
+  neoSlot: 0,
   cpuMinutes: 20,
   deleteAfterHours: 24,
   standingLimitedAt: 2,
@@ -71,6 +72,14 @@ export function useAbuseFormFields(
       required: true,
       advanced: true,
       props: { min: 50, max: 100, suffix: '%' },
+    },
+    {
+      type: 'number',
+      name: 'neoSlot',
+      label: t('pages.admin.settings.tabs.abuse.page.form.neoSlot', {}),
+      description: t('pages.admin.settings.tabs.abuse.page.form.neoSlotDescription', {}),
+      required: true,
+      props: { min: 0, max: 6 },
     },
     {
       type: 'number',

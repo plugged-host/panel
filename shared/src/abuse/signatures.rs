@@ -22,6 +22,7 @@ use std::sync::LazyLock;
 
 /// Categories, by key, with the label admins and owners read.
 pub const CATEGORIES: &[(&str, &str)] = &[
+    ("telegram", "Telegram bot integration"),
     ("coordination", "Coordinated activity"),
     ("miner", "Crypto miner"),
     ("proxy", "VPN/proxy server"),
@@ -323,6 +324,24 @@ const CONTENT: &[ContentSignature] = &[
         "proxy",
         Critical,
         "starts Xray/V2Ray",
+    ),
+    content(
+        &[
+            r"(?i)\b(?:aiogram|telebot|telegram\.ext|node-telegram-bot-api|telegraf|pyrogram|telethon)\b",
+            r"(?i)\b(?:start_polling|infinity_polling|polling|run_polling|on_message|message_handler|bot\.command|events\.NewMessage|bot\.launch)\b",
+        ],
+        "telegram",
+        Review,
+        "Telegram bot handler (verify purpose)",
+    ),
+    content(
+        &[
+            r"(?i)\b(?:aiogram|telebot|telegram\.ext|node-telegram-bot-api|telegraf|pyrogram|telethon|api\.telegram\.org)\b",
+            r"(?i)\b(?:ddos|syn_?flood|udp_?flood|http_?flood|mhddos)\b",
+        ],
+        "ddos",
+        Review,
+        "Telegram integration with attack terminology",
     ),
     content(
         &["ShadowInfected"],
@@ -644,6 +663,15 @@ mod tests {
         assert!(match_name("antixray", true).is_empty());
         assert_eq!(labels(&match_name("tor", true)), ["Tor"]);
         assert!(match_name("torch", true).is_empty());
+    }
+
+    #[test]
+    fn telegram_is_context_only() {
+        assert!(match_content(b"import telebot").is_empty());
+        let hits = match_content(b"import telebot; bot.polling(); /udp_flood");
+        assert!(hits.iter().any(|m| m.category == "telegram"));
+        assert!(hits.iter().any(|m| m.category == "ddos"));
+        assert!(hits.iter().all(|m| matches!(m.severity, Review)));
     }
 
     #[test]

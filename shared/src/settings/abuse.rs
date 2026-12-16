@@ -51,6 +51,7 @@ pub struct AppSettingsAbuse {
     pub alert_webhook: Option<compact_str::CompactString>,
     /// Percent of its CPU limit a server must hold for [`Self::cpu_minutes`] to get a full check.
     pub cpu_percent: i32,
+    pub neo_slot: u8,
     pub cpu_minutes: i32,
     /// Hours after an abuse suspension until the server is deleted; 0 never deletes.
     pub delete_after_hours: i32,
@@ -83,6 +84,7 @@ impl Default for AppSettingsAbuse {
             mode: AbuseMode::Report,
             alert_webhook: None,
             cpu_percent: 90,
+            neo_slot: 0,
             cpu_minutes: 20,
             delete_after_hours: 24,
             standing_limited_at: 2,
@@ -103,6 +105,7 @@ impl SettingsSerializeExt for AppSettingsAbuse {
         let serializer = serializer
             .write_raw_setting("mode", self.mode.as_str())
             .write_raw_setting("cpu_percent", self.cpu_percent.to_compact_string())
+            .write_raw_setting("neo_slot", self.neo_slot.to_compact_string())
             .write_raw_setting("cpu_minutes", self.cpu_minutes.to_compact_string())
             .write_raw_setting(
                 "delete_after_hours",
@@ -166,6 +169,10 @@ impl SettingsDeserializeExt for AppSettingsAbuseDeserializer {
                 .take_raw_setting("cpu_percent")
                 .and_then(|s| s.parse().ok())
                 .unwrap_or(defaults.cpu_percent),
+            neo_slot: deserializer
+                .take_raw_setting("neo_slot")
+                .and_then(|s| s.parse().ok())
+                .unwrap_or_default(),
             cpu_minutes: deserializer
                 .take_raw_setting("cpu_minutes")
                 .and_then(|s| s.parse().ok())

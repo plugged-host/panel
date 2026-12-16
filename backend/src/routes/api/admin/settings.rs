@@ -354,6 +354,8 @@ mod put {
         cpu_percent: Option<i32>,
         #[garde(range(min = 5, max = 1440))]
         cpu_minutes: Option<i32>,
+        #[garde(range(max = shared::settings::neo::MAX_PROVIDERS))]
+        neo_slot: Option<u8>,
         #[garde(range(min = 0, max = 8760))]
         delete_after_hours: Option<i32>,
         /// The panel's own account standing (docs/features/standing.md).
@@ -983,6 +985,9 @@ mod put {
             }
             if let Some(cpu_percent) = abuse.cpu_percent {
                 settings.abuse.cpu_percent = cpu_percent;
+            }
+            if let Some(slot) = abuse.neo_slot {
+                settings.abuse.neo_slot = slot;
             }
             if let Some(cpu_minutes) = abuse.cpu_minutes {
                 settings.abuse.cpu_minutes = cpu_minutes;

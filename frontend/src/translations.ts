@@ -4528,6 +4528,9 @@ const baseTranslations = defineTranslations({
                   cpuPercent: 'CPU Threshold',
                   cpuPercentDescription:
                     'Percent of its CPU limit a server must hold to have its console read and, after the minutes below, the full check.',
+                  neoSlot: 'Neo provider slot',
+                  neoSlotDescription:
+                    '0 disables AI review. Slots 1–6 send finding categories, sources and hit counts to the selected provider for staff triage only.',
                   cpuMinutes: 'CPU Minutes',
                   cpuMinutesDescription:
                     'Minutes at the threshold before the full check runs. Full CPU alone never suspends.',
@@ -6015,6 +6018,11 @@ const baseTranslations = defineTranslations({
               actioned: 'Suspended',
               dismissed: 'Dismissed',
               resolved: 'Resolved',
+            },
+            priority: {
+              urgent: 'Neo · Urgent',
+              routine: 'Neo · Routine',
+              uncertain: 'Neo · Uncertain',
             },
             severity: {
               critical: 'Critical',

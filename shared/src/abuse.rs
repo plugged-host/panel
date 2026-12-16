@@ -17,6 +17,7 @@
 //! checked: nothing is recorded, alerted or suspended for them ([`checked`]). The rules are all
 //! here and in `signatures`; Wings only collects.
 
+mod ai;
 pub mod coordination;
 pub mod enforcement;
 pub mod inspect;
@@ -467,7 +468,10 @@ pub async fn record(
                 severity = EXCLUDED.severity,
                 source = EXCLUDED.source,
                 summary = EXCLUDED.summary,
-                evidence = EXCLUDED.evidence,
+                evidence = CASE WHEN abuse_findings.status = 'open'
+                    AND abuse_findings.severity = EXCLUDED.severity
+                    AND abuse_findings.evidence - 'neo_review' = EXCLUDED.evidence
+                    THEN abuse_findings.evidence ELSE EXCLUDED.evidence END,
                 hits = abuse_findings.hits + 1,
                 last_seen = NOW(),
                 status = CASE WHEN abuse_findings.status = 'resolved' THEN 'open' ELSE abuse_findings.status END,
@@ -967,6 +971,9 @@ pub async fn watch(state: &crate::State) -> Result<(), anyhow::Error> {
     .buffer_unordered(WATCH_CONCURRENCY);
     while runs.next().await.is_some() {}
 
+    if let Err(error) = ai::review_one(state).await {
+        tracing::warn!("abuse review unavailable: {error}");
+    }
     Ok(())
 }
 
