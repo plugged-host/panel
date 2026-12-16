@@ -197,3 +197,11 @@ every file. By area:
 | Documentation | `README.md` (rewritten for the fork; take upstream's changes by hand), `docs/`, `AGENTS.md`, `CLAUDE.md`, `.claude/rules/` (all new) |
 | Releases and images | `LICENSE` (noprofit.space added next to Calagopus's line, which MIT requires to stay), `.github/workflows/build-and-publish.yml` (GHCR only: no Docker Hub login, tags, attestation or signing; the all-in-one binaries take `ghcr.io/plugged-host/wings`), `.github/workflows/release.yml` and `tag-release.sh` (tags `v{VERSION}` instead of `release-*`), `.github/workflows/docs.yml` (runs only on `calagopus/panel`: it publishes upstream's crate docs), Crowdin removed (`.github/workflows/crowdin.yml`, `crowdin.yml`, `.github/scripts/strip_untranslated_translations.py`: this fork edits its languages directly), `docker/Dockerfile.heavy.aio` (Wings from `ghcr.io/plugged-host/wings`), `compose*.yml` (`ghcr.io/plugged-host/panel`), `bins/all-in-one/src/main.rs` (the integrated location and node get the fork's catalog, placement and hardware fields) |
 | plugged.host's own files | `plugged-host/` (new) |
+
+### Quick node setup
+
+See [nodes](features/nodes.md#quick-setup). Preserve the quick setup mode in
+`frontend/src/pages/admin/nodes/NodeCreateOrUpdate.tsx`, the optional flag in
+`frontend/src/api/admin/nodes/createNodeEnrollment.ts`, the admin node enrollment and pair
+handlers, and the scoped grant in `shared/src/models/node/enrollment.rs`. In the remote router
+keep the installer public and the completion handler behind Wings authentication.

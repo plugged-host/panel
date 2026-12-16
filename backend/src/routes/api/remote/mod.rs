@@ -17,6 +17,7 @@ mod enroll;
 mod permissions;
 mod schedule;
 pub mod servers;
+mod setup; // plugged.host
 mod sftp;
 mod tunnel;
 
@@ -97,7 +98,9 @@ pub fn router(state: &State) -> OpenApiRouter<State> {
         .nest("/backups", backups::router(state))
         .nest("/schedule", schedule::router(state))
         .nest("/tunnel", tunnel::router(state))
+        .routes(utoipa_axum::routes!(setup::finish)) // plugged.host
         .route_layer(axum::middleware::from_fn_with_state(state.clone(), auth))
+        .routes(utoipa_axum::routes!(setup::script)) // plugged.host
         .nest("/enroll", enroll::router(state))
         .with_state(state.clone())
 }

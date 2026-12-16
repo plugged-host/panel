@@ -6942,6 +6942,20 @@ const baseTranslations = defineTranslations({
           title: 'Nodes',
           resourceName: 'Node',
           pairing: {
+            quick: {
+              // plugged.host
+              title: 'Quick setup',
+              help: 'Use a fresh Debian or Ubuntu host with a DNS-only record. Allow TCP 80, 8080 and 2022, plus TCP/UDP 25500–25599. Check the suggested location.',
+              domain: 'Domain',
+              invalid: 'Enter just the hostname, e.g. node.example.com.',
+              empty: 'Create a public location first.',
+              https: 'Open the panel over HTTPS.',
+              create: 'Add node and get command',
+              run: 'Run as root within 30 minutes. This single-use command installs Docker, Wings and a TLS certificate. Keep it private. Waiting for Wings…',
+              copy: 'Copy command',
+              refresh: 'Generate another command',
+              ready: 'Node ready – open node',
+            },
             mode: {
               pair: 'Pair a Waiting Node',
               manual: 'Set Up Manually',

@@ -36,3 +36,31 @@ servers.
   gone from the panel, and the activity log has `node:force-nuke`.
 - Start Wings first and press it: the API refuses with "node is responding".
 - A node with servers cannot be removed with the normal Delete; Force Nuke can.
+
+## Quick setup
+
+Admin › Nodes › Add node › Quick setup asks for a name and a DNS-only hostname like
+`fr1.example.com`. It suggests a public location from a two-letter prefix on the name or
+hostname, falling back to the first public location. Check the selection before adding the node.
+Requires nodes.create, nodes.read, nodes.update, nodes.allocations, nodes.reset-token and
+locations.read. The manual and pairing options remain available.
+
+On a **fresh** Debian or Ubuntu systemd host (x86_64 or aarch64), point DNS directly at the
+host and allow TCP 80 for certificate validation and renewal, TCP 8080 for Wings, TCP 2022
+for SFTP and TCP/UDP 25500–25599 for games. Check any AAAA record too. Run the copied
+command as root with Bash and curl. Keep it private and out of shared shell histories.
+The command expires after 30 minutes. The browser can close after copying.
+
+The panel creates a disabled game node with 100 wildcard allocations aliased to the domain.
+GET /api/remote/setup.sh installs Docker if absent, requests a Let's Encrypt certificate
+using standalone Certbot, sets up renewal and verifies the pinned Wings download against its
+SHA-256 before installation. Update both architecture hashes when changing the pinned release.
+POST /api/remote/enroll trades the single-use code for the node identity. Only quick enrollment
+grants the new token a 30-minute window for authenticated POST /api/remote/setup. The panel
+queries Wings stats and the server filesystem before enabling deployment with 90% of RAM and
+90% of unused disk in MiB. No account integration or permanent admin credential is needed.
+
+Check that an unreachable host stays disabled, then verify the node becomes ready after Wings
+starts. On connectivity failure fix routing and retry the same command within the window.
+The installer refuses to overwrite an existing installation. For an expired enrollment after
+installation, use manual configuration and verify capacity before enabling deployment.

@@ -40,8 +40,10 @@ import { useHydrateForm } from '@/plugins/form/useHydrateForm.ts';
 import { useNodeOnlineWait } from '@/plugins/nodes/useNodeOnlineWait.ts';
 import { useResourceForm } from '@/plugins/resource/useResourceForm.ts';
 import { useSearchableResource } from '@/plugins/resource/useSearchableResource.ts';
+import { useAdminCan } from '@/plugins/usePermissions.ts'; // plugged.host
 import { useToast } from '@/providers/ToastProvider.tsx';
 import { useTranslations } from '@/providers/TranslationProvider.tsx';
+import NodeQuickSetup from './NodeQuickSetup.tsx'; // plugged.host
 import { nodeEmptyFormValues, nodeToFormValues, useNodeFormFields } from './nodeFormValues.tsx';
 
 type NodeFormValues = z.infer<typeof adminNodeUpdateSchema>;
@@ -58,7 +60,13 @@ export default function NodeCreateOrUpdate({ contextNode }: { contextNode?: z.in
   const navigate = useNavigate();
   const onlineWait = useNodeOnlineWait();
 
-  const [mode, setMode] = useState<'pair' | 'manual'>('pair');
+  // plugged.host: quick setup uses the same permissions as its individual actions.
+  const canSetup = useAdminCan(
+    ['nodes.create', 'nodes.read', 'nodes.update', 'nodes.allocations', 'nodes.reset-token', 'locations.read'],
+    false,
+  );
+  const [mode, setMode] = useState<'quick' | 'pair' | 'manual'>(canSetup ? 'quick' : 'pair');
+  const quick = !contextNode && canSetup && mode === 'quick';
   const [pairingTarget, setPairingTarget] = useState<NodePairingTarget | null>(null);
   const [allocationIp, setAllocationIp] = useState(DEFAULT_ALLOCATION_IP); // plugged.host
   const [allocationPorts, setAllocationPorts] = useState<string[]>([]);
@@ -233,14 +241,21 @@ export default function NodeCreateOrUpdate({ contextNode }: { contextNode?: z.in
         <SegmentedControl
           mb='md'
           value={mode}
-          onChange={(value) => setMode(value as 'pair' | 'manual')}
+          onChange={(value) => setMode(value as typeof mode)}
           data={[
+            ...(canSetup ? [{ label: t('pages.admin.nodes.pairing.quick.title', {}), value: 'quick' }] : []), // plugged.host
             { label: t('pages.admin.nodes.pairing.mode.pair', {}), value: 'pair' },
             { label: t('pages.admin.nodes.pairing.mode.manual', {}), value: 'manual' },
           ]}
         />
       )}
 
+      {/* plugged.host: keep a pending command when switching tabs. */}
+      {!contextNode && canSetup && (
+        <div hidden={!quick}>
+          <NodeQuickSetup />
+        </div>
+      )}
       {isPairing && (
         <div className='mb-4'>
           <NodePairingConnect
@@ -252,7 +267,7 @@ export default function NodeCreateOrUpdate({ contextNode }: { contextNode?: z.in
       )}
 
       <form
-        hidden={isPairing && !pairingTarget}
+        hidden={quick || (isPairing && !pairingTarget)}
         onSubmit={form.onSubmit(() =>
           isPairing ? doCreateAndPair() : doCreateOrUpdate(false, queryKeys.admin.nodes.all()),
         )}

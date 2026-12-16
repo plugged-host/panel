@@ -72,7 +72,8 @@ mod post {
             }
         };
 
-        let (code, _) = NodeEnrollment::create(&state, &node, data.remote.as_deref()).await?;
+        let (code, _) =
+            NodeEnrollment::create(&state, &node, data.remote.as_deref(), false).await?; // plugged.host
 
         if let Err(err) =
             wings_api::setup::enroll(node.url.as_str(), &data.pairing_code, &panel_url, &code).await

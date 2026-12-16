@@ -6677,6 +6677,19 @@
           "title": "Nodes",
           "resourceName": "Node",
           "pairing": {
+            "quick": {
+              "title": "Schnelleinrichtung",
+              "help": "Frischer Debian- oder Ubuntu-Server mit direktem DNS-Eintrag. TCP 80, 8080 und 2022 sowie TCP/UDP 25500–25599 freigeben. Standort prüfen.",
+              "domain": "Domain",
+              "invalid": "Nur den Hostnamen eingeben, z. B. node.example.com.",
+              "empty": "Erstelle zuerst einen öffentlichen Standort.",
+              "https": "Öffne das Panel über HTTPS.",
+              "create": "Node erstellen und Befehl abrufen",
+              "run": "Innerhalb von 30 Minuten als root ausführen. Der einmalige Befehl installiert Docker, Wings und ein TLS-Zertifikat. Geheim halten. Warte auf Wings …",
+              "copy": "Befehl kopieren",
+              "refresh": "Neuen Befehl erstellen",
+              "ready": "Node bereit – öffnen"
+            },
             "mode": {
               "pair": "Wartenden Node koppeln",
               "manual": "Manuell einrichten"

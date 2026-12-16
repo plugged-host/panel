@@ -10,6 +10,8 @@ struct StoredEnrollment {
     node_uuid: uuid::Uuid,
     token_id: compact_str::CompactString,
     remote: Option<compact_str::CompactString>,
+    #[serde(default)] // plugged.host: only an authorized quick install may enable placement
+    quick_setup: bool,
 }
 
 pub struct NodeEnrollment {
@@ -31,6 +33,7 @@ impl NodeEnrollment {
         state: &crate::State,
         node: &Node,
         remote: Option<&str>,
+        quick_setup: bool, // plugged.host
     ) -> Result<(String, chrono::DateTime<chrono::Utc>), anyhow::Error> {
         let code = rand::distr::Alphanumeric.sample_string(&mut rand::rng(), 32);
 
@@ -43,6 +46,7 @@ impl NodeEnrollment {
                     node_uuid: node.uuid,
                     token_id: node.token_id.clone(),
                     remote: remote.map(Into::into),
+                    quick_setup, // plugged.host
                 },
             )
             .await?;
@@ -70,6 +74,18 @@ impl NodeEnrollment {
         else {
             return Ok(None);
         };
+
+        // plugged.host: scope completion to the newly rotated identity.
+        if stored.quick_setup {
+            state
+                .cache
+                .set(
+                    &format!("node_setup::{}::{token_id}", node.uuid),
+                    1800,
+                    &node.url.to_string(),
+                )
+                .await?;
+        }
 
         Ok(Some(Self {
             node,

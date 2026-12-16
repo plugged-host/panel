@@ -21,6 +21,9 @@ mod post {
         #[garde(length(chars, min = 3, max = 255), url)]
         #[schema(min_length = 3, max_length = 255, format = "uri")]
         remote: Option<compact_str::CompactString>,
+        #[serde(default)] // plugged.host
+        #[garde(skip)]
+        quick_setup: bool,
     }
 
     #[derive(ToSchema, Serialize)]
@@ -61,7 +64,19 @@ mod post {
                 .ok();
         }
 
-        let (code, expires) = NodeEnrollment::create(&state, &node, data.remote.as_deref()).await?;
+        // plugged.host: authorize the deferred capacity update and deployment.
+        if data.quick_setup {
+            for permission in ["nodes.create", "nodes.update", "nodes.allocations"] {
+                permissions.has_admin_permission(permission)?;
+            }
+            if node.deployment_enabled || node.role != "game" || node.url.scheme() != "https" {
+                return ApiResponse::error("quick setup requires an inactive HTTPS game node")
+                    .with_status(StatusCode::BAD_REQUEST)
+                    .ok();
+            }
+        }
+        let (code, expires) =
+            NodeEnrollment::create(&state, &node, data.remote.as_deref(), data.quick_setup).await?; // plugged.host
 
         activity_logger
             .log(
@@ -69,6 +84,7 @@ mod post {
                 serde_json::json!({
                     "node_uuid": node.uuid,
                     "remote": data.remote,
+                    "quick_setup": data.quick_setup, // plugged.host
                 }),
             )
             .await;
