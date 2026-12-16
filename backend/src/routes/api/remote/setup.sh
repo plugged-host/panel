@@ -32,6 +32,10 @@ if [[ ! -s $config ]]; then
     packages=(ca-certificates certbot python3-yaml iproute2)
     command -v docker >/dev/null || packages+=(docker.io)
     apt-get install -y --no-install-recommends "${packages[@]}"
+    # Debian 13 splits the client out of docker.io. Older releases bundle it.
+    if ! command -v docker >/dev/null; then
+        apt-get install -y --no-install-recommends docker-cli
+    fi
     systemctl enable --now docker
     docker info >/dev/null
     if ss -H -lntu | awk '{print $5}' | grep -E ':(8080|2022|255[0-9]{2})$'; then

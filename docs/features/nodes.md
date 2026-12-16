@@ -52,7 +52,7 @@ command as root with Bash and curl. Keep it private and out of shared shell hist
 The command expires after 30 minutes. The browser can close after copying.
 
 The panel creates a disabled game node with 100 wildcard allocations aliased to the domain.
-GET /api/remote/setup.sh installs Docker if absent, requests a Let's Encrypt certificate
+GET /api/remote/setup.sh installs Docker if absent (including the separate Debian 13 CLI), requests a Let's Encrypt certificate
 using standalone Certbot, sets up renewal and verifies the pinned Wings download against its
 SHA-256 before installation. Update both architecture hashes when changing the pinned release.
 POST /api/remote/enroll trades the single-use code for the node identity. Only quick enrollment
