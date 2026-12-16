@@ -468,7 +468,12 @@ pub async fn record(
                 severity = EXCLUDED.severity,
                 source = EXCLUDED.source,
                 summary = EXCLUDED.summary,
-                evidence = CASE WHEN abuse_findings.status = 'open'
+                evidence = CASE WHEN EXCLUDED.rule = 'network.ddos'
+                    AND EXCLUDED.severity = 'review' AND abuse_findings.status = 'open'
+                    AND abuse_findings.severity = 'review'
+                    AND abuse_findings.last_seen BETWEEN NOW() - interval '3 minutes' AND NOW() - interval '30 seconds'
+                    THEN EXCLUDED.evidence || jsonb_build_object('repeated_flood', true)
+                    WHEN abuse_findings.status = 'open'
                     AND abuse_findings.severity = EXCLUDED.severity
                     AND abuse_findings.evidence - 'neo_review' = EXCLUDED.evidence
                     THEN abuse_findings.evidence ELSE EXCLUDED.evidence END,

@@ -188,10 +188,14 @@ creates a review finding. Legitimate bots can match. Existing independent critic
 In Admin › Settings › Security › Abuse, choose a Neo provider slot (1–6) or leave 0 to disable
 AI review. Enable Neo and configure that slot first. Each minute the watch picks one open review
 finding seen in the last day on an unsuspended, non-trashed free server, preferring DDoS.
-It sends up to 16 recent open findings for that server as category, source and hit count only.
+It sends up to 16 recent open findings for that server as category, source and hit count, plus a boolean for corroborating signals.
 The selected slot uses Neo's token cap and cooldown, without tools or provider fallback.
 
 The badge shows the suggested staff priority. Invalid answers become uncertain. Timeouts and
 provider failures leave the finding open for retry. A change to the evidence, reopening a finding
-or selecting another slot allows a new review. Priorities never change severity or status,
-suspend a server, issue strikes or clear a finding. Verify the evidence before taking action.
+or selecting another slot allows a new review. Neo uses the same local or central provider list as Rux.
+Only Suspend mode allows a separate explicit suspend decision. It requires two network DDoS
+alerts 30–180 seconds apart, the latest within three minutes, and an open Telegram attack
+signature in files seen within three hours. The worker rechecks both under the suspension lock.
+It places an abuse hold without a deletion deadline or account strike and alerts staff.
+Urgent, uncertain and routine priorities alone never suspend.

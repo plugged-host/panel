@@ -4527,7 +4527,7 @@
                   "cpuPercent": "CPU-Schwelle",
                   "cpuPercentDescription": "Prozent seines CPU-Limits, die ein Server halten muss, damit seine Konsole gelesen wird und nach den Minuten unten die vollständige Prüfung läuft.",
                   "neoSlot": "Neo-Anbieterplatz",
-                  "neoSlotDescription": "0 deaktiviert die KI-Prüfung. Plätze 1–6 senden Kategorien, Quellen und Trefferzahlen an den gewählten Anbieter zur Einschätzung durch das Team.",
+                  "neoSlotDescription": "0 deaktiviert die KI-Prüfung. Plätze 1–6 senden Kategorien, Quellen und Trefferzahlen. Im Sperrmodus kann Neo nur bei wiederholten Flutwarnungen und Telegram-Angriffshinweisen in Dateien sperren.",
                   "cpuMinutes": "CPU-Minuten",
                   "cpuMinutesDescription": "Minuten an der Schwelle, bevor die vollständige Prüfung läuft. Volle CPU allein suspendiert nie.",
                   "standingLimitedAt": "Eingeschränkt ab (Suspendierungen)",

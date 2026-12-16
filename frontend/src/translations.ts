@@ -4530,7 +4530,7 @@ const baseTranslations = defineTranslations({
                     'Percent of its CPU limit a server must hold to have its console read and, after the minutes below, the full check.',
                   neoSlot: 'Neo provider slot',
                   neoSlotDescription:
-                    '0 disables AI review. Slots 1–6 send finding categories, sources and hit counts to the selected provider for staff triage only.',
+                    '0 disables AI review. Slots 1–6 send finding categories, sources and hit counts. In Suspend mode, Neo can suspend only for repeated flood alerts plus Telegram attack indicators in files.',
                   cpuMinutes: 'CPU Minutes',
                   cpuMinutesDescription:
                     'Minutes at the threshold before the full check runs. Full CPU alone never suspends.',
