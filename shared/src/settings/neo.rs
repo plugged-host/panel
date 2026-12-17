@@ -259,6 +259,7 @@ pub struct AppSettingsNeo {
     pub ticket_allow_destructive: bool,
     pub ticket_max_steps: i32,
     pub ticket_instructions: compact_str::CompactString,
+    pub anti_alt_reply: compact_str::CompactString,
 }
 
 impl Default for AppSettingsNeo {
@@ -296,6 +297,7 @@ impl Default for AppSettingsNeo {
             ticket_allow_destructive: false,
             ticket_max_steps: 8,
             ticket_instructions: compact_str::CompactString::default(),
+            anti_alt_reply: crate::tickets::ANTI_ALT_REPLY.into(),
         }
     }
 }
@@ -452,6 +454,8 @@ pub struct PayloadNeo {
     ticket_max_steps: Option<i32>,
     #[garde(inner(length(chars, max = 2000)))]
     ticket_instructions: Option<compact_str::CompactString>,
+    #[garde(inner(length(chars, max = 2000)))]
+    anti_alt_reply: Option<compact_str::CompactString>,
 }
 
 /// Why a neo payload was refused.
@@ -722,8 +726,13 @@ impl PayloadNeo {
             privacy_email,
             provider_disclosure,
             ticket_escalation_channel,
-            ticket_instructions
+            ticket_instructions,
+            anti_alt_reply
         );
+
+        if settings.anti_alt_reply.is_empty() {
+            settings.anti_alt_reply = crate::tickets::ANTI_ALT_REPLY.into();
+        }
 
         if let Some(providers) = providers {
             settings.providers = providers;
@@ -814,6 +823,7 @@ impl SettingsSerializeExt for AppSettingsNeo {
                 "ticket_max_steps",
                 self.ticket_max_steps.to_compact_string(),
             )
+            .write_raw_setting("anti_alt_reply", &*self.anti_alt_reply)
             .write_raw_setting("ticket_instructions", &*self.ticket_instructions))
     }
 }
@@ -895,6 +905,10 @@ impl SettingsDeserializeExt for AppSettingsNeoDeserializer {
             ticket_allow_destructive: read!(ticket_allow_destructive),
             ticket_max_steps: read!(ticket_max_steps),
             ticket_instructions: text!(ticket_instructions),
+            anti_alt_reply: deserializer
+                .take_raw_setting("anti_alt_reply")
+                .filter(|value| !value.trim().is_empty())
+                .unwrap_or(defaults.anti_alt_reply),
         }))
     }
 }
@@ -958,6 +972,22 @@ mod tests {
             ticket_allow_destructive: None,
             ticket_max_steps: None,
             ticket_instructions: None,
+            anti_alt_reply: None,
+        }
+    }
+
+    #[test]
+    fn appeal_reply_preserves_markdown_and_resets_on_blank() {
+        let mut settings = AppSettingsNeo::default();
+        for (input, expected) in [
+            (" **Hello**\nWorld ", "**Hello**\nWorld"),
+            ("   ", crate::tickets::ANTI_ALT_REPLY),
+        ] {
+            let mut update = payload(vec![]);
+            update.providers = None;
+            update.anti_alt_reply = Some(input.into());
+            update.apply(&mut settings).unwrap();
+            assert_eq!(settings.anti_alt_reply.as_str(), expected);
         }
     }
 

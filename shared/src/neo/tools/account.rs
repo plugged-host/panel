@@ -1137,7 +1137,7 @@ impl Tool for UnsuspendServerTool {
             }
             crate::models::server::suspension::SuspensionKind::Alt => {
                 return Ok(ToolResult::error(
-                    crate::tickets::ANTI_ALT_REPLY,
+                    context.state.settings.get().await?.neo.anti_alt_reply.to_string(),
                 ));
             }
             crate::models::server::suspension::SuspensionKind::Unpaid => {

@@ -131,3 +131,8 @@ Customer and admin threads render stored message text with the Neo chat Markdown
 Neo uses a fixed reply for confirmed anti-alt holds. For appeals without a linked resource,
 the prompt supplies the same reply and allows translation. It explains the two-account
 limit per IP, shared networks and why support cannot lift the hold under Terms §15.
+
+Edit **Anti-alt appeal reply** in Admin › Settings › AI › neo. This panel stores its own Markdown
+template (up to 2,000 characters). Clear the field and save to restore the default.
+New replies use the saved wording after settings refresh. This does not change suspension
+eligibility or rewrite existing messages.

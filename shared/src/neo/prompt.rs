@@ -156,6 +156,7 @@ pub struct ReviewFacts {
 /// neo's own settings that its prompt uses (never its providers or keys).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct NeoFacts {
+    pub anti_alt_reply: String,
     pub support_url: String,
     pub legal_email: String,
     pub privacy_email: String,
@@ -173,6 +174,7 @@ pub struct NeoFacts {
 impl From<&AppSettingsNeo> for NeoFacts {
     fn from(neo: &AppSettingsNeo) -> Self {
         Self {
+            anti_alt_reply: neo.anti_alt_reply.to_string(),
             support_url: neo.support_url.trim().to_string(),
             legal_email: neo.legal_email.trim().to_string(),
             privacy_email: neo.privacy_email.trim().to_string(),
@@ -1298,7 +1300,7 @@ pub fn knowledge_text(facts: &KnowledgeFacts) -> String {
         &mut out,
         &format!(
             "Support tickets at /account/support are private and answered by Neo automatically. Never promise a human reply. Anti-alt suspensions are permanent under section 15 of https://zaleris.com/terms#anti-alt. For requests to review, appeal or lift an anti-alt suspension, use this reply verbatim, translated if needed. Never imply a manual review occurred or offer escalation. Reply: {} Suspended files are unavailable to users under section 9. {}{}Never ask users to post passwords, keys or other private account details anywhere, and tell them not to post them in public channels.",
-            crate::tickets::ANTI_ALT_REPLY,
+            facts.neo.anti_alt_reply,
             help_sentence(facts, &discord),
             contact_sentence(&facts.neo)
         ),
@@ -3057,7 +3059,12 @@ mod tests {
 
     #[test]
     fn anti_alt_appeals_use_the_ticket_reply() {
-        assert!(knowledge_text(&example()).contains(crate::tickets::ANTI_ALT_REPLY));
+        let mut facts = example();
+        assert!(knowledge_text(&facts).contains(crate::tickets::ANTI_ALT_REPLY));
+        facts.neo.anti_alt_reply = "Custom appeal reply".into();
+        let text = knowledge_text(&facts);
+        assert!(text.contains("Custom appeal reply"));
+        assert!(!text.contains(crate::tickets::ANTI_ALT_REPLY));
     }
 
     #[test]

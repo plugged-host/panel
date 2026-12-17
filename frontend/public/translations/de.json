@@ -5655,6 +5655,8 @@
                   "ticketAllowDestructiveDescription": "Let neo delete files, reinstall, delete backups or kill a server in a ticket. Critical actions (deleting a server, restoring a backup) stay off.",
                   "ticketMaxSteps": "Steps per Ticket Message",
                   "ticketMaxStepsDescription": "Model calls neo may make for one ticket message.",
+                  "antiAltReply": "Antwort auf Anti-Alt-Einsprüche",
+                  "antiAltReplyDescription":  "Für Anti-Alt-Einsprüche in Tickets und im Chat. Markdown wird unterstützt. Zum Zurücksetzen das Feld leeren und speichern.",
                   "ticketInstructions": "Extra Ticket Instructions",
                   "ticketInstructionsDescription": "Appended to neo's ticket prompt, for your support rules. Empty: none."
                 },

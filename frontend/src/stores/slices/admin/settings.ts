@@ -457,6 +457,7 @@ export const createSettingsSlice: StateCreator<AdminStore, [], [], SettingsSlice
     ticketAllowDestructive: false,
     ticketMaxSteps: 8,
     ticketInstructions: '',
+    antiAltReply: '',
     providers: [],
   },
   limbo: {

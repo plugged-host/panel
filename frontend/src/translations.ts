@@ -5838,6 +5838,9 @@ const baseTranslations = defineTranslations({
                     'Let neo delete files, reinstall, delete backups or kill a server in a ticket. Critical actions (deleting a server, restoring a backup) stay off.',
                   ticketMaxSteps: 'Steps per Ticket Message',
                   ticketMaxStepsDescription: 'Model calls neo may make for one ticket message.',
+                  antiAltReply: 'Anti-alt appeal reply',
+                  antiAltReplyDescription:
+                    'Used for anti-alt reviews in tickets and chat. Markdown supported. Clear and save to restore the default.',
                   ticketInstructions: 'Extra Ticket Instructions',
                   ticketInstructionsDescription:
                     "Appended to neo's ticket prompt, for your support rules. Empty: none.",

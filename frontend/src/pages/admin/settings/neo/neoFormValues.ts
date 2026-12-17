@@ -27,6 +27,7 @@ export const neoEmptyFormValues: NeoValues = {
   ticketAllowDestructive: false,
   ticketMaxSteps: 8,
   ticketInstructions: '',
+  antiAltReply: '',
   providers: [],
   gatewayEnabled: true,
   plusPercent: 125,

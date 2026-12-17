@@ -722,6 +722,7 @@ export const adminSettingsNeoSchema = z.object({
   ticketAllowDestructive: z.boolean(),
   ticketMaxSteps: z.number().int().min(1).max(50),
   ticketInstructions: z.string().trim().max(2000),
+  antiAltReply: z.string().trim().max(2000),
   providers: z.array(adminSettingsNeoProviderFormSchema).max(NEO_MAX_PROVIDERS),
   gatewayEnabled: z.boolean(),
   plusPercent: z.number().int().min(100).max(1000),
@@ -794,6 +795,7 @@ export const adminSettingsNeoStoreSchema = z.object({
   ticketAllowDestructive: z.boolean(),
   ticketMaxSteps: z.number(),
   ticketInstructions: z.string(),
+  antiAltReply: z.string(),
   providers: z.array(adminSettingsNeoProviderSchema),
 });
 

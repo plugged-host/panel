@@ -205,6 +205,14 @@ export default function NeoContainer() {
       rows: 4,
       colSpan: 'full',
     },
+    {
+      type: 'textarea',
+      name: 'antiAltReply',
+      label: t(`${page}.form.antiAltReply`, {}),
+      description: t(`${page}.form.antiAltReplyDescription`, {}),
+      rows: 10,
+      colSpan: 'full',
+    },
 
     // Pelican's "AI providers and limits", then a section per model
     { type: 'divider', name: 'providersDivider', label: t(`${page}.form.providers`, {}) },
