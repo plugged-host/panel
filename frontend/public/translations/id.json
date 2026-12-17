@@ -2368,13 +2368,13 @@
           },
           "funds": {
             "title": "Funds kamu",
-            "note": "Setiap bulan diambil dari Funds kamu saat bulan sebelumnya berakhir. Bisa dibatalkan kapan saja.",
+            "note": "Pesanan baru · Bayar sekali untuk 30 hari. Perpanjangan otomatis nonaktif. Bayar lagi atau aktifkan perpanjangan di Tagihan sebelum berakhir agar server tidak ditangguhkan dan dihapus.",
             "support": "Server berbayar dipesan lewat dukungan: rakit server kamu, kirim tiketnya, dan tim akan menyiapkannya untukmu."
           },
           "servers": {
             "title": "Server berbayar kamu"
           },
-          "perMonth": "{price} / bulan",
+          "perMonth": "{price} / 30 hari",
           "sizeOf": "{threads} thread · {memory} GB · {disk} GB",
           "sizeOfOne": "{threads} thread · {memory} GB · {disk} GB",
           "build": {
@@ -2416,7 +2416,7 @@
             "funds": "Funds kamu: {funds}",
             "fundsLoading": "Memeriksa Funds kamu…",
             "left": "Sisa setelah membayar: {rest}",
-            "renewal": "Bulan pertama dibayar sekarang. Setiap bulan berikutnya diperpanjang dari Funds kamu; matikan perpanjangan kapan saja.",
+            "renewal": "Bayar sekali untuk 30 hari. Perpanjangan otomatis nonaktif. Bayar lagi atau aktifkan perpanjangan di Tagihan sebelum berakhir agar server tidak ditangguhkan dan dihapus.",
             "short": "Kamu butuh {missing} Funds lagi.",
             "pay": "Bayar {price} dan buat",
             "paid": "{price} dibayar. Server kamu sedang disiapkan."
@@ -3327,7 +3327,7 @@
           },
           "autoRenew": {
             "label": "Perpanjang otomatis",
-            "description": "Saat berakhir, keanggotaan diperpanjang dengan harga saat itu ({cost} hari ini), jika saldo Anda cukup.",
+            "description": "Jika aktif, saldo dipotong sesuai tarif saat itu (hari ini {cost}) setiap {days} hari, paling awal 10 menit sebelum berakhir. Nonaktifkan di sini untuk membatalkan.",
             "noteOn": "Renews by itself from your balance when it ends.",
             "noteOff": "Doesn't renew by itself.",
             "on": "{name} sekarang diperpanjang otomatis.",
@@ -6617,13 +6617,14 @@
           "billing": {
             "title": "Tagihan",
             "note": "Server ini dibayar setiap bulan dengan Funds Zaleris kamu.",
-            "price": "{price} / bulan dari Funds kamu.",
+            "price": "{price} / 30 hari",
             "paidUntil": "Dibayar sampai {date}. Diperpanjang dari Funds kamu.",
             "ends": "Berakhir pada {date}.",
             "unpaid": "Belum dibayar sejak {since}: dihapus pada {date} kecuali dibayar.",
             "ownerOnly": "Hanya pemilik yang bisa mengubah tagihannya.",
-            "renewalOn": "Perpanjangan: Aktif",
-            "renewalOff": "Perpanjangan: Mati",
+            "renewalOn": "Nonaktifkan perpanjangan otomatis",
+            "renewalOff": "Aktifkan perpanjangan otomatis",
+            "enableTerms": "Potong {price} dari saldo Zaleris setiap 30 hari mulai {date}, segera jika terlambat, hingga saya menonaktifkannya di Tagihan.",
             "payAhead": "Bayar bulan depan sekarang",
             "allServers": "Semua server berbayar",
             "confirm": {

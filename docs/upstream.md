@@ -4,6 +4,11 @@ This fork follows [Calagopus](https://github.com/calagopus/panel) by merging its
 part of every larger piece of work (plugged.host merges at the start of each phase), so that the fork
 never drifts far.
 
+Paid server changes must preserve the one-time order in `shared/src/dedicated.rs`,
+the price check in `billing.rs` and the separate payment in `SuspensionNotice.tsx`.
+The renewal confirmation and membership disclosures live in `PaidBilling.tsx` and
+`DashboardMembership.tsx`.
+
 ## Merging
 
 ```bash

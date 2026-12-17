@@ -9,7 +9,7 @@ import { httpErrorToHuman } from '@/api/axios.ts';
 import getBalance from '@/api/me/economy/getBalance.ts';
 import createTicket from '@/api/me/tickets/createTicket.ts';
 import getServerBilling from '@/api/server/billing/getServerBilling.ts';
-import updateServerBilling from '@/api/server/billing/updateServerBilling.ts';
+import payServerBillingAhead from '@/api/server/billing/payServerBillingAhead.ts';
 import getServer from '@/api/server/getServer.ts';
 import getServerSuspension from '@/api/server/suspension/getServerSuspension.ts';
 import AddFundsLink, { formatEuro } from '@/elements/AddFundsLink.tsx';
@@ -82,7 +82,7 @@ function PayNow({ server }: { server: z.infer<typeof serverSchema> }) {
 
   const pay = () => {
     setLoading(true);
-    updateServerBilling(server.uuid, true)
+    payServerBillingAhead(server.uuid)
       .then(async (fresh) => {
         queryClient.setQueryData(queryKeys.server(server.uuid).billing(), fresh);
         queryClient.invalidateQueries({ queryKey: queryKeys.user.balance() });
@@ -115,7 +115,7 @@ function PayNow({ server }: { server: z.infer<typeof serverSchema> }) {
           <AddFundsLink />
         </>
       )}
-      <Button loading={loading} disabled={short || billing.isLoading} onClick={pay}>
+      <Button loading={loading} disabled={short || price === null || billing.isLoading} onClick={pay}>
         {t(`${unpaidBase}.payNow`, {})}
       </Button>
     </div>

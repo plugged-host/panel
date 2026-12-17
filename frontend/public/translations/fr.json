@@ -2368,13 +2368,13 @@
           },
           "funds": {
             "title": "Tes Funds",
-            "note": "Chaque mois est pris sur tes Funds quand le précédent se termine. Annulable à tout moment.",
+            "note": "Nouvelles commandes · Paiement unique pour 30 jours. Renouvellement désactivé. Avant expiration, payez à nouveau ou activez le renouvellement dans Facturation pour éviter suspension et suppression.",
             "support": "Les serveurs payants se commandent via le support : compose ton serveur, envoie le ticket, et l'équipe le met en place pour toi."
           },
           "servers": {
             "title": "Tes serveurs payants"
           },
-          "perMonth": "{price} / mois",
+          "perMonth": "{price} / 30 jours",
           "sizeOf": "{threads} threads · {memory} Go · {disk} Go",
           "sizeOfOne": "{threads} thread · {memory} Go · {disk} Go",
           "build": {
@@ -2416,7 +2416,7 @@
             "funds": "Tes Funds : {funds}",
             "fundsLoading": "Vérification de tes Funds…",
             "left": "Reste après paiement : {rest}",
-            "renewal": "Le premier mois est payé maintenant. Chaque mois suivant se renouvelle avec tes Funds ; désactive le renouvellement quand tu veux.",
+            "renewal": "Paiement unique pour 30 jours. Renouvellement désactivé. Avant expiration, payez à nouveau ou activez le renouvellement dans Facturation pour éviter suspension et suppression.",
             "short": "Il te manque {missing} de Funds.",
             "pay": "Payer {price} et créer",
             "paid": "{price} payés. Ton serveur est en cours de préparation."
@@ -3330,7 +3330,7 @@
           },
           "autoRenew": {
             "label": "Renouveler automatiquement",
-            "description": "À la fin, elle se renouvelle à son prix du moment ({cost} aujourd'hui), si votre solde le couvre.",
+            "description": "Si activé, votre solde est débité au tarif en vigueur ({cost} aujourd’hui) tous les {days} jours, jusqu’à 10 minutes avant expiration. Désactivez ici pour annuler.",
             "noteOn": "Renews by itself from your balance when it ends.",
             "noteOff": "Doesn't renew by itself.",
             "on": "{name} se renouvelle désormais automatiquement.",
@@ -12184,13 +12184,14 @@
           "billing": {
             "title": "Facturation",
             "note": "Ce serveur est payé chaque mois avec tes Funds Zaleris.",
-            "price": "{price} / mois pris sur tes Funds.",
+            "price": "{price} / 30 jours",
             "paidUntil": "Payé jusqu’au {date}. Se renouvelle avec tes Funds.",
             "ends": "Se termine le {date}.",
             "unpaid": "Non payé depuis le {since} : supprimé le {date} s’il n’est pas payé.",
             "ownerOnly": "Seul le propriétaire peut modifier sa facturation.",
-            "renewalOn": "Renouvellement : activé",
-            "renewalOff": "Renouvellement : désactivé",
+            "renewalOn": "Désactiver le renouvellement automatique",
+            "renewalOff": "Activer le renouvellement automatique",
+            "enableTerms": "Prélever {price} sur mes fonds Zaleris tous les 30 jours à partir du {date}, immédiatement en cas de retard, jusqu’à désactivation ici dans Facturation.",
             "payAhead": "Payer le mois suivant maintenant",
             "allServers": "Tous les serveurs payants",
             "confirm": {

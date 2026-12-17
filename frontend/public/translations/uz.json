@@ -2368,13 +2368,13 @@
           },
           "funds": {
             "title": "Funds balansingiz",
-            "note": "Har oy oldingisi tugaganda Funds balansingizdan yechiladi. Istalgan vaqtda bekor qilish mumkin.",
+            "note": "Yangi buyurtmalar · 30 kun uchun bir martalik to‘lov. Avtomatik uzaytirish o‘chiq. To‘xtatish va o‘chirishning oldini olish uchun muddat tugashidan oldin qayta to‘lang yoki To‘lovlar bo‘limida uzaytirishni yoqing.",
             "support": "Pullik serverlar qoʻllab-quvvatlash orqali buyurtma qilinadi: serveringizni yigʻing, murojaatni yuboring, jamoa uni sozlaydi."
           },
           "servers": {
             "title": "Pullik serverlaringiz"
           },
-          "perMonth": "{price} / oy",
+          "perMonth": "{price} / 30 kun",
           "sizeOf": "{threads} ta oqim · {memory} GB · {disk} GB",
           "sizeOfOne": "{threads} ta oqim · {memory} GB · {disk} GB",
           "build": {
@@ -2416,7 +2416,7 @@
             "funds": "Funds balansingiz: {funds}",
             "fundsLoading": "Funds balansingiz tekshirilmoqda…",
             "left": "Toʻlovdan keyin qoladi: {rest}",
-            "renewal": "Birinchi oy hozir toʻlanadi. Keyingi har oy Funds balansingizdan uzaytiriladi; uzaytirishni istalgan vaqtda oʻchirishingiz mumkin.",
+            "renewal": "30 kun uchun bir martalik to‘lov. Avtomatik uzaytirish o‘chiq. To‘xtatish va o‘chirishning oldini olish uchun muddat tugashidan oldin qayta to‘lang yoki To‘lovlar bo‘limida uzaytirishni yoqing.",
             "short": "Sizga yana {missing} Funds kerak.",
             "pay": "{price} to'lash va yaratish",
             "paid": "{price} toʻlandi. Serveringiz sozlanmoqda."
@@ -3327,7 +3327,7 @@
           },
           "autoRenew": {
             "label": "Avtomatik yangilash",
-            "description": "Muddat tugaganda, balansingiz yetsa, u oʻsha paytdagi narxda (bugun {cost}) yangilanadi.",
+            "description": "Yoqilganda har {days} kunda, muddat tugashidan ko‘pi bilan 10 daqiqa oldin balansdan amaldagi narx (bugun {cost}) yechiladi. Bekor qilish uchun shu yerda o‘chiring.",
             "noteOn": "Renews by itself from your balance when it ends.",
             "noteOff": "Doesn't renew by itself.",
             "on": "{name} endi avtomatik yangilanadi.",
@@ -6617,13 +6617,14 @@
           "billing": {
             "title": "To'lov",
             "note": "Bu server har oy Zaleris'dagi Funds balansingizdan to'lanadi.",
-            "price": "Funds balansingizdan {price} / oy.",
+            "price": "{price} / 30 kun",
             "paidUntil": "{date} gacha toʻlangan. Funds balansingizdan uzaytiriladi.",
             "ends": "{date} da tugaydi.",
             "unpaid": "{since} dan beri toʻlanmagan: toʻlanmasa {date} kuni oʻchiriladi.",
             "ownerOnly": "Toʻlovni faqat egasi oʻzgartira oladi.",
-            "renewalOn": "Uzaytirish: yoqilgan",
-            "renewalOff": "Uzaytirish: oʻchirilgan",
+            "renewalOn": "Avtomatik uzaytirishni o‘chirish",
+            "renewalOff": "Avtomatik uzaytirishni yoqish",
+            "enableTerms": "{date} dan boshlab har 30 kunda, muddati o‘tgan bo‘lsa darhol, To‘lovlar bo‘limida o‘chirgunimcha Zaleris balansimdan {price} yechilsin.",
             "payAhead": "Keyingi oyni hozir toʻlash",
             "allServers": "Barcha pullik serverlar",
             "confirm": {

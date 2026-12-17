@@ -1,7 +1,6 @@
 // plugged.host: a paid server's month as the Paid page and Settings › Billing show it: the status line, the renewal toggle and "Pay next month now" (docs/features/dedicated.md)
 import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
-import { httpErrorToHuman } from '@/api/axios.ts';
 import payServerBillingAhead from '@/api/server/billing/payServerBillingAhead.ts';
 import updateServerBilling from '@/api/server/billing/updateServerBilling.ts';
 import { formatEuro } from '@/elements/AddFundsLink.tsx';
@@ -78,8 +77,7 @@ export function PaidBillingActions({
   const { t, language } = useTranslations();
   const { addToast } = useToast();
   const queryClient = useQueryClient();
-  const [confirming, setConfirming] = useState<'renewal' | 'pay' | null>(null);
-  const [loading, setLoading] = useState(false);
+  const [confirming, setConfirming] = useState<'renewal' | 'enable' | 'pay' | null>(null);
 
   const price = formatEuro(subscription.price, language);
   const paidUntil = day(subscription.paidUntil);
@@ -100,18 +98,15 @@ export function PaidBillingActions({
     addToast(t(`${base}.toast.off`, { date: paidUntil }), 'success');
   };
 
-  const renewalOn = () => {
-    setLoading(true);
-    updateServerBilling(serverUuid, true)
-      .then((fresh) => {
-        changed(fresh);
-        addToast(t(`${base}.toast.on`, {}), 'success');
-      })
-      .catch((error) => {
-        addToast(httpErrorToHuman(error), 'error');
-        queryClient.invalidateQueries({ queryKey: queryKeys.user.balance() });
-      })
-      .finally(() => setLoading(false));
+  const renewalOn = async () => {
+    try {
+      changed(await updateServerBilling(serverUuid, true, subscription.price));
+      setConfirming(null);
+      addToast(t(`${base}.toast.on`, {}), 'success');
+    } finally {
+      queryClient.invalidateQueries({ queryKey: queryKeys.server(serverUuid).billing() });
+      queryClient.invalidateQueries({ queryKey: queryKeys.user.servers.dedicated() });
+    }
   };
 
   const payAhead = async () => {
@@ -129,6 +124,16 @@ export function PaidBillingActions({
 
   return (
     <>
+      <ConfirmationModal
+        opened={confirming === 'enable'}
+        onClose={() => setConfirming(null)}
+        title={t(`${base}.renewalOff`, {})}
+        confirm={t(`${base}.renewalOff`, {})}
+        confirmColor='blue'
+        onConfirmed={renewalOn}
+      >
+        {t(`${base}.enableTerms`, { price, date: paidUntil })}
+      </ConfirmationModal>
       <ConfirmationModal
         opened={confirming === 'renewal'}
         onClose={() => setConfirming(null)}
@@ -155,7 +160,7 @@ export function PaidBillingActions({
             {t(`${base}.renewalOn`, {})}
           </Button>
         ) : (
-          <Button variant='default' size='sm' loading={loading} onClick={renewalOn}>
+          <Button variant='default' size='sm' onClick={() => setConfirming('enable')}>
             {t(`${base}.renewalOff`, {})}
           </Button>
         )}

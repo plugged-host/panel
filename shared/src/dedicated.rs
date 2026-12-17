@@ -828,8 +828,8 @@ pub async fn order(
     };
 
     if let Err(err) = sqlx::query(
-        "INSERT INTO server_subscriptions (server_uuid, user_uuid, price, paid_until)
-        VALUES ($1, $2, $3, NOW() + make_interval(days => $4))",
+        "INSERT INTO server_subscriptions (server_uuid, user_uuid, price, paid_until, renews)
+        VALUES ($1, $2, $3, NOW() + make_interval(days => $4), FALSE)",
     )
     .bind(server.uuid)
     .bind(user.uuid)

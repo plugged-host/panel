@@ -162,7 +162,8 @@ deleting the plan changes no server; empty for a size a player built). A dedicat
    `dedicated:refund:<uuid>`; a refund noprofit.space refuses is logged as an error to refund by
    hand).
 4. `server_subscriptions` records it: `price` (the month's price at the order), `paid_until` (30
-   days on), `renews`.
+   days on), and `renews = false`. Paying an overdue server once preserves this choice.
+   Enabling renewal requires confirmation of the recurring price and interval.
 
 The Funds noprofit.space answers with after a spend are stored on the account's link, so the
 sidebar shows them before the next sync.
@@ -219,7 +220,7 @@ From the same task (`shared/src/notifications.rs`):
 | `GET /api/client/servers/create/dedicated` | `servers.read` | `pricing`: `cpu`, `memory`, `disk`, each `price` (ten-thousandths of a euro), `min`, `step`, `max`, `extra`, `free` (`null` while Paid is off); `locations`: the public locations with dedicated nodes open to new servers, each with `rooms` (per node: free `threads`, `memory` and `disk` in MiB, `disk` `null` without a limit); `self_service`: noprofit.space is connected, so the size is ordered here; `servers`: the account's paid servers (`uuid`, `uuid_short`, `name`, `threads`, `memory`, `disk`, `price`, `paid_until`, `renews`, `unpaid_since`, `delete_at`) |
 | `POST /api/client/servers/create/dedicated` | `servers.deploy` | Order a size: `cpu_threads`, `memory` and `disk` (MiB, whole GB), `location_uuid`, `name`, `egg_uuid`, `variant`, `eula`. 400 Paid off or a size not offered, 402 too few Funds or no noprofit.space account, 409 sold out |
 | `GET /api/client/servers/{server}/billing` | the server | `subscription`: `price`, `paid_until`, `renews`, `unpaid_since`, `delete_at` (`null` when nobody pays for it here) |
-| `POST /api/client/servers/{server}/billing` | the owner | `renews`: cancel or keep; on for an ended month pays it now (402 too few Funds). Reachable while suspended |
+| `POST /api/client/servers/{server}/billing` | the owner | `renews`, plus `accepted_price` in cents to enable (409 on mismatch). Cancel without a price. Enabling after expiry pays immediately (402 too few Funds). Reachable while suspended |
 | `POST /api/client/servers/{server}/billing/pay` | the owner | Pay the next month now, or the unpaid one (402 too few Funds, 409 more than a month paid already). Reachable while suspended |
 | `GET /api/client/servers/create` | `servers.deploy` | `dedicated_offered`: whether the page links to Paid |
 | `GET /api/settings` | none | `games.dedicated_name` (the product name), `games.dedicated_offered`, `games.dedicated_from` (the smallest size's price, cents): the sidebar entry and the spots that lead to Paid |

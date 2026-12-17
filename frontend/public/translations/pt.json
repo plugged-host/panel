@@ -2368,13 +2368,13 @@
           },
           "funds": {
             "title": "Seus Funds",
-            "note": "Cada mês é descontado dos seus Funds quando o anterior termina. Cancele quando quiser.",
+            "note": "Novos pedidos · Pagamento único por 30 dias. Renovação automática desativada. Pague novamente ou ative a renovação em Cobrança antes do vencimento para evitar suspensão e exclusão.",
             "support": "Servidores pagos são pedidos pelo suporte: monte seu servidor, envie o ticket e a equipe configura para você."
           },
           "servers": {
             "title": "Seus servidores pagos"
           },
-          "perMonth": "{price} / mês",
+          "perMonth": "{price} / 30 dias",
           "sizeOf": "{threads} threads · {memory} GB · {disk} GB",
           "sizeOfOne": "{threads} thread · {memory} GB · {disk} GB",
           "build": {
@@ -2416,7 +2416,7 @@
             "funds": "Seus Funds: {funds}",
             "fundsLoading": "Verificando seus Funds…",
             "left": "Sobra depois de pagar: {rest}",
-            "renewal": "O primeiro mês é pago agora. Cada mês seguinte é renovado com seus Funds; desligue a renovação quando quiser.",
+            "renewal": "Pagamento único por 30 dias. Renovação automática desativada. Pague novamente ou ative a renovação em Cobrança antes do vencimento para evitar suspensão e exclusão.",
             "short": "Faltam {missing} em Funds.",
             "pay": "Pagar {price} e criar",
             "paid": "{price} pago. Seu servidor está sendo preparado."
@@ -3327,7 +3327,7 @@
           },
           "autoRenew": {
             "label": "Renovar automaticamente",
-            "description": "Quando terminar, é renovada pelo preço do momento ({cost} hoje), se o seu saldo cobrir.",
+            "description": "Quando ativada, a renovação desconta do saldo o preço vigente (hoje {cost}) a cada {days} dias, até 10 minutos antes do vencimento. Desative aqui para cancelar.",
             "noteOn": "Renews by itself from your balance when it ends.",
             "noteOff": "Doesn't renew by itself.",
             "on": "O {name} agora é renovado automaticamente.",
@@ -6617,13 +6617,14 @@
           "billing": {
             "title": "Cobrança",
             "note": "Este servidor é pago todo mês com seus Funds do Zaleris.",
-            "price": "{price} / mês dos seus Funds.",
+            "price": "{price} / 30 dias",
             "paidUntil": "Pago até {date}. Renova com seus Funds.",
             "ends": "Termina em {date}.",
             "unpaid": "Não pago desde {since}: será excluído em {date} se não for pago.",
             "ownerOnly": "Só o dono pode mudar a cobrança.",
-            "renewalOn": "Renovação: Ligada",
-            "renewalOff": "Renovação: Desligada",
+            "renewalOn": "Desativar renovação automática",
+            "renewalOff": "Ativar renovação automática",
+            "enableTerms": "Descontar {price} do saldo Zaleris a cada 30 dias a partir de {date}, imediatamente se estiver vencido, até eu desativar aqui em Cobrança.",
             "payAhead": "Pagar o próximo mês agora",
             "allServers": "Todos os servidores pagos",
             "confirm": {

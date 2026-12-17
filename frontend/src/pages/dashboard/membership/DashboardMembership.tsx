@@ -474,10 +474,16 @@ export default function DashboardMembership() {
           // a membership that runs may renew by itself: tokens first, the second with credits when
           // only credits buy it (shared/src/economy.rs renewal_pay)
           const plusplusRenewal = tokensOffer ?? creditsOffer;
-          const autoRenewSwitch = (kind: MembershipKind, name: string, checked: boolean, cost: string) => (
+          const autoRenewSwitch = (
+            kind: MembershipKind,
+            name: string,
+            checked: boolean,
+            cost: string,
+            days: number,
+          ) => (
             <Switch
               label={t(`${page}.autoRenew.label`, {})}
-              description={checked ? t(`${page}.autoRenew.noteOn`, {}) : t(`${page}.autoRenew.noteOff`, {})}
+              description={t(`${page}.autoRenew.description`, { cost, days })}
               checked={checked}
               disabled={switching}
               onChange={(event) => toggleAutoRenew(kind, name, event.currentTarget.checked)}
@@ -635,6 +641,7 @@ export default function DashboardMembership() {
                           economy.plusName,
                           economy.plusAutoRenew,
                           costText('tokens', economy.plusCost),
+                          economy.plusDays,
                         )}
 
                       {plusShort ? earnMore : <p className='theme-eco-small'>{t(`${page}.extendHint`, {})}</p>}
@@ -667,6 +674,7 @@ export default function DashboardMembership() {
                           economy.plusplusName,
                           economy.plusplusAutoRenew,
                           costText(plusplusRenewal.pay, plusplusRenewal.cost),
+                          plusplusRenewal.days,
                         )}
 
                       {economy.plusplusOffers.length === 0 ? (

@@ -2368,13 +2368,13 @@
           },
           "funds": {
             "title": "Funds bakiyen",
-            "note": "Her ay, bir önceki bittiğinde Funds bakiyenden alınır. İstediğin zaman iptal edebilirsin.",
+            "note": "Yeni siparişler · 30 gün için tek ödeme. Otomatik yenileme kapalı. Askıya alma ve silinmeyi önlemek için süre dolmadan tekrar ödeyin veya Faturalandırma bölümünde yenilemeyi açın.",
             "support": "Ücretli sunucular destek üzerinden sipariş edilir: sunucunu oluştur, talebi gönder, ekip senin için kursun."
           },
           "servers": {
             "title": "Ücretli sunucuların"
           },
-          "perMonth": "{price} / ay",
+          "perMonth": "{price} / 30 gün",
           "sizeOf": "{threads} iş parçacığı · {memory} GB · {disk} GB",
           "sizeOfOne": "{threads} iş parçacığı · {memory} GB · {disk} GB",
           "build": {
@@ -2416,7 +2416,7 @@
             "funds": "Funds bakiyen: {funds}",
             "fundsLoading": "Funds bakiyen kontrol ediliyor…",
             "left": "Ödemeden sonra kalan: {rest}",
-            "renewal": "İlk ay şimdi ödenir. Sonraki her ay Funds bakiyenden yenilenir; yenilemeyi istediğin zaman kapatabilirsin.",
+            "renewal": "30 gün için tek ödeme. Otomatik yenileme kapalı. Askıya alma ve silinmeyi önlemek için süre dolmadan tekrar ödeyin veya Faturalandırma bölümünde yenilemeyi açın.",
             "short": "{missing} daha Funds gerekiyor.",
             "pay": "{price} öde ve oluştur",
             "paid": "{price} ödendi. Sunucun kuruluyor."
@@ -3330,7 +3330,7 @@
           },
           "autoRenew": {
             "label": "Otomatik yenile",
-            "description": "Süresi bittiğinde, bakiyeniz yetiyorsa o anki fiyatından yenilenir (bugün {cost}).",
+            "description": "Açıkken her {days} günde bir, süre bitiminden en fazla 10 dakika önce güncel ücret (bugün {cost}) bakiyenizden düşülür. İptal için buradan kapatın.",
             "noteOn": "Renews by itself from your balance when it ends.",
             "noteOff": "Doesn't renew by itself.",
             "on": "{name} artık otomatik olarak yenilenecek.",
@@ -6617,13 +6617,14 @@
           "billing": {
             "title": "Faturalandırma",
             "note": "Bu sunucu her ay Zaleris Funds bakiyenden ödenir.",
-            "price": "Funds bakiyenden {price} / ay.",
+            "price": "{price} / 30 gün",
             "paidUntil": "{date} tarihine kadar ödendi. Funds bakiyenden yenilenir.",
             "ends": "{date} tarihinde sona erer.",
             "unpaid": "{since} tarihinden beri ödenmedi: ödenmezse {date} tarihinde silinir.",
             "ownerOnly": "Faturalandırmayı yalnızca sahibi değiştirebilir.",
-            "renewalOn": "Yenileme: Açık",
-            "renewalOff": "Yenileme: Kapalı",
+            "renewalOn": "Otomatik yenilemeyi kapat",
+            "renewalOff": "Otomatik yenilemeyi aç",
+            "enableTerms": "{date} tarihinden itibaren her 30 günde bir, gecikmişse hemen, Faturalandırma bölümünde kapatana kadar Zaleris bakiyemden {price} çekilsin.",
             "payAhead": "Sonraki ayı şimdi öde",
             "allServers": "Tüm ücretli sunucular",
             "confirm": {

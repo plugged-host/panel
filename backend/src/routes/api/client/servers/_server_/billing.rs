@@ -58,6 +58,9 @@ mod post {
         /// ended, it pays now and lifts the unpaid suspension.
         #[garde(skip)]
         renews: bool,
+        /// Price in euro cents accepted for each 30-day renewal. Omit when cancelling.
+        #[garde(skip)]
+        accepted_price: Option<i32>,
     }
 
     #[derive(ToSchema, Serialize)]
@@ -91,12 +94,14 @@ mod post {
                 .with_status(StatusCode::FORBIDDEN)
                 .ok();
         }
-        if shared::dedicated::subscription(&state, server.uuid)
-            .await?
-            .is_none()
-        {
+        let Some(subscription) = shared::dedicated::subscription(&state, server.uuid).await? else {
             return ApiResponse::error("this server is not paid for here")
                 .with_status(StatusCode::NOT_FOUND)
+                .ok();
+        };
+        if data.renews && data.accepted_price != Some(subscription.price) {
+            return ApiResponse::error("review and confirm the current 30-day renewal price")
+                .with_status(StatusCode::CONFLICT)
                 .ok();
         }
 
@@ -104,7 +109,14 @@ mod post {
         activity_logger
             .log(
                 "server:billing.renews",
-                serde_json::json!({ "renews": data.renews, "paid": renewal == Some(Renewal::Paid) }),
+                serde_json::json!({
+                    "renews": data.renews,
+                    "paid": renewal == Some(Renewal::Paid),
+                    "price_cents": subscription.price,
+                    "period_days": shared::dedicated::MONTH_DAYS,
+                    "paid_until": subscription.paid_until,
+                    "terms_version": "2026-12-17.3",
+                }),
             )
             .await;
 

@@ -402,8 +402,8 @@ second membership's credit price gets it too: the panel sends the discounted amo
 ### Auto-renew
 
 Opt-in per membership, off until its member switches it on: while a membership runs, its card on
-the Membership page has a **Renew automatically** switch ("As it ends, it renews at its price then
-(15 tokens today), if your balance covers it."). The `settle_memberships` task (every minute) first
+the Membership page has a **Renew automatically** switch showing the current cost, interval in days,
+earliest charge time and how to cancel. The `settle_memberships` task (every minute) first
 renews every membership switched on that ends within the next 10 minutes, or ended less than an
 hour ago (the task could not run then), before it settles lapses, so a renewed membership never
 lapses:

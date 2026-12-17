@@ -1341,8 +1341,8 @@ const baseTranslations = defineTranslations({
             },
             // plugged.host: an unpaid paid server, paid now from Zaleris Funds (docs/features/dedicated.md)
             unpaid: {
-              price: 'The month costs {price}.',
-              priceFunds: 'The month costs {price}. Your Funds: {funds}.',
+              price: '30 days cost {price}.',
+              priceFunds: '30 days cost {price}. Your Funds: {funds}.',
               short: "Your Funds don't cover the month.",
               payNow: 'Pay now',
               paid: 'Paid. Your server is no longer suspended.',
@@ -2225,7 +2225,7 @@ const baseTranslations = defineTranslations({
         dedicated: {
           description:
             '{name} servers have CPU threads and memory of their own. Build yours below, send the order, and the team sets it up for you.',
-          subtitle: 'Servers with CPU threads and memory of their own, paid monthly from your Zaleris Funds.',
+          subtitle: 'Servers with CPU threads and memory of their own, paid in 30-day periods from your Zaleris Funds.',
           benefits: {
             title: 'What you get',
             threads: 'Dedicated CPU threads',
@@ -2235,14 +2235,14 @@ const baseTranslations = defineTranslations({
           },
           funds: {
             title: 'Your Funds',
-            note: 'Every month is taken from your Funds when the last one ends. Cancel any time.',
+            note: 'New orders · Pay once for 30 days. Auto-renew is off. Pay again or enable renewal in Billing before expiry to avoid suspension and deletion.',
             support:
               'Paid servers are ordered through support: build your server, send the ticket, and the team sets it up for you.',
           },
           servers: {
             title: 'Your paid servers',
           },
-          perMonth: '{price} / month',
+          perMonth: '{price} / 30 days',
           sizeOf: '{threads} threads · {memory} GB · {disk} GB',
           sizeOfOne: '{threads} thread · {memory} GB · {disk} GB',
           // the player builds the size, the price follows (PaidBuilder.tsx)
@@ -2278,9 +2278,9 @@ const baseTranslations = defineTranslations({
           // where free players meet Paid: the create page, the start queue, the waiting room
           upsell: {
             card: 'CPU threads and memory of your own. No start queue, no waiting room.',
-            from: 'From {price} / month',
+            from: 'From {price} / 30 days',
             build: 'Build yours',
-            wait: 'Paid servers never wait here. {name} from {price} / month.',
+            wait: 'Paid servers never wait here. {name} from {price} / 30 days.',
             waitNoPrice: 'Paid servers never wait here.',
           },
           // ordered here and paid with Zaleris Funds (PaidBuilder.tsx)
@@ -2288,7 +2288,8 @@ const baseTranslations = defineTranslations({
             funds: 'Your Funds: {funds}',
             fundsLoading: 'Checking your Funds…',
             left: 'Left after paying: {rest}',
-            renewal: 'The first month is paid now. Each next month renews from your Funds; turn renewal off any time.',
+            renewal:
+              'Pay once for 30 days. Auto-renew is off. Pay again or enable renewal in Billing before expiry to avoid suspension and deletion.',
             short: 'You need {missing} more Funds.',
             pay: 'Pay {price} and create',
             paid: 'Paid {price}. Your server is being set up.',
@@ -3252,7 +3253,8 @@ const baseTranslations = defineTranslations({
           },
           autoRenew: {
             label: 'Renew automatically',
-            description: 'As it ends, it renews at its price then ({cost} today), if your balance covers it.',
+            description:
+              'When enabled, your balance pays the current rate ({cost} today) every {days} days, up to 10 minutes before expiry. Switch off here to cancel.',
             noteOn: 'Renews by itself from your balance when it ends.',
             noteOff: "Doesn't renew by itself.",
             on: '{name} renews automatically now.',
@@ -12774,15 +12776,17 @@ const baseTranslations = defineTranslations({
           // plugged.host: a server paid monthly with Zaleris Funds (docs/features/dedicated.md)
           billing: {
             title: 'Billing',
-            note: 'This server is paid monthly with your Zaleris Funds.',
-            price: '{price} / month from your Funds.',
+            note: 'This server is paid from Zaleris Funds in 30-day periods.',
+            price: '{price} / 30 days',
             paidUntil: 'Paid until {date}. Renews from your Funds.',
             ends: 'Ends on {date}.',
             unpaid: 'Not paid since {since}: deleted on {date} unless paid.',
             ownerOnly: 'Only the owner can change its billing.',
-            renewalOn: 'Renewal: On',
-            renewalOff: 'Renewal: Off',
-            payAhead: 'Pay next month now',
+            renewalOn: 'Turn off auto-renew',
+            renewalOff: 'Enable auto-renew',
+            enableTerms:
+              'Deduct {price} from my Zaleris Funds every 30 days from {date}, immediately if overdue. Renewals continue until I turn them off here in Billing.',
+            payAhead: 'Pay for 30 more days',
             allServers: 'All paid servers',
             confirm: {
               title: 'Turn renewal off?',
@@ -12790,7 +12794,7 @@ const baseTranslations = defineTranslations({
               button: 'Turn off',
             },
             confirmPay: {
-              title: 'Pay next month now?',
+              title: 'Pay for 30 more days?',
               body: '{price} is taken from your Funds now, and {name} is paid until {date}.',
               button: 'Pay {price}',
             },

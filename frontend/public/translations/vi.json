@@ -2368,13 +2368,13 @@
           },
           "funds": {
             "title": "Funds của bạn",
-            "note": "Mỗi tháng được trừ từ Funds của bạn khi tháng trước kết thúc. Hủy bất cứ lúc nào.",
+            "note": "Đơn hàng mới · Thanh toán một lần cho 30 ngày. Tự động gia hạn đang tắt. Hãy thanh toán lại hoặc bật gia hạn trong Thanh toán trước hạn để tránh bị tạm ngưng và xóa.",
             "support": "Máy chủ trả phí được đặt qua hỗ trợ: chọn cấu hình, gửi yêu cầu, và đội ngũ sẽ thiết lập cho bạn."
           },
           "servers": {
             "title": "Máy chủ trả phí của bạn"
           },
-          "perMonth": "{price} / tháng",
+          "perMonth": "{price} / 30 ngày",
           "sizeOf": "{threads} luồng · {memory} GB · {disk} GB",
           "sizeOfOne": "{threads} luồng · {memory} GB · {disk} GB",
           "build": {
@@ -2416,7 +2416,7 @@
             "funds": "Funds của bạn: {funds}",
             "fundsLoading": "Đang kiểm tra Funds của bạn…",
             "left": "Còn lại sau khi thanh toán: {rest}",
-            "renewal": "Tháng đầu được thanh toán ngay. Mỗi tháng tiếp theo sẽ gia hạn từ Funds của bạn; bạn có thể tắt gia hạn bất cứ lúc nào.",
+            "renewal": "Thanh toán một lần cho 30 ngày. Tự động gia hạn đang tắt. Hãy thanh toán lại hoặc bật gia hạn trong Thanh toán trước hạn để tránh bị tạm ngưng và xóa.",
             "short": "Bạn cần thêm {missing} Funds.",
             "pay": "Thanh toán {price} và tạo",
             "paid": "Đã thanh toán {price}. Máy chủ của bạn đang được thiết lập."
@@ -3330,7 +3330,7 @@
           },
           "autoRenew": {
             "label": "Tự động gia hạn",
-            "description": "Khi hết hạn, gói sẽ được gia hạn theo giá lúc đó ({cost} hiện nay), nếu số dư của bạn đủ.",
+            "description": "Khi bật, số dư sẽ bị trừ theo giá hiện hành (hôm nay là {cost}) mỗi {days} ngày, sớm nhất 10 phút trước khi hết hạn. Tắt tại đây để hủy.",
             "noteOn": "Renews by itself from your balance when it ends.",
             "noteOff": "Doesn't renew by itself.",
             "on": "{name} giờ sẽ tự động gia hạn.",
@@ -12184,13 +12184,14 @@
           "billing": {
             "title": "Thanh toán",
             "note": "Máy chủ này được thanh toán hằng tháng bằng Funds trên Zaleris của bạn.",
-            "price": "{price} / tháng từ Funds của bạn.",
+            "price": "{price} / 30 ngày",
             "paidUntil": "Đã thanh toán đến {date}. Gia hạn từ Funds của bạn.",
             "ends": "Kết thúc vào {date}.",
             "unpaid": "Chưa thanh toán từ {since}: sẽ bị xóa vào {date} nếu không được thanh toán.",
             "ownerOnly": "Chỉ chủ sở hữu mới có thể thay đổi thanh toán.",
-            "renewalOn": "Gia hạn: Bật",
-            "renewalOff": "Gia hạn: Tắt",
+            "renewalOn": "Tắt tự động gia hạn",
+            "renewalOff": "Bật tự động gia hạn",
+            "enableTerms": "Trừ {price} từ số dư Zaleris mỗi 30 ngày từ {date}, ngay lập tức nếu quá hạn, cho đến khi tôi tắt tại mục Thanh toán.",
             "payAhead": "Thanh toán tháng sau ngay",
             "allServers": "Tất cả máy chủ trả phí",
             "confirm": {

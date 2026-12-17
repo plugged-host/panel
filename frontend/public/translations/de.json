@@ -2367,13 +2367,13 @@
           },
           "funds": {
             "title": "Deine Funds",
-            "note": "Jeder Monat wird von deinen Funds abgebucht, wenn der letzte endet. Jederzeit kündbar.",
+            "note": "Neue Bestellungen · Einmalig für 30 Tage zahlen. Automatische Verlängerung ist aus. Vor Ablauf erneut zahlen oder in der Abrechnung verlängern, um Sperrung und Löschung zu vermeiden.",
             "support": "Bezahlte Server werden über den Support bestellt: Stell deinen Server zusammen, schick das Ticket ab, und das Team richtet ihn für dich ein."
           },
           "servers": {
             "title": "Deine bezahlten Server"
           },
-          "perMonth": "{price} / Monat",
+          "perMonth": "{price} / 30 Tage",
           "sizeOf": "{threads} Threads · {memory} GB · {disk} GB",
           "sizeOfOne": "{threads} Thread · {memory} GB · {disk} GB",
           "build": {
@@ -2415,7 +2415,7 @@
             "funds": "Deine Funds: {funds}",
             "fundsLoading": "Deine Funds werden geprüft…",
             "left": "Danach übrig: {rest}",
-            "renewal": "Der erste Monat wird jetzt bezahlt. Jeder weitere Monat verlängert sich aus deinen Funds; die Verlängerung kannst du jederzeit ausschalten.",
+            "renewal": "Einmalig für 30 Tage zahlen. Automatische Verlängerung ist aus. Vor Ablauf erneut zahlen oder in der Abrechnung verlängern, um Sperrung und Löschung zu vermeiden.",
             "short": "Dir fehlen noch {missing} Funds.",
             "pay": "{price} bezahlen und erstellen",
             "paid": "{price} bezahlt. Dein Server wird eingerichtet."
@@ -3329,7 +3329,7 @@
           },
           "autoRenew": {
             "label": "Automatisch verlängern",
-            "description": "Zum Ende verlängert sie sich zum dann gültigen Preis (heute {cost}), sofern dein Guthaben reicht.",
+            "description": "Bei Aktivierung wird alle {days} Tage bis zu 10 Minuten vor Ablauf der aktuelle Preis (heute {cost}) vom Guthaben abgezogen. Zum Kündigen hier ausschalten.",
             "noteOn": "Verlängert sich am Ende aus deinem Guthaben.",
             "noteOff": "Verlängert sich nicht von selbst.",
             "on": "{name} verlängert sich jetzt automatisch.",
@@ -12270,13 +12270,14 @@
           "billing": {
             "title": "Abrechnung",
             "note": "Dieser Server wird monatlich mit deinen Zaleris-Funds bezahlt.",
-            "price": "{price} / Monat aus deinen Funds.",
+            "price": "{price} / 30 Tage",
             "paidUntil": "Bezahlt bis {date}. Verlängert sich aus deinen Funds.",
             "ends": "Endet am {date}.",
             "unpaid": "Nicht bezahlt seit {since}: wird am {date} gelöscht, falls er nicht bezahlt wird.",
             "ownerOnly": "Nur der Besitzer kann die Abrechnung ändern.",
-            "renewalOn": "Verlängerung: An",
-            "renewalOff": "Verlängerung: Aus",
+            "renewalOn": "Automatische Verlängerung deaktivieren",
+            "renewalOff": "Automatische Verlängerung aktivieren",
+            "enableTerms": "Ab {date} alle 30 Tage {price} von meinen Zaleris Funds abbuchen, bei Verzug sofort. Die Verlängerung läuft, bis ich sie hier in der Abrechnung ausschalte.",
             "payAhead": "Nächsten Monat jetzt bezahlen",
             "allServers": "Alle bezahlten Server",
             "confirm": {
