@@ -127,3 +127,7 @@ Suspension blocks new SFTP sessions and server-scoped Neo tools. Recovery uses a
 Every five minutes the task worker checks for unanswered turns older than ten minutes. Recovery uses read-only tools and stops after three system failures per user message.
 
 Customer and admin threads render stored message text with the Neo chat Markdown renderer. HTML stays text and remote images become links. Neo uses Markdown for both normal and final tool-limit replies.
+
+Neo uses a fixed reply for confirmed anti-alt holds. For appeals without a linked resource,
+the prompt supplies the same reply and allows translation. It explains the two-account
+limit per IP, shared networks and why support cannot lift the hold under Terms §15.

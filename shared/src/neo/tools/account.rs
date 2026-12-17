@@ -1137,7 +1137,7 @@ impl Tool for UnsuspendServerTool {
             }
             crate::models::server::suspension::SuspensionKind::Alt => {
                 return Ok(ToolResult::error(
-                    "This server is suspended because Zaleris's anti-alt review suspended the owner's account. Anti-alt suspensions are permanent under section 15 of https://zaleris.com/terms#anti-alt.",
+                    crate::tickets::ANTI_ALT_REPLY,
                 ));
             }
             crate::models::server::suspension::SuspensionKind::Unpaid => {
