@@ -22,6 +22,7 @@ import { bytesToString, mbToBytes } from '@/lib/format/size.ts';
 import { intlLocale } from '@/lib/languages.ts';
 import { queryKeys } from '@/lib/queryKeys.ts';
 import { storeCatalogEntrySchema, storeResourceSchema, userStoreSchema } from '@/lib/schemas/user/economy.ts';
+import { dateFormatter } from '@/lib/timezone.ts'; // plugged.host
 import { useResource } from '@/plugins/resource/useResource.ts';
 import { useToast } from '@/providers/ToastProvider.tsx';
 import { useTranslations } from '@/providers/TranslationProvider.tsx';
@@ -241,7 +242,7 @@ export default function DashboardStore() {
                   store.discount.ends
                     ? t(`${page}.sale.until`, {
                         percent: store.discount.percent,
-                        date: new Intl.DateTimeFormat(intlLocale(language), {
+                        date: dateFormatter(intlLocale(language), {
                           dateStyle: 'medium',
                           timeStyle: 'short',
                         }).format(store.discount.ends),

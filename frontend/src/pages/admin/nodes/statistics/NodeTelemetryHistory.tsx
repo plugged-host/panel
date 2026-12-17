@@ -19,6 +19,7 @@ import { useTranslations } from '@/providers/TranslationProvider.tsx';
 
 import '@mantine/charts/styles.css';
 import { intlLocale } from '@/lib/languages.ts';
+import { dateFormatter } from '@/lib/timezone.ts'; // plugged.host
 
 const RANGES = [
   { hours: 1, key: 'hour' },
@@ -84,7 +85,7 @@ export default function NodeTelemetryHistory({ node }: { node: z.infer<typeof ad
   });
 
   const rows = useMemo(() => {
-    const format = new Intl.DateTimeFormat(
+    const format = dateFormatter(
       intlLocale(language),
       hours > 24 ? { weekday: 'short', hour: '2-digit', minute: '2-digit' } : { hour: '2-digit', minute: '2-digit' },
     );

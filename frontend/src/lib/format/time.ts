@@ -1,4 +1,5 @@
 import { intlLocale } from '@/lib/languages.ts'; // plugged.host: Latin digits
+import { displayTimezone } from '@/lib/timezone.ts'; // plugged.host
 import { getTranslations } from '@/providers/TranslationProvider.tsx';
 
 let relativeTimeLanguage = '';
@@ -75,6 +76,7 @@ export function formatSeconds(seconds: number) {
 
 export function formatDateTime(timestamp: string | number | Date, precise?: boolean, short = true) {
   return new Date(timestamp).toLocaleString(intlLocale(getTranslations().language), {
+    timeZone: displayTimezone, // plugged.host
     year: 'numeric',
     month: short ? 'short' : 'long',
     day: 'numeric',

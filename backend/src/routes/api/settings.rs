@@ -1,6 +1,20 @@
 use super::State;
 use utoipa_axum::{router::OpenApiRouter, routes};
 
+// plugged.host: IP fallback for browsers without a device timezone.
+// Only use a country when IANA zone.tab lists exactly one zone for it.
+fn ip_timezone(headers: &axum::http::HeaderMap) -> Option<chrono_tz::Tz> {
+    let header = |name: &'static str| headers.get(name)?.to_str().ok();
+    if let Some(zone) = header("cf-timezone").and_then(|value| value.parse().ok()) {
+        return Some(zone);
+    }
+    let country = header("cf-ipcountry")?;
+    include_str!("country_zones.txt").lines().find_map(|line| {
+        let (code, name) = line.split_once(' ')?;
+        (code == country).then(|| name.parse().ok()).flatten()
+    })
+}
+
 mod get {
     use serde::Serialize;
     use shared::{
@@ -26,6 +40,7 @@ mod get {
         two_factor_accepted_methods: &'a [shared::settings::app::TwoFactorMethod],
         debug: bool,
         release: &'a str,
+        ip_timezone: Option<&'static str>, // plugged.host
         /// plugged.host: the theme colour, Theme v2's accent (frontend lib/accent.ts).
         theme_color: &'a str,
         /// plugged.host: the seasonal theme over it (frontend lib/seasonalTheme.ts).
@@ -206,7 +221,8 @@ mod get {
     #[utoipa::path(get, path = "/", responses(
         (status = OK, body = inline(Response)),
     ))]
-    pub async fn route(state: GetState) -> ApiResponseResult {
+    pub async fn route(state: GetState, headers: axum::http::HeaderMap) -> ApiResponseResult {
+        // plugged.host: read the optional edge timezone from request headers.
         // plugged.host: asked before the settings guard is held (docs/features/dedicated.md)
         let dedicated = shared::dedicated::offer(&state).await;
         let settings = state.settings.get().await?;
@@ -234,6 +250,7 @@ mod get {
                 two_factor_accepted_methods: &settings.app.two_factor_accepted_methods,
                 debug: state.env.is_debug(),
                 release: shared::RELEASE,
+                ip_timezone: super::ip_timezone(&headers).map(|zone| zone.name()), // plugged.host
                 theme_color: &settings.metadata.theme_color,
                 seasonal_theme: settings.metadata.seasonal_theme, // plugged.host
             },
@@ -352,4 +369,22 @@ pub fn router(state: &State) -> OpenApiRouter<State> {
     OpenApiRouter::new()
         .routes(routes!(get::route))
         .with_state(state.clone())
+}
+
+// plugged.host: missing or ambiguous location data must not guess a timezone.
+#[cfg(test)]
+mod timezone_tests {
+    use super::ip_timezone;
+
+    #[test]
+    fn prefer_specific_location() {
+        let mut headers = axum::http::HeaderMap::new();
+        headers.insert("cf-ipcountry", "US".parse().unwrap());
+        assert_eq!(ip_timezone(&headers), None);
+        headers.insert("cf-ipcountry", "JP".parse().unwrap());
+        headers.insert("cf-timezone", "invalid".parse().unwrap());
+        assert_eq!(ip_timezone(&headers), Some(chrono_tz::Asia::Tokyo));
+        headers.insert("cf-timezone", "Europe/London".parse().unwrap());
+        assert_eq!(ip_timezone(&headers), Some(chrono_tz::Europe::London));
+    }
 }

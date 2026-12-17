@@ -24,6 +24,7 @@ import { intlLocale } from '@/lib/languages.ts';
 import { armFullScript } from '@/lib/linkvertise.ts';
 import { queryKeys } from '@/lib/queryKeys.ts';
 import { userTokensSchema } from '@/lib/schemas/user/economy.ts';
+import { dateFormatter } from '@/lib/timezone.ts'; // plugged.host
 import { useResource } from '@/plugins/resource/useResource.ts';
 import { useToast } from '@/providers/ToastProvider.tsx';
 import { useTranslations } from '@/providers/TranslationProvider.tsx';
@@ -203,7 +204,7 @@ function BonusBanner({ bonus }: { bonus: TokenBonus }) {
   // within the week its weekday and time say enough
   const soon = bonus.ends !== null && bonus.ends.getTime() - Date.now() < 6 * 24 * 60 * 60 * 1000;
   const until = bonus.ends
-    ? new Intl.DateTimeFormat(
+    ? dateFormatter(
         intlLocale(language),
         soon ? { weekday: 'short', hour: '2-digit', minute: '2-digit' } : { dateStyle: 'medium', timeStyle: 'short' },
       ).format(bonus.ends)

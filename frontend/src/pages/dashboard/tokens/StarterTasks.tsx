@@ -12,6 +12,7 @@ import Badge from '@/elements/data-display/Badge.tsx';
 import { intlLocale } from '@/lib/languages.ts';
 import { queryKeys } from '@/lib/queryKeys.ts';
 import { starterTaskSchema, tokenStarterSchema } from '@/lib/schemas/user/economy.ts';
+import { dateFormatter } from '@/lib/timezone.ts'; // plugged.host
 import { useToast } from '@/providers/ToastProvider.tsx';
 import { useTranslations } from '@/providers/TranslationProvider.tsx';
 
@@ -61,7 +62,7 @@ export default function StarterTasks({ starter }: { starter: z.infer<typeof toke
         <h3 className='theme-eco-heading'>{t(`${page}.title`, {})}</h3>
         <p className='theme-eco-muted'>
           {t(`${page}.description`, {
-            date: new Intl.DateTimeFormat(intlLocale(language), { dateStyle: 'medium' }).format(starter.ends),
+            date: dateFormatter(intlLocale(language), { dateStyle: 'medium' }).format(starter.ends),
           })}
         </p>
       </div>

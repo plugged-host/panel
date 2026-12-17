@@ -31,6 +31,7 @@ import { intlLocale } from '@/lib/languages.ts';
 import { queryKeys } from '@/lib/queryKeys.ts';
 import { to } from '@/lib/routes.ts';
 import { membershipKindSchema, userEconomySchema } from '@/lib/schemas/user/economy.ts';
+import { dateFormatter } from '@/lib/timezone.ts'; // plugged.host
 import { useResource } from '@/plugins/resource/useResource.ts';
 import { useToast } from '@/providers/ToastProvider.tsx';
 import { useTranslations } from '@/providers/TranslationProvider.tsx';
@@ -568,7 +569,7 @@ export default function DashboardMembership() {
                         economy.discount.ends
                           ? t(`${page}.sale.until`, {
                               percent: economy.discount.percent,
-                              date: new Intl.DateTimeFormat(intlLocale(language), {
+                              date: dateFormatter(intlLocale(language), {
                                 dateStyle: 'medium',
                                 timeStyle: 'short',
                               }).format(economy.discount.ends),

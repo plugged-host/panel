@@ -13,6 +13,7 @@ import { adminNestSchema } from '@/lib/schemas/admin/nests.ts';
 import { adminNodeSchema } from '@/lib/schemas/admin/nodes.ts';
 import { AdminServer, AdminServerCreate, AdminServerUpdate } from '@/lib/schemas/admin/servers.ts';
 import { fullUserSchema } from '@/lib/schemas/user.ts';
+import { displayTimezone } from '@/lib/timezone.ts'; // plugged.host
 import { useResource } from '@/plugins/resource/useResource.ts';
 import { useSearchableResource } from '@/plugins/resource/useSearchableResource.ts';
 import { useTranslations } from '@/providers/TranslationProvider.tsx';
@@ -50,7 +51,7 @@ const baseServerFormValues = {
   startup: '',
   image: '',
   labels: {},
-  timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+  timezone: displayTimezone, // plugged.host
   hugepagesPassthroughEnabled: false,
   kvmPassthroughEnabled: false,
   featureLimits: {

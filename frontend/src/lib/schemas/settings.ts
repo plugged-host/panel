@@ -117,6 +117,7 @@ export const publicSettingsSchema = z.object({
     debug: z.boolean(),
     release: z.string(),
     // plugged.host: Theme v2's accent (lib/accent.ts).
+    ipTimezone: z.string().nullish(), // plugged.host
     themeColor: z.string(),
     // plugged.host: the seasonal theme over it (lib/seasonalTheme.ts).
     seasonalTheme: z.enum(['default', 'halloween', 'christmas', 'gta6']).catch('default'),

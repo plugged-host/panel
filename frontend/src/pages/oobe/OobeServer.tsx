@@ -31,6 +31,7 @@ import { adminEggSchema } from '@/lib/schemas/admin/eggs.ts';
 import { adminNestSchema } from '@/lib/schemas/admin/nests.ts';
 import { adminNodeAllocationSchema } from '@/lib/schemas/admin/nodes.ts';
 import { oobeServerSchema } from '@/lib/schemas/oobe.ts';
+import { displayTimezone } from '@/lib/timezone.ts'; // plugged.host
 import { liveValidation } from '@/plugins/form/liveValidation.ts';
 import { useSearchableResource } from '@/plugins/resource/useSearchableResource.ts';
 import { useAuth } from '@/providers/contexts/authContext.ts';
@@ -146,7 +147,7 @@ export default function OobeServer({ onNext, onBack, canGoBack, skipFrom, data }
         startup: egg.startupCommands['Default'] || Object.values(egg.startupCommands)[0] || '',
         image: form.getValues().image,
         labels: {},
-        timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+        timezone: displayTimezone, // plugged.host
         hugepagesPassthroughEnabled: false,
         kvmPassthroughEnabled: false,
         featureLimits: {

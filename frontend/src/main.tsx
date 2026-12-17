@@ -4,6 +4,7 @@ import { Extension, ExtensionContext } from 'shared';
 import App from '@/App.tsx';
 import { iconsPromise, languagesPromise, settingsPromise } from '@/bootstrap.ts';
 import { SpinnerLoader } from '@/elements/feedback/Spinner.tsx';
+import { setTimezoneFallback } from '@/lib/timezone.ts'; // plugged.host
 import { preloadRouterForPath } from '@/routers/routerImports.ts';
 import { registerAssetReloadHandler } from '@/stores/assetReload.ts';
 import { useGlobalStore } from '@/stores/global.ts';
@@ -90,6 +91,7 @@ setExtensionStylesEnabled(() => false);
   try {
     const settings = await settingsPromise;
 
+    setTimezoneFallback(settings.app.ipTimezone); // plugged.host
     disabled = settings.disabledExtensions;
     useGlobalStore.getState().setSettings(settings);
     useGlobalStore.getState().setTimeOffset(Date.now() - new Date(settings.time).getTime());

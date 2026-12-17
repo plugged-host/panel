@@ -10,6 +10,7 @@ import {
   serverTransferPlaceSchema,
   serverTransferRequestSchema,
 } from '@/lib/schemas/server/transfer.ts';
+import { displayTimezone } from '@/lib/timezone.ts'; // plugged.host
 import { useTranslations } from '@/providers/TranslationProvider.tsx';
 
 type Place = z.infer<typeof serverTransferPlaceSchema>;
@@ -43,6 +44,7 @@ export function TransferTimeline({ events }: { events: Event[] }) {
             <span>{text}</span>
             <time className='font-mono' dateTime={event.at.toISOString()}>
               {event.at.toLocaleTimeString(intlLocale(language), {
+                timeZone: displayTimezone, // plugged.host
                 hour: '2-digit',
                 minute: '2-digit',
                 second: '2-digit',
