@@ -29,6 +29,7 @@ import TextArea from '@/elements/input/TextArea.tsx';
 import TextInput from '@/elements/input/TextInput.tsx';
 import Stack from '@/elements/layout/Stack.tsx';
 import { Modal, ModalFooter } from '@/elements/modals/Modal.tsx';
+import NeoMarkdown from '@/elements/neo/NeoMarkdown.tsx';
 import ResourceView from '@/elements/ResourceView.tsx';
 import FormattedTimestamp from '@/elements/time/FormattedTimestamp.tsx';
 import Text from '@/elements/typography/Text.tsx';
@@ -356,9 +357,15 @@ export function ThreadModal({
                       <FormattedTimestamp timestamp={message.created} />
                     </span>
                   </div>
-                  <p className='whitespace-pre-wrap theme-eco-text'>
-                    {message.body || (message.authorType === 'neo' ? t(`${base}.thread.thinking`, {}) : '')}
-                  </p>
+                  <div className='theme-eco-text'>
+                    {message.body ? (
+                      <NeoMarkdown text={message.body} />
+                    ) : message.authorType === 'neo' ? (
+                      t(`${base}.thread.thinking`, {})
+                    ) : (
+                      ''
+                    )}
+                  </div>
                 </div>
               </div>
             ))}

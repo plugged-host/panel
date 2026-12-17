@@ -125,3 +125,5 @@ Nothing changes. neo is optional; without it every ticket gets the panel's ackno
 Suspension blocks new SFTP sessions and server-scoped Neo tools. Recovery uses an internal scan and never offers file exports (Terms §9).
 
 Every five minutes the task worker checks for unanswered turns older than ten minutes. Recovery uses read-only tools and stops after three system failures per user message.
+
+Customer and admin threads render stored message text with the Neo chat Markdown renderer. HTML stays text and remote images become links. Neo uses Markdown for both normal and final tool-limit replies.
