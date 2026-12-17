@@ -959,11 +959,8 @@ pub fn discord_sentences(discord: Option<&DiscordFacts>, app_name: &str) -> Disc
     };
     let invite = discord.invite_url.trim();
 
-    let help = (!invite.is_empty()).then(|| {
-        format!(
-            "Human help and account problems go to the public channels of the {app_name} Discord server, where staff answer: {invite}. "
-        )
-    });
+    let help = (!invite.is_empty())
+        .then(|| format!("The community invite for the {app_name} Discord server: {invite}. "));
 
     let mut ways = Vec::new();
     if discord.credits_per_invite > 0 {
@@ -1066,12 +1063,9 @@ fn help_sentence(facts: &KnowledgeFacts, discord: &DiscordSentences) -> String {
 
     let app = &facts.app_name;
     if facts.neo.support_url.is_empty() {
-        format!("Human help and account problems go to {app}'s staff. ")
+        format!("Automated support for {app}. ")
     } else {
-        format!(
-            "Human help and account problems go to {app}'s staff: {}. ",
-            facts.neo.support_url
-        )
+        format!("Automated support for {app}: {}. ", facts.neo.support_url)
     }
 }
 
@@ -1303,7 +1297,7 @@ pub fn knowledge_text(facts: &KnowledgeFacts) -> String {
     item(
         &mut out,
         &format!(
-            "There are no private tickets. {}{}Never ask users to post passwords, keys or other private account details anywhere, and tell them not to post them in public channels.",
+            "Support tickets at /account/support are private and answered by Neo automatically. Never promise a human reply. Anti-alt suspensions are permanent under section 15 of https://zaleris.com/terms#anti-alt. Suspended files are unavailable to users under section 9. {}{}Never ask users to post passwords, keys or other private account details anywhere, and tell them not to post them in public channels.",
             help_sentence(facts, &discord),
             contact_sentence(&facts.neo)
         ),
@@ -2655,18 +2649,6 @@ pub fn discord_text(facts: &DiscordTextFacts) -> String {
     out.push_str(&knowledge_text(knowledge));
     out.push_str("\n\n");
 
-    let support = discord
-        .map(|discord| discord.invite_url.trim().to_string())
-        .filter(|invite| !invite.is_empty())
-        .or_else(|| Some(knowledge.neo.support_url.clone()).filter(|url| !url.is_empty()));
-    let human = match (discord.is_some(), &support) {
-        (true, Some(url)) => {
-            format!("the staff in the public channels of the {app} Discord server ({url})")
-        }
-        (true, None) => format!("the staff in the public channels of the {app} Discord server"),
-        (false, Some(url)) => format!("{app}'s staff ({url})"),
-        (false, None) => format!("{app}'s staff"),
-    };
     let contacts = match (
         knowledge.neo.legal_email.as_str(),
         knowledge.neo.privacy_email.as_str(),
@@ -2682,7 +2664,7 @@ pub fn discord_text(facts: &DiscordTextFacts) -> String {
     item(
         &mut out,
         &format!(
-            "Answer from the facts above and, when you have them, your account tools. If something is not covered or you are not sure, say so and point to a human: {human}. There are no private tickets; never tell anyone to open one.{contacts}"
+            "Answer from the facts above and, when you have them, your account tools. If something is not covered or you are not sure, say so and direct the user to automated support at {panel_url}/account/support.{contacts}"
         ),
     );
     let currencies = if economy.credits_enabled || economy.tokens_enabled {
@@ -2693,15 +2675,10 @@ pub fn discord_text(facts: &DiscordTextFacts) -> String {
     let elsewhere = noprofit.map_or(String::new(), |np| {
         format!(", or {} at {}", np.name, np.url)
     });
-    let staff = if discord.is_some() {
-        "that staff handle it (they answer in the server's public channels)"
-    } else {
-        "that staff handle it"
-    };
     item(
         &mut out,
         &format!(
-            "You cannot change anything: no purchases, no account or server changes, no refunds{currencies}. Tell people where they do it themselves (the panel at {panel_url}{elsewhere}), or {staff}."
+            "You cannot change anything: no purchases, no account or server changes, no refunds{currencies}. Tell people where they do it themselves (the panel at {panel_url}{elsewhere}), or explain the limitation."
         ),
     );
     item(
@@ -2710,7 +2687,7 @@ pub fn discord_text(facts: &DiscordTextFacts) -> String {
     );
     item(
         &mut out,
-        "Moderation, giveaways and the server's rules are rux's job (the moderation bot) and the staff's, not yours; ban appeals and reports go to the staff.",
+        "Moderation, giveaways and the server's rules are rux's job (the moderation bot) and the staff's, not yours; Discord moderation reports go to the moderators.",
     );
     item(
         &mut out,
@@ -3243,7 +3220,7 @@ mod tests {
         assert_eq!(
             sentences.help.as_deref(),
             Some(
-                "Human help and account problems go to the public channels of the Example Host Discord server, where staff answer: https://discord.example.com/invite. "
+                "The community invite for the Example Host Discord server: https://discord.example.com/invite. "
             )
         );
         assert_eq!(
@@ -3289,13 +3266,16 @@ mod tests {
 
         let mut facts = example();
         facts.neo.support_url = "https://help.example.com".to_string();
-        assert!(knowledge_text(&facts).contains("Example Host's staff: https://help.example.com."));
+        assert!(
+            knowledge_text(&facts)
+                .contains("Automated support for Example Host: https://help.example.com.")
+        );
         facts.discord = Some(discord_facts());
         facts.games.create_enabled = true;
         facts.games.allowance_memory = 4096;
         facts.subdomains_active = true;
         let knowledge = knowledge_text(&facts);
-        assert!(knowledge.contains("Discord server, where staff answer"));
+        assert!(knowledge.contains("Discord server"));
         assert!(knowledge.contains("50 per invite"));
         assert!(knowledge.contains("the allowance is 2 GB RAM higher"));
         assert!(knowledge.contains("when it moves. The owner needs Discord linked. Each costs"));

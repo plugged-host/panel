@@ -1,7 +1,7 @@
 # Support tickets
 
 Players get help from the panel instead of Discord: Account › Support lists their tickets, opens a
-full thread and keeps the server's context when a person takes over. neo answers the first message
+full thread and keeps the linked server’s context. Neo answers each message
 from the server's facts when it is on; the team answers as staff on Admin › Tickets. In
 `shared/src/tickets.rs`.
 
@@ -16,21 +16,18 @@ it again, a closed one must be reopened first.
 The server is one the account owns or is a subuser of; the panel stores its UUID with the ticket, so
 staff still see which server it is about after the person deletes it (`server_uuid` becomes `NULL`).
 
-## neo's first answer
+## Automated Neo support
 
-When a ticket is created, `tickets::spawn_neo_reply` runs in the background:
+Neo replies to each user turn. The owner can retry with read-only tools, preserving the earlier
+answer. A completed answer changes an open ticket to waiting unless another message arrived.
+User messages move it back to open. Admins see open tickets first, then priority, abuse and
+technical requests, then oldest open requests. Ticket tools cannot escalate to a person.
 
-1. It takes a cache lock for the ticket and stops when a `neo` or `system` message exists already.
-2. It builds facts from the server only (name, game, node, location, address, limits, suspended or
-   hibernated, install state). It never reads files or the console.
-3. It asks neo with the account/server tools, up to *Steps per Ticket Message* model calls. Tools
-   are offered until the last call, which must be the written answer (the last call also gets a
-   final-answer nudge when tools were used), and stores the answer as a message of type `neo`. The
-   ticket body and subject are fenced as untrusted data. The prompt carries neo's writing rules
-   (`neo::prompt::WRITING`, see [neo](neo.md#the-prompt)).
-4. When neo is off, unlinked or unavailable, it writes a short `system` acknowledgement instead.
-
-The UI labels `neo` messages "Assistant" and `system` messages "Panel".
+Request a Neo review opens an abuse ticket for the linked server and runs the existing recovery
+tool as the owner. Anti-alt decisions cite Terms §15 and cannot be reversed. An abuse hold needs
+a fresh reachable scan without critical or DDoS findings. On release the panel checks the owner,
+suspension kind and timestamp again, then syncs Wings. Manual holds still need recorded approval.
+Payment and central account holds stay outside the tool. A subuser cannot invoke owner tools.
 
 ## Account › Support
 
@@ -89,8 +86,7 @@ Migration `tickets_suggestions_custom_domains`.
 
 ## Without noprofit.space
 
-Nothing changes. neo is optional; without it every ticket gets the panel's acknowledgement and a
-person answers.
+Nothing changes. neo is optional; without it every ticket gets the panel's acknowledgement and offers Retry.
 
 ## Checks
 
@@ -98,7 +94,7 @@ person answers.
   answer is labelled Assistant; with neo off, the panel's acknowledgement appears.
 - Open the ticket: the whole thread, reply, Close, Reopen. A reply to a closed ticket is refused.
   There is no delete button on the account pages; deletion is admin-only from Admin › Tickets.
-- Admin › Tickets: the new ticket is first among open ones; filter by category and status, search the
+- Admin › Tickets: verify priority and oldest-first sorting; filter by category and status, search the
   subject and the account. Reply as staff: the person gets `ticketReply`; assign yourself and clear
   it; set Waiting, Resolved and Closed.
 - A server ticket keeps its server name in both lists; delete the server: the ticket stays, without
@@ -119,12 +115,13 @@ person answers.
 - Admins can delete a ticket from Admin › Tickets (thread and attachments go with it). Owners
   cannot delete their tickets or ideas from the account pages.
 
-## Live thread, notifications and escalation
+## Live thread and notifications
 
 - The open ticket polls every 2 seconds; lists every 10. neo's answer is written into a
   placeholder message while it is generated (deltas every ~400 ms), so it grows instead of
   appearing only after a refresh. An empty neo message shows "neo is writing…".
 - Every neo reply and staff reply writes a notification; the bell polls every 10 seconds.
-- neo can call `escalate_ticket`: it marks the ticket waiting/high priority, writes a system line,
-  notifies the admins with `tickets.manage`, notifies the opener, and rux DMs the opener when a
-  Discord account is linked.
+
+Suspension blocks new SFTP sessions and server-scoped Neo tools. Recovery uses an internal scan and never offers file exports (Terms §9).
+
+Every five minutes the task worker checks for unanswered turns older than ten minutes. Recovery uses read-only tools and stops after three system failures per user message.

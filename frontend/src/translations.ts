@@ -1309,9 +1309,12 @@ const baseTranslations = defineTranslations({
             reasonTitle: 'Reason',
             deletionTitle: 'Deletion',
             deletesIn: 'This server will be deleted {time} ({date}), unless the suspension is lifted before then.',
-            notEarlier: "We don't suspend servers by mistake, and your server won't be deleted before this date.",
+            notEarlier: 'A review request does not pause the deletion deadline.',
             helpTitle: 'Getting help',
             helpLink: "If you think this is a mistake, ask for help and include the server's name.",
+            filesLocked:
+              'All server files and backups are inaccessible to users during suspension. If the suspension was a mistake, access to retained files returns once it is lifted.',
+            neoReview: 'Request a Neo review',
             openTicket: 'Open a ticket',
             getHelp: 'Get help',
             // the central anti-alt review suspended the owner's account (docs/features/suspension.md)
@@ -1332,10 +1335,9 @@ const baseTranslations = defineTranslations({
               },
               meansTitle: 'What this means',
               means:
-                'All servers of this account are suspended, and the account cannot create new servers, until the suspension is lifted.',
-              appealTitle: 'If this is wrong',
-              appeal:
-                "The Terms let you ask for a review by a person. Open a ticket, include the server's name and say why this account is yours alone (for example, you share a network with family).",
+                'All servers of this account are suspended, and the account cannot create new servers under the one-account rule.',
+              appealTitle: 'Suspension policy',
+              appeal: 'Anti-alt suspensions are permanent. Support cannot reverse them.',
             },
             // plugged.host: an unpaid paid server, paid now from Zaleris Funds (docs/features/dedicated.md)
             unpaid: {
@@ -1760,7 +1762,7 @@ const baseTranslations = defineTranslations({
             'What you type and what {name} reads from your servers is sent to AI providers ({providers}). Secrets are masked first.',
           privacyGeneric:
             'What you type and what {name} reads from your servers is sent to the AI providers this panel uses. Secrets are masked first.',
-          support: 'Talk to a person',
+          support: 'Open support',
         },
         meter: {
           hours: '{hours}h',

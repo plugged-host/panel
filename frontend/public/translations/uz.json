@@ -1496,6 +1496,8 @@
             "notEarlier": "Biz serverlarni xato tufayli muzlatmaymiz va serveringiz bu sanadan oldin oʻchirilmaydi.",
             "helpTitle": "Yordam olish",
             "helpLink": "Agar bu xato deb hisoblasangiz, yordam soʻrang va server nomini koʻrsating.",
+            "filesLocked": "Bloklash vaqtida barcha fayllar va zaxira nusxalari yopiq. Xato bloklash olib tashlanganda saqlangan fayllarga kirish tiklanadi.",
+            "neoReview": "Neo tekshiruvini so‘rash",
             "openTicket": "Murojaat ochish",
             "getHelp": "Yordam olish",
             "alt": {
@@ -1515,7 +1517,7 @@
               "meansTitle": "Bu nimani anglatadi",
               "means": "Muzlatish olib tashlanmaguncha bu hisobning barcha serverlari muzlatilgan va hisob yangi server yarata olmaydi.",
               "appealTitle": "Agar bu xato boʻlsa",
-              "appeal": "Shartlar qarorni inson tomonidan koʻrib chiqishni soʻrash imkonini beradi. Murojaat oching, server nomini koʻrsating va bu hisob nega faqat sizga tegishli ekanini tushuntiring (masalan, tarmoqni oilangiz bilan baham koʻrasiz)."
+              "appeal": "Qo‘shimcha hisoblar uchun bloklash doimiy. Yordam xizmati uni bekor qila olmaydi."
             },
             "unpaid": {
               "price": "Oy narxi {price}.",

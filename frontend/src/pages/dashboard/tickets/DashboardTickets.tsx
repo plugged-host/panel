@@ -232,13 +232,13 @@ export function ThreadModal({
     return () => window.clearInterval(timer);
   }, [uuid]);
 
-  const send = () => {
-    if (!uuid || !reply.trim()) return;
+  const send = (retry = false) => {
+    if (!uuid || sending || (!retry && !reply.trim())) return;
     setSending(true);
-    replyTicket(uuid, reply.trim())
+    replyTicket(uuid, retry ? 'Please retry the previous Neo answer without repeating any actions.' : reply.trim())
       .then((next) => {
         setThread(next);
-        setReply('');
+        if (!retry) setReply('');
         queryClient.invalidateQueries({ queryKey: queryKeys.user.tickets() });
       })
       .catch((error) => addToast(httpErrorToHuman(error), 'error'))
@@ -335,9 +335,12 @@ export function ThreadModal({
             </section>
           )}
 
-          <div className='theme-eco-list'>
+          <div className='flex flex-col gap-4 py-2' aria-live='polite'>
             {thread.messages.map((message) => (
-              <div key={message.uuid} className='theme-eco-tx'>
+              <div
+                key={message.uuid}
+                className={`min-w-0 max-w-[90%] rounded-2xl px-4 py-3 wrap-anywhere ${message.authorType === 'user' ? 'self-end rounded-br-sm bg-blue-500/15' : 'self-start rounded-bl-sm border border-(--theme-hairline)'}`}
+              >
                 <div className='flex min-w-0 flex-1 flex-col gap-1'>
                   <div className='flex flex-wrap items-baseline justify-between gap-2'>
                     <span className='theme-eco-small'>
@@ -372,8 +375,15 @@ export function ThreadModal({
                 onChange={(event) => setReply(event.currentTarget.value)}
               />
               <div className='flex flex-wrap items-center gap-2'>
-                <Button loading={sending} disabled={!reply.trim()} onClick={send}>
+                <Button loading={sending} disabled={!reply.trim()} onClick={() => send()}>
                   {t(`${base}.thread.send`, {})}
+                </Button>
+                <Button
+                  variant='default'
+                  disabled={sending || thread.messages.at(-1)?.body === ''}
+                  onClick={() => send(true)}
+                >
+                  {t('common.button.retry', {})} · neo
                 </Button>
                 <Button variant='default' onClick={() => changeStatus('closed')}>
                   {t(`${base}.thread.close`, {})}

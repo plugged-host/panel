@@ -191,7 +191,8 @@ mod post {
             }
         };
 
-        if server.node.uuid != node.uuid {
+        // plugged.host: a suspended workload cannot open a new SFTP session.
+        if server.suspended || server.node.uuid != node.uuid {
             return ApiResponse::error("server not found")
                 .with_status(StatusCode::NOT_FOUND)
                 .ok();

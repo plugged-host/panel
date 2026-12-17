@@ -1496,6 +1496,8 @@
             "notEarlier": "Chúng tôi không đình chỉ máy chủ do nhầm lẫn, và máy chủ của bạn sẽ không bị xóa trước thời điểm này.",
             "helpTitle": "Nhận trợ giúp",
             "helpLink": "Nếu bạn cho rằng đây là nhầm lẫn, hãy nhờ hỗ trợ và gửi kèm tên máy chủ.",
+            "filesLocked": "Trong thời gian đình chỉ, người dùng không thể truy cập bất kỳ tệp hoặc bản sao lưu nào. Khi hủy đình chỉ nhầm, bạn sẽ truy cập lại được các tệp còn lưu.",
+            "neoReview": "Yêu cầu Neo xem xét",
             "openTicket": "Mở phiếu hỗ trợ",
             "getHelp": "Nhận trợ giúp",
             "alt": {
@@ -1515,7 +1517,7 @@
               "meansTitle": "Điều này có nghĩa là gì",
               "means": "Tất cả máy chủ của tài khoản này bị đình chỉ, và tài khoản không thể tạo máy chủ mới, cho đến khi lệnh đình chỉ được gỡ bỏ.",
               "appealTitle": "Nếu điều này sai",
-              "appeal": "Điều khoản cho phép bạn yêu cầu một người xem xét lại. Hãy mở phiếu hỗ trợ, ghi tên máy chủ và giải thích vì sao tài khoản này chỉ thuộc về bạn (ví dụ: bạn dùng chung mạng với gia đình)."
+              "appeal": "Đình chỉ do tài khoản phụ là vĩnh viễn. Hỗ trợ không thể gỡ bỏ."
             },
             "unpaid": {
               "price": "Tháng này giá {price}.",

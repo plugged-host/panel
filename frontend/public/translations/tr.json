@@ -1496,6 +1496,8 @@
             "notEarlier": "Sunucuları yanlışlıkla askıya almayız ve sunucunuz bu tarihten önce silinmez.",
             "helpTitle": "Yardım alma",
             "helpLink": "Bunun bir hata olduğunu düşünüyorsanız yardım isteyin ve sunucunun adını belirtin.",
+            "filesLocked": "Askıya alma sırasında tüm dosya ve yedeklere erişim kapalıdır. Hatalı askıya alma kaldırılınca saklanan dosyalara erişim geri gelir.",
+            "neoReview": "Neo incelemesi iste",
             "openTicket": "Destek talebi aç",
             "getHelp": "Yardım al",
             "alt": {
@@ -1515,7 +1517,7 @@
               "meansTitle": "Bunun anlamı",
               "means": "Askıya alma kaldırılana kadar bu hesabın tüm sunucuları askıda kalır ve hesap yeni sunucu oluşturamaz.",
               "appealTitle": "Bu bir hataysa",
-              "appeal": "Koşullar, kararın bir kişi tarafından incelenmesini istemenize izin verir. Bir destek talebi açın, sunucunun adını belirtin ve bu hesabın neden yalnızca size ait olduğunu açıklayın (örneğin ağınızı ailenizle paylaşıyorsunuz)."
+              "appeal": "Yan hesap cezaları kalıcıdır. Destek bu cezaları kaldıramaz."
             },
             "unpaid": {
               "price": "Aylık ücret {price}.",

@@ -1496,6 +1496,8 @@
             "notEarlier": "Wir suspendieren keine Server aus Versehen, und dein Server wird nicht vor diesem Zeitpunkt gelöscht.",
             "helpTitle": "Hilfe bekommen",
             "helpLink": "Wenn du denkst, dass das ein Fehler ist, bitte um Hilfe und nenne den Namen des Servers.",
+            "filesLocked": "Während der Sperre sind alle Serverdateien und Backups gesperrt. Bei einer irrtümlichen Sperre sind vorhandene Dateien nach ihrer Aufhebung wieder zugänglich.",
+            "neoReview": "Prüfung durch Neo anfordern",
             "openTicket": "Ticket öffnen",
             "getHelp": "Hilfe holen",
             "alt": {
@@ -1515,7 +1517,7 @@
               "meansTitle": "Was das bedeutet",
               "means": "Alle Server dieses Kontos sind suspendiert, und das Konto kann keine neuen Server erstellen, bis die Suspendierung aufgehoben wird.",
               "appealTitle": "Wenn das falsch ist",
-              "appeal": "Laut den Nutzungsbedingungen kannst du eine Prüfung durch eine Person verlangen. Öffne ein Ticket, nenne den Namen des Servers und schreib, warum dieses Konto nur dir gehört (zum Beispiel, weil du dein Netzwerk mit deiner Familie teilst)."
+              "appeal": "Sperren wegen Mehrfachkonten sind dauerhaft. Der Support hebt sie nicht auf."
             },
             "unpaid": {
               "price": "Der Monat kostet {price}.",

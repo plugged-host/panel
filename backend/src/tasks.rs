@@ -1169,6 +1169,14 @@ pub async fn define_background_tasks(
             async |state| shared::abuse::enforcement::retry(&state).await,
         )
         .await;
+    // plugged.host: retry interrupted support turns without replaying writes.
+    background_task_builder
+        .add_cron_task(
+            "recover_tickets",
+            croner::Cron::from_str("30 */5 * * * *").unwrap(),
+            async |state| shared::tickets::recover(&state).await,
+        )
+        .await;
     // plugged.host: abuse protection (shared::abuse): the CPU and process watch every minute, the
     // full scan of every server every three hours.
     background_task_builder

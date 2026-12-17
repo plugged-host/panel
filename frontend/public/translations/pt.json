@@ -1496,6 +1496,8 @@
             "notEarlier": "Não suspendemos servidores por engano, e seu servidor não será excluído antes desta data.",
             "helpTitle": "Como obter ajuda",
             "helpLink": "Se você acha que isso é um engano, peça ajuda e informe o nome do servidor.",
+            "filesLocked": "Durante a suspensão, todos os arquivos e backups ficam inacessíveis. Quando uma suspensão indevida é removida, o acesso aos arquivos preservados volta.",
+            "neoReview": "Solicitar revisão do Neo",
             "openTicket": "Abrir um ticket",
             "getHelp": "Obter ajuda",
             "alt": {
@@ -1515,7 +1517,7 @@
               "meansTitle": "O que isso significa",
               "means": "Todos os servidores desta conta estão suspensos, e a conta não pode criar novos servidores, até que a suspensão seja retirada.",
               "appealTitle": "Se isso estiver errado",
-              "appeal": "Os Termos permitem pedir uma revisão feita por uma pessoa. Abra um ticket, informe o nome do servidor e explique por que esta conta é só sua (por exemplo, você divide a rede com sua família)."
+              "appeal": "Suspensões por contas alternativas são permanentes e não podem ser revertidas pelo suporte."
             },
             "unpaid": {
               "price": "O mês custa {price}.",

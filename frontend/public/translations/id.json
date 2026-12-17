@@ -1496,6 +1496,8 @@
             "notEarlier": "Kami tidak menangguhkan server karena kesalahan, dan server Anda tidak akan dihapus sebelum tanggal ini.",
             "helpTitle": "Mendapatkan bantuan",
             "helpLink": "Jika menurut Anda ini sebuah kesalahan, mintalah bantuan dan sertakan nama server.",
+            "filesLocked": "Selama penangguhan, semua berkas dan cadangan tidak dapat diakses. Jika penangguhan keliru, akses ke berkas yang tersimpan kembali setelah penangguhan dicabut.",
+            "neoReview": "Minta tinjauan Neo",
             "openTicket": "Buka tiket",
             "getHelp": "Dapatkan bantuan",
             "alt": {
@@ -1515,7 +1517,7 @@
               "meansTitle": "Artinya",
               "means": "Semua server akun ini ditangguhkan, dan akun ini tidak dapat membuat server baru, sampai penangguhan dicabut.",
               "appealTitle": "Jika ini salah",
-              "appeal": "Ketentuan mengizinkan Anda meminta peninjauan oleh seseorang. Buka tiket, sertakan nama server, dan jelaskan mengapa akun ini hanya milik Anda (misalnya, Anda berbagi jaringan dengan keluarga)."
+              "appeal": "Penangguhan akun alternatif bersifat permanen dan tidak dapat dibatalkan oleh dukungan."
             },
             "unpaid": {
               "price": "Biaya bulan ini {price}.",

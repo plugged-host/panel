@@ -1496,6 +1496,8 @@
             "notEarlier": "Nous ne suspendons pas de serveurs par erreur, et votre serveur ne sera pas supprimé avant cette date.",
             "helpTitle": "Obtenir de l'aide",
             "helpLink": "Si vous pensez qu'il s'agit d'une erreur, demandez de l'aide en indiquant le nom du serveur.",
+            "filesLocked": "Tous les fichiers et sauvegardes sont inaccessibles pendant la suspension. Si elle est levée pour erreur, les fichiers conservés redeviennent accessibles.",
+            "neoReview": "Demander un examen par Neo",
             "openTicket": "Ouvrir un ticket",
             "getHelp": "Obtenir de l'aide",
             "alt": {
@@ -1515,7 +1517,7 @@
               "meansTitle": "Ce que cela signifie",
               "means": "Tous les serveurs de ce compte sont suspendus, et le compte ne peut pas créer de nouveaux serveurs, tant que la suspension n'est pas levée.",
               "appealTitle": "Si c'est une erreur",
-              "appeal": "Les Conditions vous permettent de demander l'examen par une personne. Ouvrez un ticket, indiquez le nom du serveur et expliquez pourquoi ce compte n'appartient qu'à vous (par exemple, vous partagez un réseau avec votre famille)."
+              "appeal": "Les suspensions pour comptes multiples sont définitives. Le support ne peut pas les lever."
             },
             "unpaid": {
               "price": "Le mois coûte {price}.",

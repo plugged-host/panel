@@ -3,10 +3,11 @@
 import { Button as MantineButton } from '@mantine/core';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { ReactNode, useEffect, useState } from 'react';
-import { Link } from 'react-router';
+import { Link, useNavigate } from 'react-router';
 import { z } from 'zod';
 import { httpErrorToHuman } from '@/api/axios.ts';
 import getBalance from '@/api/me/economy/getBalance.ts';
+import createTicket from '@/api/me/tickets/createTicket.ts';
 import getServerBilling from '@/api/server/billing/getServerBilling.ts';
 import updateServerBilling from '@/api/server/billing/updateServerBilling.ts';
 import getServer from '@/api/server/getServer.ts';
@@ -170,6 +171,25 @@ function AltDetails({ alt }: { alt: z.infer<typeof serverAltSuspensionSchema> })
 
 export default function SuspensionNotice({ server }: { server: z.infer<typeof serverSchema> }) {
   const { t, language } = useTranslations();
+  const navigate = useNavigate();
+  const { addToast } = useToast();
+  const [reviewing, setReviewing] = useState(false);
+  const review = async () => {
+    setReviewing(true);
+    try {
+      const ticket = await createTicket({
+        subject: 'Suspension review',
+        category: 'abuse',
+        serverUuid: server.uuid,
+        body: 'Please review this suspension, explain the decision and restore access if eligible.',
+      });
+      navigate(`/account/support/${ticket.ticket.uuid}`);
+    } catch (error) {
+      addToast(httpErrorToHuman(error), 'error');
+    } finally {
+      setReviewing(false);
+    }
+  };
   const suspension = server.suspension;
   const isAlt = suspension?.kind === 'alt';
 
@@ -202,6 +222,11 @@ export default function SuspensionNotice({ server }: { server: z.infer<typeof se
 
   const help = (
     <div className='flex flex-wrap justify-end gap-3'>
+      {server.isOwner && (
+        <MantineButton loading={reviewing} onClick={review}>
+          {t(`${base}.neoReview`, {})}
+        </MantineButton>
+      )}
       {/* the panel's own support tickets (docs/features/tickets.md) */}
       <MantineButton component={Link} to='/account/support' variant='default' fw={600}>
         {t(`${base}.openTicket`, {})}
@@ -231,6 +256,17 @@ export default function SuspensionNotice({ server }: { server: z.infer<typeof se
         footer={help}
       >
         <Stack gap='md' className='text-start'>
+          <Text size='sm'>
+            {t(`${base}.filesLocked`, {})}{' '}
+            <a className='theme-link-action' href='https://zaleris.com/terms#suspension'>
+              §9
+            </a>
+          </Text>
+          {isAlt && (
+            <a className='theme-link-action' href='https://zaleris.com/terms#anti-alt'>
+              {t(`${altBase}.appeal`, {})} · §15
+            </a>
+          )}
           {alt && <AltDetails alt={alt} />}
           {/* an anti-alt suspension's stored reason is the panel's own English line: the text above says it */}
           {suspension?.reason && !isAlt && (

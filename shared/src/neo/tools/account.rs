@@ -1094,18 +1094,18 @@ impl Tool for UnsuspendServerTool {
                 let scan = crate::abuse::scan_server(context.state, &server, false, false).await?;
                 if !scan.reachable {
                     return Ok(ToolResult::error(
-                        "The abuse check could not reach the server, so I can't verify it. A team member will review the ticket.",
+                        "The abuse check could not reach the server, so I can't verify it. The suspension stays in place.",
                     ));
                 }
                 let critical: Vec<&str> = scan
                     .findings
                     .iter()
-                    .filter(|finding| finding.is_critical())
+                    .filter(|finding| finding.is_critical() || finding.category == "ddos")
                     .map(|finding| finding.summary.as_str())
                     .collect();
                 if !critical.is_empty() {
                     return Ok(ToolResult::error(format!(
-                        "The abuse check still finds: {}. A team member will review the ticket.",
+                        "The abuse check still finds: {}. The suspension stays in place.",
                         critical.join("; ")
                     )));
                 }
@@ -1137,7 +1137,7 @@ impl Tool for UnsuspendServerTool {
             }
             crate::models::server::suspension::SuspensionKind::Alt => {
                 return Ok(ToolResult::error(
-                    "This server is suspended because Zaleris's anti-alt review suspended the owner's account. Only a person can review that, at Zaleris; I can't lift it here.",
+                    "This server is suspended because Zaleris's anti-alt review suspended the owner's account. Anti-alt suspensions are permanent under section 15 of https://zaleris.com/terms#anti-alt.",
                 ));
             }
             crate::models::server::suspension::SuspensionKind::Unpaid => {
@@ -1147,14 +1147,25 @@ impl Tool for UnsuspendServerTool {
             }
         }
 
-        sqlx::query(
+        let changed=sqlx::query(
             "UPDATE servers SET suspended = FALSE, suspension_kind = NULL, suspension_reason = NULL,
-                suspended_at = NULL, suspended_by = NULL, suspension_delete_at = NULL, updated = NOW()
-             WHERE uuid = $1",
+                suspended_at = NULL, suspended_by = NULL, suspension_delete_at = NULL
+             WHERE uuid = $1 AND suspended AND owner_uuid=$2 AND suspension_kind=$3
+             AND suspended_at IS NOT DISTINCT FROM $4",
         )
-            .bind(server_uuid)
+            .bind(server_uuid).bind(context.user.uuid).bind(kind.as_str())
+            .bind(server.suspension.as_ref().and_then(|s|s.suspended))
             .execute(context.state.database.write())
             .await?;
+        if changed.rows_affected() != 1 {
+            return Ok(ToolResult::error(
+                "The suspension changed. Request a fresh review.",
+            ));
+        }
+        let mut restored = server.clone();
+        restored.suspended = false;
+        restored.suspension = None;
+        restored.sync(context.state).await?;
         context
             .log_user(
                 "unsuspend_server",

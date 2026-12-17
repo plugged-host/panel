@@ -339,7 +339,7 @@ fn in_scope(tool: &dyn Tool, context: &ToolContext<'_>) -> bool {
         ToolScope::App => context.server.is_none(),
         ToolScope::Server => context
             .server
-            .is_some_and(|server| may_use_on(context.user, server)),
+            .is_some_and(|server| !server.suspended && may_use_on(context.user, server)),
     }
 }
 
