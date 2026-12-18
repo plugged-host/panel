@@ -45,8 +45,8 @@ hosting provider name txAdmin shows, the egg's hidden `TXHOST_PROVIDER_NAME` var
 underscores, since the start line passes it unquoted).
 
 After installing, it writes `alpine/.plugged-host.json` (`{"edition", "build", "installed_at"}`),
-which is how the Artifacts page knows what is installed. The image's source is
-`plugged-host-fivem/image/` in [plugged-host/plugins](https://github.com/plugged-host/plugins), and
+which is how the Artifacts page knows what is installed. The image lives in
+[`docker/fivem`](../../docker/fivem). The FiveM Image workflow publishes the `2.2` tag and
 `docs/eggs/fivem.json` runs on it. A server whose egg lacks `FIVEM_VERSION` shows the Artifacts page
 with the update switch disabled and no Install buttons, as the Pelican panel does; one that lacks
 `FIVEM_EDITION` cannot move to Enhanced.
