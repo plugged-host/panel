@@ -18,6 +18,7 @@
 //! here and in `signatures`; Wings only collects.
 
 mod ai;
+pub use ai::{SuspensionReview, apply_neo_review, review_suspension};
 pub mod coordination;
 pub mod enforcement;
 pub mod inspect;
@@ -473,17 +474,47 @@ pub async fn record(
                     AND abuse_findings.severity = 'review'
                     AND abuse_findings.last_seen BETWEEN NOW() - interval '3 minutes' AND NOW() - interval '30 seconds'
                     THEN EXCLUDED.evidence || jsonb_build_object('repeated_flood', true)
-                    WHEN abuse_findings.status = 'open'
+                    WHEN abuse_findings.status IN ('open', 'dismissed')
                     AND abuse_findings.severity = EXCLUDED.severity
                     AND abuse_findings.evidence - 'neo_review' = EXCLUDED.evidence
                     THEN abuse_findings.evidence ELSE EXCLUDED.evidence END,
                 hits = abuse_findings.hits + 1,
                 last_seen = NOW(),
-                status = CASE WHEN abuse_findings.status = 'resolved' THEN 'open' ELSE abuse_findings.status END,
-                action = CASE WHEN abuse_findings.status = 'resolved' THEN NULL ELSE abuse_findings.action END,
-                actioned = CASE WHEN abuse_findings.status = 'resolved' THEN NULL ELSE abuse_findings.actioned END,
-                resolved_by = CASE WHEN abuse_findings.status = 'resolved' THEN NULL ELSE abuse_findings.resolved_by END,
-                resolved = CASE WHEN abuse_findings.status = 'resolved' THEN NULL ELSE abuse_findings.resolved END
+                status = CASE
+                    WHEN abuse_findings.status = 'resolved' THEN 'open'
+                    WHEN abuse_findings.status = 'dismissed'
+                        AND abuse_findings.action = 'neo_dismissed'
+                        AND abuse_findings.evidence - 'neo_review' <> EXCLUDED.evidence
+                    THEN 'open'
+                    ELSE abuse_findings.status END,
+                action = CASE
+                    WHEN abuse_findings.status = 'resolved' THEN NULL
+                    WHEN abuse_findings.status = 'dismissed'
+                        AND abuse_findings.action = 'neo_dismissed'
+                        AND abuse_findings.evidence - 'neo_review' <> EXCLUDED.evidence
+                    THEN NULL
+                    ELSE abuse_findings.action END,
+                actioned = CASE
+                    WHEN abuse_findings.status = 'resolved' THEN NULL
+                    WHEN abuse_findings.status = 'dismissed'
+                        AND abuse_findings.action = 'neo_dismissed'
+                        AND abuse_findings.evidence - 'neo_review' <> EXCLUDED.evidence
+                    THEN NULL
+                    ELSE abuse_findings.actioned END,
+                resolved_by = CASE
+                    WHEN abuse_findings.status = 'resolved' THEN NULL
+                    WHEN abuse_findings.status = 'dismissed'
+                        AND abuse_findings.action = 'neo_dismissed'
+                        AND abuse_findings.evidence - 'neo_review' <> EXCLUDED.evidence
+                    THEN NULL
+                    ELSE abuse_findings.resolved_by END,
+                resolved = CASE
+                    WHEN abuse_findings.status = 'resolved' THEN NULL
+                    WHEN abuse_findings.status = 'dismissed'
+                        AND abuse_findings.action = 'neo_dismissed'
+                        AND abuse_findings.evidence - 'neo_review' <> EXCLUDED.evidence
+                    THEN NULL
+                    ELSE abuse_findings.resolved END
             RETURNING uuid, status, (SELECT status FROM previous) AS previous_status
             "#,
         )
@@ -499,11 +530,14 @@ pub async fn record(
         .fetch_one(state.database.write())
         .await?;
 
+        let status: String = row.try_get("status")?;
         let previous: Option<String> = row.try_get("previous_status")?;
         rows.push(Recorded {
             uuid: row.try_get("uuid")?,
-            status: row.try_get("status")?,
-            reopened: previous.is_none_or(|status| status == STATUS_RESOLVED),
+            reopened: previous.is_none_or(|prev| {
+                prev == STATUS_RESOLVED || (prev == STATUS_DISMISSED && status == STATUS_OPEN)
+            }),
+            status,
             summary: finding.summary.clone(),
             critical: finding.is_critical(),
         });

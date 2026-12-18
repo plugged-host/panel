@@ -1020,7 +1020,7 @@ impl Tool for UnsuspendServerTool {
     }
 
     fn description(&self) -> Cow<'static, str> {
-        "Lift a suspension on one of the user's own servers. An abuse suspension is checked first: the server must pass the abuse scan. A suspension an admin made needs a staff member to explicitly allow the unsuspension in this ticket. A Zaleris suspension cannot be lifted here. Give the server's full UUID (the ticket's server context has it).".into()
+        "Lift a suspension on one of the user's own servers. For an abuse suspension, runs Neo's internal read-only review across the server's files, startup command and scanner findings, and automatically unsuspends if the flags are false positives (never exposing file contents or secrets to the user). A suspension an admin made needs a staff member to explicitly allow the unsuspension in this ticket. A Zaleris suspension cannot be lifted here. Give the server's full UUID (the ticket's server context has it).".into()
     }
 
     fn parameters(&self) -> Value {
@@ -1089,25 +1089,53 @@ impl Tool for UnsuspendServerTool {
             .unwrap_or_default()
             .to_lowercase();
 
+        let mut neo_clean_review: Option<(String, Vec<String>)> = None;
+
         match kind {
             crate::models::server::suspension::SuspensionKind::Abuse => {
-                let scan = crate::abuse::scan_server(context.state, &server, false, false).await?;
-                if !scan.reachable {
-                    return Ok(ToolResult::error(
-                        "The abuse check could not reach the server, so I can't verify it. The suspension stays in place.",
-                    ));
-                }
-                let critical: Vec<&str> = scan
-                    .findings
-                    .iter()
-                    .filter(|finding| finding.is_critical() || finding.category == "ddos")
-                    .map(|finding| finding.summary.as_str())
-                    .collect();
-                if !critical.is_empty() {
-                    return Ok(ToolResult::error(format!(
-                        "The abuse check still finds: {}. The suspension stays in place.",
-                        critical.join("; ")
-                    )));
+                match crate::abuse::review_suspension(context.state, &server).await? {
+                    crate::abuse::SuspensionReview::Clean { reason, rules } => {
+                        neo_clean_review = Some((reason, rules));
+                    }
+                    crate::abuse::SuspensionReview::Abusive {
+                        reason,
+                        flagged,
+                        rules,
+                    } => {
+                        let _ = crate::abuse::apply_neo_review(
+                            context.state,
+                            server_uuid,
+                            context.conversation,
+                            false,
+                            &reason,
+                            &flagged,
+                            &rules,
+                        )
+                        .await;
+                        let where_text = if flagged.is_empty() {
+                            String::new()
+                        } else {
+                            format!(" Flagged file(s): {}.", flagged.join(", "))
+                        };
+                        return Ok(ToolResult::error(format!(
+                            "I reviewed the server's files and confirmed prohibited abuse.{where_text} {reason} The suspension stays in place."
+                        )));
+                    }
+                    crate::abuse::SuspensionReview::Unreachable => {
+                        return Ok(ToolResult::error(
+                            "The automated file review could not reach the server, so I can't verify it right now. The suspension stays in place — please retry shortly.",
+                        ));
+                    }
+                    crate::abuse::SuspensionReview::Unavailable => {
+                        return Ok(ToolResult::error(
+                            "Neo's automated file review is currently unavailable, so I can't finish checking the server's files right now. The suspension stays in place — please retry shortly.",
+                        ));
+                    }
+                    crate::abuse::SuspensionReview::Inconclusive => {
+                        return Ok(ToolResult::error(
+                            "Neo's automated file review could not reach a conclusive verdict on the server's files. The suspension stays in place — please retry.",
+                        ));
+                    }
                 }
             }
             crate::models::server::suspension::SuspensionKind::Manual => {
@@ -1169,6 +1197,21 @@ impl Tool for UnsuspendServerTool {
                 "The suspension changed. Request a fresh review.",
             ));
         }
+        if let Some((ref review_reason, ref rules)) = neo_clean_review {
+            if let Err(err) = crate::abuse::apply_neo_review(
+                context.state,
+                server_uuid,
+                context.conversation,
+                true,
+                review_reason,
+                &[],
+                rules,
+            )
+            .await
+            {
+                tracing::warn!(server = %server_uuid, "failed to dismiss neo-reviewed abuse findings: {err:#}");
+            }
+        }
         let mut restored = server.clone();
         restored.suspended = false;
         restored.suspension = None;
@@ -1179,8 +1222,14 @@ impl Tool for UnsuspendServerTool {
                 json!({ "server_uuid": server_uuid, "previous_reason": reason }),
             )
             .await;
-        Ok(ToolResult::ok(format!("Unsuspended {}.", server.name))
-            .with_display("Server unsuspended"))
+        let message = match neo_clean_review {
+            Some((review_reason, _)) => format!(
+                "Unsuspended {}. Neo reviewed the server's files and found no prohibited abuse: {}",
+                server.name, review_reason
+            ),
+            None => format!("Unsuspended {}.", server.name),
+        };
+        Ok(ToolResult::ok(message).with_display("Server unsuspended"))
     }
 }
 
