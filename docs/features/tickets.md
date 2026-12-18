@@ -24,10 +24,16 @@ User messages move it back to open. Admins see open tickets first, then priority
 technical requests, then oldest open requests. Ticket tools cannot escalate to a person.
 
 Request a Neo review opens an abuse ticket for the linked server and runs the existing recovery
-tool as the owner. Anti-alt decisions cite Terms §15 and cannot be reversed. An abuse hold needs
-a fresh reachable scan without critical or DDoS findings. On release the panel checks the owner,
-suspension kind and timestamp again, then syncs Wings. Manual holds still need recorded approval.
-Payment and central account holds stay outside the tool. A subuser cannot invoke owner tools.
+tool as the owner. Anti-alt decisions cite Terms §15 and cannot be reversed. An abuse hold runs
+Neo's internal read-only file review (`abuse::review_suspension`): it scans the server through
+Wings, inspects the flagged and suspicious files, startup command (with secrets redacted) and
+console without exposing file contents to the user or escalating to staff. Confirmed known malware
+SHA-256 digests stay suspended. If Neo confirms the flags are false positives, the panel checks
+the owner, suspension kind and timestamp again, lifts the suspension, dismisses those findings with
+`action = 'neo_dismissed'` (automatically reopened if the finding's evidence later changes), and
+syncs Wings. User-facing follow-up chat never exposes suspended file contents directly (Terms §9).
+Manual holds still need recorded approval. Payment and central account holds stay outside the tool.
+A subuser cannot invoke owner tools.
 
 ## Account › Support
 
