@@ -103,6 +103,15 @@ pub async fn local_ban(state: &crate::State, owner: Option<Uuid>) -> Result<(), 
 
 // Independent of scanner mode: even a manual ban must survive a node outage or a restart.
 pub async fn retry(state: &crate::State) -> Result<(), anyhow::Error> {
+    // plugged.host: HTTP authorization checks expiry inline. Refresh live Wings sessions too.
+    let expired=sqlx::query_scalar::<_,Uuid>("UPDATE server_staff_requests SET status='expired' WHERE status='approved' AND expires<=now() RETURNING staff_uuid").fetch_all(state.database.write()).await?;
+    crate::models::node::Node::invalidate_permissions_everywhere(
+        &state.database,
+        crate::models::node::PermissionsInvalidation {
+            users: expired,
+            ..Default::default()
+        },
+    );
     local_ban(state, None).await?;
     sqlx::query("DELETE FROM server_start_queue q USING servers s WHERE q.server_uuid=s.uuid AND s.suspended")
         .execute(state.database.write()).await?;

@@ -678,6 +678,15 @@ pub(crate) static BASE_ADMIN_PERMISSIONS: LazyLock<IndexMap<&'static str, Permis
                     permissions: IndexMap::from([
                         ("create", "Allows creating new servers."),
                         ("read", "Allows viewing servers."),
+                        // plugged.host: a request grants no access on its own.
+                        (
+                            "request-access",
+                            "Allows requesting 24 hours of access from the server owner.",
+                        ),
+                        (
+                            "request-suspension",
+                            "Allows sending a manual suspension to Neo for review.",
+                        ),
                         ("update", "Allows modifying servers."),
                         ("delete", "Allows deleting servers."),
                         (

@@ -3812,6 +3812,24 @@
         }
       },
       "server": {
+        "staff": {
+          "access": "Erişim",
+          "title": "Personel erişimi",
+          "help": "24 saatlik tam erişimi istediğiniz zaman iptal edebilirsiniz.",
+          "reason": "Neden",
+          "request": "Erişim iste",
+          "pending": "Bekliyor",
+          "approved": "Onaylandı",
+          "denied": "Reddedildi",
+          "revoked": "İptal edildi",
+          "expired": "Süresi doldu",
+          "until": "Bitiş",
+          "approve": "24 saat izin ver",
+          "deny": "Reddet",
+          "extend": "24 saat uzat",
+          "revoke": "İptal et",
+          "notice": "Personel {server} için erişim istedi."
+        },
         "viewAdmin": {
           "title": "Yönetici görünümü"
         },

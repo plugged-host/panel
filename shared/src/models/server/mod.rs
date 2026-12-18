@@ -658,6 +658,17 @@ impl Server {
         row.try_map(|row| Self::map(None, &row))
     }
 
+    // plugged.host: consult the writer on every staff access, including SFTP and token refresh.
+    pub async fn staff_allowed(
+        database: &crate::database::Database,
+        server: uuid::Uuid,
+        staff: uuid::Uuid,
+    ) -> Result<bool, sqlx::Error> {
+        sqlx::query_scalar("SELECT EXISTS(SELECT 1 FROM servers s WHERE s.uuid=$1 AND (s.owner_uuid=$2 OR s.suspended OR EXISTS(
+        SELECT 1 FROM server_staff_requests r WHERE r.server_uuid=s.uuid AND r.owner_uuid=s.owner_uuid AND r.staff_uuid=$2 AND r.status='approved' AND r.expires>now())))")
+        .bind(server).bind(staff).fetch_one(database.write()).await
+    }
+
     /// Get a server by its identifier, ensuring the user has access to it.
     ///
     /// The server and the caller's subuser entry are cached until they are written to.
@@ -679,6 +690,18 @@ impl Server {
             return Ok(None);
         };
 
+        // plugged.host: role or subuser membership cannot override a staff restriction.
+        if permissions.deny_while_impersonating().is_err() {
+            return Ok(None);
+        }
+        if permissions.is_staff() {
+            let allowed =
+                Self::staff_allowed(database, server.uuid, permissions.user_uuid()).await?;
+            return Ok((permissions.has_admin_permission("servers.read").is_ok()
+                || server.owner.uuid == permissions.user_uuid())
+            .then_some(server)
+            .filter(|_| allowed));
+        }
         if server.owner.uuid == permissions.user_uuid() {
             return Ok(Some(server));
         }
@@ -719,13 +742,13 @@ impl Server {
             JOIN nest_eggs ON nest_eggs.uuid = servers.egg_uuid
             LEFT JOIN server_subusers ON server_subusers.server_uuid = servers.uuid AND server_subusers.user_uuid = $1
             JOIN nests ON nests.uuid = nest_eggs.nest_uuid
-            WHERE servers.uuid = ANY($3) AND (servers.owner_uuid = $1 OR server_subusers.user_uuid = $1 OR $2)
+            WHERE servers.uuid = ANY($3) AND (servers.owner_uuid = $1 OR (server_subusers.user_uuid = $1 AND NOT $2))
             ORDER BY array_position($3, servers.uuid)
             "#,
             Self::columns_sql(None)
         )))
         .bind(permissions.user_uuid())
-        .bind(permissions.has_admin_permission("servers.read").is_ok())
+        .bind(permissions.is_staff()) // plugged.host: private group listings
         .bind(uuids)
         .fetch_all(database.read())
         .await?;
@@ -786,7 +809,7 @@ impl Server {
                 JOIN nests ON nests.uuid = nest_eggs.nest_uuid
                 LEFT JOIN server_subusers ON server_subusers.server_uuid = servers.uuid AND server_subusers.user_uuid = $1
                 WHERE servers.uuid = ANY($2)
-                    AND (servers.owner_uuid = $1 OR server_subusers.user_uuid = $1 OR $4)
+                    AND (servers.owner_uuid = $1 OR (server_subusers.user_uuid = $1 AND NOT $4))
                     AND {search}
                 "#,
                 search = super::search_sql(3, &["servers.name", "users.username", "users.email"], &["servers.uuid"]),
@@ -796,7 +819,7 @@ impl Server {
         .bind(permissions.user_uuid())
         .bind(server_order)
         .bind(search)
-        .bind(permissions.has_admin_permission("servers.read").is_ok())
+        .bind(permissions.is_staff()) // plugged.host: private group listings
         .fetch(database, page, per_page)
         .await
     }
@@ -2219,9 +2242,10 @@ impl super::IntoAdminApiObject for Server {
                 },
                 pinned_cpus: self.pinned_cpus,
                 feature_limits,
-                startup: self.startup,
+                // plugged.host: summaries and nested resources are always public metadata.
+                startup: "•••".into(),
                 image: self.image,
-                labels: self.labels,
+                labels: Default::default(),
                 auto_kill: self.auto_kill,
                 auto_start_behavior: self.auto_start_behavior,
                 timezone: self.timezone,
@@ -2249,6 +2273,15 @@ impl super::IntoApiObject for Server {
         state: &crate::State,
         user: Self::ExtraArgs<'a>,
     ) -> Result<Self::ApiObject, crate::database::DatabaseError> {
+        // plugged.host: listing other servers must not disclose executable startup strings.
+        let private_startup = self.owner.uuid == user.uuid
+            || (self.subuser_permissions.is_some()
+                && !user.admin
+                && !user
+                    .role
+                    .as_ref()
+                    .is_some_and(|r| r.admin_permissions.iter().any(|p| p == "servers.read")))
+            || Self::staff_allowed(&state.database, self.uuid, user.uuid).await?;
         let feature_limits = ApiServerFeatureLimits::init_hooks(&self, state).await?;
         let api_object = ApiServer::init_hooks(&self, state).await?;
         let trash = self.api_trash(&*state.settings.get().await?);
@@ -2353,7 +2386,11 @@ impl super::IntoApiObject for Server {
                     },
                 },
                 feature_limits,
-                startup: self.startup,
+                startup: if private_startup {
+                    self.startup
+                } else {
+                    Default::default()
+                },
                 image: self.image,
                 auto_kill: self.auto_kill,
                 auto_start_behavior: self.auto_start_behavior,
@@ -2895,6 +2932,7 @@ impl UpdatableModel for Server {
         state: &crate::State,
         options: Self::UpdateOptions,
     ) -> Result<(), crate::database::DatabaseError> {
+        let releasing = self.suspended && options.suspended == Some(false); // plugged.host
         let previous_owner = options
             .owner_uuid
             .is_some_and(|owner_uuid| owner_uuid != self.owner.uuid)
@@ -2910,9 +2948,24 @@ impl UpdatableModel for Server {
             return Err(err);
         }
 
+        // plugged.host: a grant cannot follow a transfer, even if ownership returns.
+        if previous_owner.is_some() {
+            sqlx::query("UPDATE server_staff_requests SET status='revoked' WHERE server_uuid=$1 AND status IN ('pending','approved')").bind(self.uuid).execute(&mut *transaction).await?;
+        }
         transaction.commit().await?;
 
         super::invalidate_cache_keys(&state.database, &self.cache_invalidation_keys()).await;
+        if (releasing || previous_owner.is_some())
+            && let Ok(node) = self.node.fetch_cached(&state.database).await
+        {
+            node.invalidate_permissions(
+                &state.database,
+                super::node::PermissionsInvalidation {
+                    servers: Some(wings_api::ServerSelector::All),
+                    ..Default::default()
+                },
+            );
+        }
 
         if let Some(previous_owner) = previous_owner {
             match self.node.fetch_cached(&state.database).await {

@@ -1,6 +1,5 @@
 import {
   faPlugCircleCheck,
-  faPlugCircleXmark,
   faSatellite,
   faTrash,
   faTriangleExclamation,
@@ -25,7 +24,7 @@ import { AdminServer } from '@/lib/schemas/admin/servers.ts';
 import { useToast } from '@/providers/ToastProvider.tsx';
 import { useTranslations } from '@/providers/TranslationProvider.tsx';
 
-type ServerAction = 'suspend' | 'unsuspend' | 'clearState' | 'delete';
+type ServerAction = 'unsuspend' | 'clearState' | 'delete';
 
 const ACTIONS = [
   {
@@ -43,13 +42,6 @@ const ACTIONS = [
     label: 'pages.admin.servers.tabs.management.page.unsuspend.button',
   },
   {
-    action: 'suspend',
-    icon: faPlugCircleXmark,
-    color: 'red',
-    permission: 'servers.update',
-    label: 'pages.admin.servers.tabs.management.page.suspend.button',
-  },
-  {
     action: 'delete',
     icon: faTrash,
     color: 'red',
@@ -65,7 +57,6 @@ const ACTIONS = [
 }[];
 
 const PAST_TENSE = {
-  suspend: 'suspended',
   unsuspend: 'unsuspended',
   clearState: 'clearedState',
   delete: 'deleted',
@@ -73,8 +64,6 @@ const PAST_TENSE = {
 
 function request(action: ServerAction, uuid: string, force: boolean, deleteBackups: boolean): Promise<void> {
   switch (action) {
-    case 'suspend':
-      return updateServer(uuid, { suspended: true });
     case 'unsuspend':
       return updateServer(uuid, { suspended: false });
     case 'clearState':
@@ -90,8 +79,6 @@ function request(action: ServerAction, uuid: string, force: boolean, deleteBacku
  */
 function changesServer(action: ServerAction, server: AdminServer): boolean {
   switch (action) {
-    case 'suspend':
-      return !server.isSuspended;
     case 'unsuspend':
       return server.isSuspended;
     default:

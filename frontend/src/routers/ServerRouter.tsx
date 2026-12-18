@@ -1,13 +1,18 @@
-import { faArrowUpRightFromSquare, faGraduationCap, faRocket, faServer } from '@fortawesome/free-solid-svg-icons'; // plugged.host: faRocket
+import {
+  faArrowUpRightFromSquare,
+  faGraduationCap,
+  faRocket,
+  faServer,
+  faSliders,
+} from '@fortawesome/free-solid-svg-icons'; // plugged.host: faRocket
 import { Suspense, useEffect, useMemo, useState } from 'react';
-import { Navigate, Route, Routes, useLocation, useParams } from 'react-router'; // plugged.host: Navigate, useLocation
+import { Navigate, NavLink, Route, Routes, useLocation, useParams } from 'react-router'; // plugged.host: Navigate, useLocation
 import { useShallow } from 'zustand/react/shallow';
 import { httpErrorToHuman } from '@/api/axios.ts';
 import getEggCommandSnippets from '@/api/me/servers/eggs/getEggCommandSnippets.ts';
 import getServerAnnouncements from '@/api/server/announcements/getAnnouncements.ts';
 import getServer from '@/api/server/getServer.ts';
 import { AdLayoutFoot, AdLayoutTop } from '@/elements/ads/AdLayout.tsx'; // plugged.host
-import { ServerCan } from '@/elements/Can.tsx';
 import ServerContentContainer from '@/elements/containers/ServerContentContainer.tsx';
 import ExtensionSlot from '@/elements/ExtensionSlot.tsx';
 import ScreenBlock from '@/elements/feedback/ScreenBlock.tsx';
@@ -16,6 +21,7 @@ import Container from '@/elements/layout/Container.tsx';
 import ServerSwitcher from '@/elements/navigation/ServerSwitcher.tsx';
 import Sidebar from '@/elements/navigation/Sidebar.tsx';
 import SidebarBalance from '@/elements/navigation/SidebarBalance.tsx'; // plugged.host
+import SidebarNav from '@/elements/navigation/SidebarNav.tsx'; // plugged.host
 import SidebarNotifications from '@/elements/navigation/SidebarNotifications.tsx'; // plugged.host
 import QuickActionsTrigger from '@/elements/quickActions/QuickActionsTrigger.tsx';
 import ServerQuickActions from '@/elements/quickActions/ServerQuickActions.tsx';
@@ -31,10 +37,12 @@ import { getAccessibleRoutePaths, to } from '@/lib/routes.ts';
 import { SETUP_PATH, useSetupFirst } from '@/pages/server/minecraft/setup/useMinecraftSetup.ts'; // plugged.host
 import ServerStatusPoller from '@/pages/server/ServerStatusPoller.tsx';
 import ServerStatusToast from '@/pages/server/ServerStatusToast.tsx';
+import StaffAccess from '@/pages/server/subusers/StaffAccess.tsx'; // plugged.host
 import WebsocketHandler from '@/pages/server/WebsocketHandler.tsx';
 import WebsocketListener from '@/pages/server/WebsocketListener.tsx';
 import WebsocketStatusBanner from '@/pages/server/WebsocketStatusBanner.tsx';
 import { useResource } from '@/plugins/resource/useResource.ts';
+import { useServerPermissions } from '@/plugins/usePermissions.ts'; // plugged.host
 import { useAuth } from '@/providers/AuthProvider.tsx';
 import { useToast } from '@/providers/ToastProvider.tsx';
 import { useTranslations } from '@/providers/TranslationProvider.tsx';
@@ -161,6 +169,91 @@ export default function ServerRouter({ isNormal }: { isNormal: boolean }) {
     [server.eggConfiguration],
   );
 
+  // plugged.host: decide the landing tab after filtering, so a restricted subuser
+  // never lands on a sibling route they cannot open.
+  const routes = shownSidebarItems.flatMap((item) => (item?.type === 'route' ? [item.route] : []));
+  const actions = [...new Set(routes.flatMap((route) => route.permission ?? []))];
+  const grants = useServerPermissions(actions);
+  const visible = routes.filter(
+    (route) =>
+      !disabledRoutePaths.has(route.path) &&
+      (!route.permission || [route.permission].flat().some((action) => grants[actions.indexOf(action)])),
+  );
+  const groups = [
+    { name: 'Minecraft', paths: visible.filter((r) => r.path.startsWith('/minecraft/')).map((r) => r.path) },
+    { name: 'FiveM', paths: visible.filter((r) => r.path.startsWith('/fivem/')).map((r) => r.path) },
+    { name: t('pages.server.network.title', {}), paths: ['/network', '/subdomains'] },
+    { name: t('pages.server.settings.title', {}), paths: ['/settings', '/startup', '/transfer'] },
+    { name: t('pages.server.files.title', {}), paths: ['/files', '/devbox'] },
+    { name: t('pages.server.console.title', {}), paths: ['/', '/chat'] },
+  ].map((group) => ({ ...group, tabs: group.paths.flatMap((path) => visible.filter((r) => r.path === path)) }));
+  const base = `/server/${params.id}`;
+  const currentGroup = groups.find((group) =>
+    group.tabs.some(
+      (r) => pathname === to(r.path, base) || (r.path !== '/' && pathname.startsWith(`${base}${r.path}/`)),
+    ),
+  );
+  const renderedGroups = new Set<string>();
+  const managementPaths = ['/subusers', '/schedules', '/activity', '/settings', '/startup', '/transfer'];
+  const manageRows: React.ReactNode[] = [];
+  const primaryRows = shownSidebarItems.map((item, index) => {
+    if (!item) return null;
+
+    if (item.type === 'divider') {
+      return <Sidebar.Divider key={`divider-${index}`} label={item.label} />;
+    }
+
+    if (item.type === 'redirect') {
+      return (
+        <Sidebar.Link
+          key={`redirect-${index}`}
+          to={item.destination}
+          icon={faArrowUpRightFromSquare}
+          customIcon={item.icon}
+          name={item.name}
+        />
+      );
+    }
+
+    if (item.type === 'route') {
+      const { route } = item;
+      if (!visible.includes(route)) return null;
+      const group = groups.find((g) => g.tabs.includes(route));
+      if (group && renderedGroups.has(group.name)) return null;
+      if (group) renderedGroups.add(group.name);
+      const first = group?.tabs[0] ?? route;
+      const link = (
+        <Sidebar.Link
+          key={first.path}
+          to={to(first.path, base)}
+          end={first.exact}
+          icon={first.icon}
+          customIcon={item.icon}
+          name={
+            route.path === '/subusers'
+              ? t('pages.server.staff.access', {})
+              : (group?.name ?? resolveString(route.name)!)
+          }
+          activeMatches={
+            group
+              ? group.tabs.flatMap((tab) => [
+                  ...(tab.activeMatches ?? []),
+                  ...(tab.path === '/' ? [] : [to(tab.path, base)]),
+                ])
+              : route.activeMatches
+          }
+        />
+      );
+      if (managementPaths.includes(first.path)) {
+        manageRows.push(link);
+        return null;
+      }
+      return link;
+    }
+
+    return null;
+  });
+
   useEffect(() => {
     return () => {
       resetState();
@@ -247,55 +340,19 @@ export default function ServerRouter({ isNormal }: { isNormal: boolean }) {
                   name={t('pages.server.minecraft.setup.nav', {})}
                 />
               ) : (
-                shownSidebarItems.map((item, index) => {
-                  if (!item) return null;
-
-                  if (item.type === 'divider') {
-                    return <Sidebar.Divider key={`divider-${index}`} label={item.label} />;
-                  }
-
-                  if (item.type === 'redirect') {
-                    return (
-                      <Sidebar.Link
-                        key={`redirect-${index}`}
-                        to={item.destination}
-                        icon={faArrowUpRightFromSquare}
-                        customIcon={item.icon}
-                        name={item.name}
-                      />
-                    );
-                  }
-
-                  if (item.type === 'route') {
-                    const { route } = item;
-                    const name = resolveString(route.name)!;
-
-                    return route.permission ? (
-                      <ServerCan key={route.path} action={route.permission} matchAny>
-                        <Sidebar.Link
-                          to={to(route.path, `/server/${params.id}`)}
-                          end={route.exact}
-                          icon={route.icon}
-                          customIcon={item.icon}
-                          name={name}
-                          activeMatches={route.activeMatches}
-                        />
-                      </ServerCan>
-                    ) : (
-                      <Sidebar.Link
-                        key={route.path}
-                        to={to(route.path, `/server/${params.id}`)}
-                        end={route.exact}
-                        icon={route.icon}
-                        customIcon={item.icon}
-                        name={name}
-                        activeMatches={route.activeMatches}
-                      />
-                    );
-                  }
-
-                  return null;
-                })
+                <>
+                  {primaryRows}
+                  {manageRows.length > 0 && (
+                    <Sidebar.Group
+                      id='server-management'
+                      name={t('pages.account.backups.manage', {})}
+                      icon={faSliders}
+                      activeMatches={managementPaths.map((path) => ({ path: to(path, base), end: false }))}
+                    >
+                      {manageRows}
+                    </Sidebar.Group>
+                  )}
+                </>
               )}
             </>
           )}
@@ -335,6 +392,21 @@ export default function ServerRouter({ isNormal }: { isNormal: boolean }) {
               />
               {!isInLimbo(server.limboState) && <WebsocketStatusBanner />}
               <AdLayoutTop area='server' limbo={isInLimbo(server.limboState)} /> {/* plugged.host */}
+              {withSidebar && server.isOwner && !server.isSuspended && !pathname.endsWith('/subusers') && (
+                <StaffAccess key={server.uuid} server={server.uuid} banner={`${base}/subusers?tab=staff`} />
+              )}
+              {/* plugged.host: use the same moving highlight as the server sidebar. */}
+              {withSidebar && !setupFirst && currentGroup && currentGroup.tabs.length > 1 && (
+                <nav className='server-sections' aria-label={currentGroup.name}>
+                  <SidebarNav key={currentGroup.name}>
+                    {currentGroup.tabs.map((tab) => (
+                      <NavLink key={tab.path} to={to(tab.path, base)} end={tab.exact} className='sidebar-link'>
+                        {resolveString(tab.name)}
+                      </NavLink>
+                    ))}
+                  </SidebarNav>
+                </nav>
+              )}
               <Suspense fallback={<Spinner.Centered />}>
                 <Routes>
                   <Route element={<ServerStateGuard />}>

@@ -32,6 +32,7 @@ export function useServerManagementActions(server: AdminServer): ServerManagemen
   const { t } = useTranslations();
   const canTransfer = useAdminCan(['servers.transfer', 'nodes.read'], false);
   const canUpdate = useAdminCan('servers.update');
+  const canRequest = useAdminCan('servers.request-suspension'); // plugged.host
   const canDelete = useAdminCan('servers.delete');
 
   const actions: (ServerManagementAction | false)[] = [
@@ -49,6 +50,7 @@ export function useServerManagementActions(server: AdminServer): ServerManagemen
       cardButtonLabel: t('common.button.transfer', {}),
     },
     canUpdate &&
+      canRequest &&
       !server.isSuspended && {
         id: 'suspend',
         modal: 'suspend',
@@ -101,5 +103,7 @@ export function useServerManagementActions(server: AdminServer): ServerManagemen
     },
   ];
 
-  return actions.filter((action): action is ServerManagementAction => action !== false);
+  return actions
+    .filter((action) => server.privateAccess || (action && action.id === 'suspend'))
+    .filter((action): action is ServerManagementAction => action !== false);
 }

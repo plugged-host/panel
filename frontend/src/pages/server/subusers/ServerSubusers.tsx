@@ -1,6 +1,7 @@
 import { faPlus, faUsers } from '@fortawesome/free-solid-svg-icons';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { Ref, useEffect, useState } from 'react';
+import { useSearchParams } from 'react-router'; // plugged.host
 import { useShallow } from 'zustand/react/shallow';
 import getPermissions from '@/api/getPermissions.ts';
 import getSubusers from '@/api/server/subusers/getSubusers.ts';
@@ -10,8 +11,10 @@ import ServerContentContainer from '@/elements/containers/ServerContentContainer
 import Table, { tableSelectionHeader } from '@/elements/data-display/Table.tsx';
 import SelectionArea from '@/elements/dnd/SelectionArea.tsx';
 import EmptyState from '@/elements/feedback/EmptyState.tsx';
+import SidebarNav from '@/elements/navigation/SidebarNav.tsx'; // plugged.host
 import ConditionalTooltip from '@/elements/overlays/ConditionalTooltip.tsx';
 import { queryKeys } from '@/lib/queryKeys.ts';
+import StaffAccess from '@/pages/server/subusers/StaffAccess.tsx'; // plugged.host
 import { useSearchablePaginatedTable } from '@/plugins/resource/useSearchablePaginatedTable.ts';
 import { useTableSelection } from '@/plugins/selection/useTableSelection.ts';
 import { useServerCan } from '@/plugins/usePermissions.ts';
@@ -22,7 +25,47 @@ import SubuserCreateModal from './modals/SubuserCreateModal.tsx';
 import SubuserActionBar from './SubuserActionBar.tsx';
 import SubuserRow from './SubuserRow.tsx';
 
+// plugged.host: both views share one existing URL and a keyboard-accessible switcher.
 export default function ServerSubusers() {
+  const { t } = useTranslations();
+  const server = useServerStore((state) => state.server);
+  const [params, setParams] = useSearchParams();
+  if (!server.isOwner) return <SubuserList />;
+  const staff = params.get('tab') === 'staff';
+  return (
+    <>
+      <nav className='server-sections' aria-label={t('pages.server.staff.access', {})}>
+        <SidebarNav>
+          <button
+            type='button'
+            aria-pressed={!staff}
+            className={staff ? 'sidebar-link' : 'sidebar-link active'}
+            onClick={() => setParams({})}
+          >
+            {t('pages.server.subusers.title', {})}
+          </button>
+          <button
+            type='button'
+            aria-pressed={staff}
+            className={staff ? 'sidebar-link active' : 'sidebar-link'}
+            onClick={() => setParams({ tab: 'staff' })}
+          >
+            {t('pages.server.staff.title', {})}
+          </button>
+        </SidebarNav>
+      </nav>
+      {staff ? (
+        <ServerContentContainer title={t('pages.server.staff.access', {})}>
+          <StaffAccess server={server.uuid} />
+        </ServerContentContainer>
+      ) : (
+        <SubuserList />
+      )}
+    </>
+  );
+}
+
+function SubuserList() {
   const { t } = useTranslations();
   const server = useServerStore((state) => state.server);
   const { settings, setAvailablePermissions } = useGlobalStore(

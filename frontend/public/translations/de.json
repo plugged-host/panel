@@ -5656,7 +5656,7 @@
                   "ticketMaxSteps": "Steps per Ticket Message",
                   "ticketMaxStepsDescription": "Model calls neo may make for one ticket message.",
                   "antiAltReply": "Antwort auf Anti-Alt-Einsprüche",
-                  "antiAltReplyDescription":  "Für Anti-Alt-Einsprüche in Tickets und im Chat. Markdown wird unterstützt. Zum Zurücksetzen das Feld leeren und speichern.",
+                  "antiAltReplyDescription": "Für Anti-Alt-Einsprüche in Tickets und im Chat. Markdown wird unterstützt. Zum Zurücksetzen das Feld leeren und speichern.",
                   "ticketInstructions": "Extra Ticket Instructions",
                   "ticketInstructionsDescription": "Appended to neo's ticket prompt, for your support rules. Empty: none."
                 },
@@ -7476,7 +7476,7 @@
           "quickAction": {
             "viewClient": "Server im Client-Bereich ansehen",
             "transfer": "Server transferieren",
-            "suspend": "Server suspendieren",
+            "suspend": "Sperrung beantragen",
             "unsuspend": "Server entsuspendieren",
             "clearState": "Serverstatus zurücksetzen",
             "delete": "Server löschen"
@@ -7863,15 +7863,15 @@
                   }
                 },
                 "suspend": {
-                  "title": "Suspendieren",
-                  "content": "Dies suspendiert den Server, stoppt alle laufenden Prozesse und blockiert sofort den Zugriff des Benutzers auf seine Dateien oder die Verwaltung des Servers über das Panel oder die API.",
-                  "button": "Suspendieren",
+                  "title": "Sperrung beantragen",
+                  "content": "Neo prüft die Meldung anhand eines Dateiscans. Nur eine bestätigte Regelverletzung führt zur Sperrung.",
+                  "button": "Prüfung anfordern",
                   "toast": {
                     "suspended": "Server suspendiert."
                   },
                   "modal": {
-                    "title": "Server-Suspendierung bestätigen",
-                    "content": "Bist du sicher, dass du **{name}** suspendieren möchtest? Dies stoppt den Server und verhindert seinen Start. Alle laufenden Prozesse werden gestoppt und der Benutzer kann nicht mehr auf seine Dateien zugreifen oder den Server über das Panel oder die API verwalten.",
+                    "title": "Prüfung durch Neo anfordern",
+                    "content": "Neo prüft die Dateiscan-Ergebnisse für **{name}**. Bei Zustimmung wird der Server sofort gestoppt und das Team erhält Vollzugriff. Keine Geheimnisse im Bericht angeben.",
                     "form": {
                       "reason": "Grund",
                       "reasonDescription": "Wird dem Besitzer und den Unterbenutzern des Servers angezeigt.",
@@ -9468,6 +9468,24 @@
         }
       },
       "server": {
+        "staff": {
+          "access": "Zugriff",
+          "title": "Teamzugriff",
+          "help": "Vollzugriff für 24 Stunden. Du kannst ihn jederzeit entziehen.",
+          "reason": "Grund",
+          "request": "Zugriff anfragen",
+          "pending": "Ausstehend",
+          "approved": "Genehmigt",
+          "denied": "Abgelehnt",
+          "revoked": "Entzogen",
+          "expired": "Abgelaufen",
+          "until": "Bis",
+          "approve": "24 Std. erlauben",
+          "deny": "Ablehnen",
+          "extend": "Um 24 Std. verlängern",
+          "revoke": "Entziehen",
+          "notice": "Das Team bittet um Zugriff auf {server}."
+        },
         "viewAdmin": {
           "title": "Im Admin-Bereich ansehen"
         },

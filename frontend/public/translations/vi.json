@@ -9379,6 +9379,24 @@
         }
       },
       "server": {
+        "staff": {
+          "access": "Truy cập",
+          "title": "Quyền của nhân viên",
+          "help": "Toàn quyền trong 24 giờ. Bạn có thể thu hồi bất cứ lúc nào.",
+          "reason": "Lý do",
+          "request": "Yêu cầu truy cập",
+          "pending": "Đang chờ",
+          "approved": "Đã duyệt",
+          "denied": "Đã từ chối",
+          "revoked": "Đã thu hồi",
+          "expired": "Hết hạn",
+          "until": "Đến",
+          "approve": "Cho phép 24 giờ",
+          "deny": "Từ chối",
+          "extend": "Gia hạn 24 giờ",
+          "revoke": "Thu hồi",
+          "notice": "Nhân viên yêu cầu truy cập {server}."
+        },
         "viewAdmin": {
           "title": "Xem admin"
         },

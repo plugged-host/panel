@@ -25,6 +25,10 @@ mod subdomains; // plugged.host
 mod transfer;
 mod variables;
 
+// plugged.host: only the individually authorized detail response carries private fields.
+#[derive(Clone)]
+struct PrivateAccess(bool);
+
 pub async fn auth(
     state: GetState,
     permissions: GetPermissionManager,
@@ -47,6 +51,25 @@ pub async fn auth(
         Err(err) => return Ok(ApiResponse::from(err).into_response()),
     };
 
+    // plugged.host: only metadata and network reads remain public to staff.
+    let path = req
+        .extensions()
+        .get::<axum::extract::MatchedPath>()
+        .map(|p| p.as_str())
+        .unwrap_or_default();
+    let root = path.trim_end_matches('/').ends_with("/{server}");
+    let metadata = req.method() == axum::http::Method::GET
+        && (root
+            || path.contains("/{server}/allocations")
+            || path.contains("/{server}/subdomains"));
+    let patch = root && req.method() == axum::http::Method::PATCH;
+    let allowed = Server::staff_allowed(&state.database, server.uuid, permissions.user_uuid())
+        .await
+        .map_err(|_| StatusCode::SERVICE_UNAVAILABLE)?;
+    if !allowed && !metadata && !patch {
+        return Err(StatusCode::FORBIDDEN);
+    }
+    req.extensions_mut().insert(PrivateAccess(allowed));
     req.extensions_mut().insert(server);
 
     Ok(next.run(req).await)
@@ -64,6 +87,7 @@ mod get {
     #[derive(ToSchema, Serialize)]
     struct Response {
         server: shared::models::server::AdminApiServer,
+        private_access: bool, // plugged.host
     }
 
     #[utoipa::path(get, path = "/", responses(
@@ -80,14 +104,23 @@ mod get {
         state: GetState,
         permissions: GetPermissionManager,
         server: GetServer,
+        axum::Extension(super::PrivateAccess(private_access)): axum::Extension<
+            super::PrivateAccess,
+        >,
     ) -> ApiResponseResult {
         permissions.has_admin_permission("servers.read")?;
-
+        let fields = private_access.then(|| (server.startup.clone(), server.labels.clone()));
+        let mut server = server
+            .0
+            .into_admin_api_object(&state, &state.storage.retrieve_urls().await?)
+            .await?;
+        if let Some((startup, labels)) = fields {
+            server.startup = startup;
+            server.labels = labels;
+        }
         ApiResponse::new_serialized(Response {
-            server: server
-                .0
-                .into_admin_api_object(&state, &state.storage.retrieve_urls().await?)
-                .await?,
+            server,
+            private_access,
         })
         .ok()
     }
@@ -236,6 +269,41 @@ mod patch {
     ) -> ApiResponseResult {
         permissions.has_admin_permission("servers.update")?;
 
+        // plugged.host: isolate review from arbitrary changes in the same PATCH.
+        if data.suspended == Some(true) {
+            permissions.has_admin_permission("servers.request-suspension")?;
+            let Some(reason) = data
+                .suspension_reason
+                .clone()
+                .flatten()
+                .filter(|s| !s.trim().is_empty())
+            else {
+                return ApiResponse::error("a suspension reason is required")
+                    .with_status(StatusCode::BAD_REQUEST)
+                    .ok();
+            };
+            if server.suspended || !shared::abuse::review_manual(&state, &server, &reason).await? {
+                return ApiResponse::error("Neo did not confirm a violation. Server unchanged.")
+                    .with_status(StatusCode::CONFLICT)
+                    .ok();
+            }
+            data = UpdateServerOptions {
+                suspended: Some(true),
+                suspension_reason: Some(Some(reason)),
+                suspension_delete_at: data.suspension_delete_at,
+                ..Default::default()
+            };
+        } else if !shared::models::server::Server::staff_allowed(
+            &state.database,
+            server.uuid,
+            user.uuid,
+        )
+        .await?
+        {
+            return ApiResponse::error("owner approval required")
+                .with_status(StatusCode::FORBIDDEN)
+                .ok();
+        }
         data.suspended_by = Some(user.uuid); // plugged.host: who suspended it, if this suspends it
 
         let limits = data.limits;

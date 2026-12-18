@@ -1,3 +1,4 @@
+mod staff; // plugged.host
 use super::State;
 use utoipa_axum::{router::OpenApiRouter, routes};
 
@@ -102,6 +103,7 @@ mod get {
 
 pub fn router(state: &State) -> OpenApiRouter<State> {
     OpenApiRouter::new()
+        .route("/staff-access", axum::routing::post(staff::handle)) // plugged.host
         .routes(routes!(get::route))
         .routes(routes!(create::post::route)) // plugged.host
         .nest("/create", create::router(state)) // plugged.host

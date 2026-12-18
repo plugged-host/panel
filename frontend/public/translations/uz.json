@@ -3812,6 +3812,24 @@
         }
       },
       "server": {
+        "staff": {
+          "access": "Kirish",
+          "title": "Xodimlar kirishi",
+          "help": "24 soatlik toʻliq ruxsatni istalgan vaqtda bekor qilishingiz mumkin.",
+          "reason": "Sabab",
+          "request": "Ruxsat soʻrash",
+          "pending": "Kutilmoqda",
+          "approved": "Tasdiqlandi",
+          "denied": "Rad etildi",
+          "revoked": "Bekor qilindi",
+          "expired": "Muddati tugadi",
+          "until": "Tugash vaqti",
+          "approve": "24 soatga ruxsat berish",
+          "deny": "Rad etish",
+          "extend": "24 soatga uzaytirish",
+          "revoke": "Bekor qilish",
+          "notice": "Xodim {server} uchun ruxsat soʻradi."
+        },
         "viewAdmin": {
           "title": "Administrator boʻlimida koʻrish"
         },

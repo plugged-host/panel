@@ -76,6 +76,7 @@ export default function ServerSuspendModal({ server, ...props }: ModalProps & { 
         </Text>
 
         <TextArea
+          required
           label={t('pages.admin.servers.tabs.management.page.suspend.modal.form.reason', {})}
           description={t('pages.admin.servers.tabs.management.page.suspend.modal.form.reasonDescription', {})}
           maxLength={1000}

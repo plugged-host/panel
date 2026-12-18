@@ -211,3 +211,12 @@ See [nodes](features/nodes.md#quick-setup). Preserve the quick setup mode in
 `frontend/src/api/admin/nodes/createNodeEnrollment.ts`, the admin node enrollment and pair
 handlers, and the scoped grant in `shared/src/models/node/enrollment.rs`. In the remote router
 keep the installer public and the completion handler behind Wings authentication.
+
+## Server privacy and navigation
+
+Keep [staff access](features/staff-access.md) checks in the server model, user permission
+manager, admin server middleware, user updates and client impersonation handling. The
+private fields of an admin server are restored only on an authorized detail read.
+Retain the staff request route, permission refresh on expiry, and Neo gate on manual
+suspension. Preserve the grouped server router, Access switcher, notification link,
+admin overview and review form when merging navigation or server management changes.

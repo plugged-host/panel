@@ -24,8 +24,9 @@ show the plain upstream text.
 - **Admins**: the server's Management tab (or the quick action) opens a dialog asking for a reason
   and "Delete the server": never, or after 1, 3, 7 or 30 days. It sends the native
   `PATCH /api/admin/servers/{server}` with `suspended`, `suspension_reason` and
-  `suspension_delete_at`; the handler records the admin. A suspended server's reason and deletion
-  time can be changed with the same request. Bulk suspend from the server list has no reason.
+  `suspension_delete_at`; the handler requires [Neo review](staff-access.md) and records the admin.
+  Bulk manual suspension is disabled. Local account bans must wait until all active servers
+  have been reviewed and suspended.
 - **The abuse checks** (Phase 1, [abuse.md](abuse.md)): `Server::suspend` with kind `abuse` and a
   deletion time from the abuse settings.
 - **noprofit.space**: when the account sync finds an account deleted there, it suspends the panel

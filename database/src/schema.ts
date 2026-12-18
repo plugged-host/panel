@@ -3132,3 +3132,19 @@ export const serverScheduleStepsTable = pgTable(
   },
   (cols) => [index('server_schedule_steps_schedule_uuid_idx').on(cols.schedule_uuid)],
 );
+
+// plugged.host: a grant belongs to one owner, one staff member and one server.
+export const serverStaffRequestsTable = pgTable(
+  'server_staff_requests',
+  {
+    uuid: uuid().default(sql`gen_random_uuid()`).primaryKey().notNull(),
+    server_uuid: uuid().references(() => serversTable.uuid, { onDelete: 'cascade' }).notNull(),
+    owner_uuid: uuid().references(() => usersTable.uuid, { onDelete: 'cascade' }).notNull(),
+    staff_uuid: uuid().references(() => usersTable.uuid, { onDelete: 'cascade' }).notNull(),
+    reason: text().notNull(),
+    status: text().default('pending').notNull(),
+    created: timestamp().defaultNow().notNull(),
+    expires: timestamp().default(sql`now() + interval '24 hours'`).notNull(),
+  },
+  (cols) => [index('server_staff_requests_lookup').on(cols.server_uuid, cols.owner_uuid, cols.staff_uuid)],
+);

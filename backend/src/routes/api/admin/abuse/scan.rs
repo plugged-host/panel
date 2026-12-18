@@ -83,9 +83,9 @@ mod post {
                         .into_iter()
                         .map(|finding| ResponseFinding {
                             rule: finding.rule,
-                            category: finding.category,
+                            category: finding.category.clone(),
                             severity: finding.severity,
-                            summary: finding.summary,
+                            summary: finding.category.to_string(), // plugged.host: no file evidence
                         })
                         .collect(),
                 }

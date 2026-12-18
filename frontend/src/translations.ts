@@ -7789,7 +7789,7 @@ const baseTranslations = defineTranslations({
           quickAction: {
             viewClient: 'View Server in Client Area',
             transfer: 'Transfer Server',
-            suspend: 'Suspend Server',
+            suspend: 'Request Suspension',
             unsuspend: 'Unsuspend Server',
             clearState: 'Clear Server State',
             delete: 'Delete Server',
@@ -8193,17 +8193,17 @@ const baseTranslations = defineTranslations({
                   },
                 },
                 suspend: {
-                  title: 'Suspend',
+                  title: 'Request suspension',
                   content:
-                    'This will suspend the server, stop any running processes, and immediately block the user from being able to access their files or otherwise manage the server through the panel or API.',
-                  button: 'Suspend',
+                    'Neo checks the report against a file scan. The server stays active unless Neo confirms a violation.',
+                  button: 'Request review',
                   toast: {
                     suspended: 'Server suspended.',
                   },
                   modal: {
-                    title: 'Confirm Server Suspension',
+                    title: 'Request Neo review',
                     content:
-                      'Are you sure you want to suspend **{name}**? This will stop the server and prevent it from starting. All running processes will be stopped and the user will not be able to access their files or otherwise manage the server through the panel or API.',
+                      'Neo will review file scan results for **{name}**. Approval immediately stops the server and gives staff full access. Do not include secrets in your report.',
                     form: {
                       reason: 'Reason',
                       reasonDescription: "Shown to the server's owner and subusers.",
@@ -9875,6 +9875,24 @@ const baseTranslations = defineTranslations({
         },
       },
       server: {
+        staff: {
+          access: 'Access',
+          title: 'Staff access',
+          help: 'Full access for 24 hours. You can revoke it at any time.',
+          reason: 'Reason',
+          request: 'Request access',
+          pending: 'Pending',
+          approved: 'Approved',
+          denied: 'Denied',
+          revoked: 'Revoked',
+          expired: 'Expired',
+          until: 'Until',
+          approve: 'Approve 24h',
+          deny: 'Deny',
+          extend: 'Extend 24h',
+          revoke: 'Revoke',
+          notice: 'Staff requested access to {server}.',
+        },
         viewAdmin: {
           title: 'View in Admin Area',
         },

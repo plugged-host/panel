@@ -290,6 +290,33 @@ mod patch {
         permissions.has_admin_permission("users.update")?;
         permissions.can_modify_user(&user)?;
 
+        // plugged.host: a local account ban also suspends all owned servers.
+        if data.suspended == Some(true)
+            && !user.suspended
+            && sqlx::query_scalar::<_, bool>(
+                "SELECT EXISTS(SELECT 1 FROM servers WHERE owner_uuid=$1 AND NOT suspended)",
+            )
+            .bind(user.uuid)
+            .fetch_one(state.database.write())
+            .await?
+        {
+            return ApiResponse::error(
+                "request Neo review for active servers before suspending their owner",
+            )
+            .with_status(StatusCode::CONFLICT)
+            .ok();
+        }
+        if caller.uuid != user.uuid
+            && (data.password.is_some()
+                || data
+                    .email
+                    .as_ref()
+                    .is_some_and(|email| email != &user.email))
+        {
+            return ApiResponse::error("only the account owner may change login credentials")
+                .with_status(StatusCode::FORBIDDEN)
+                .ok();
+        }
         if !permissions.is_unrestricted_admin() {
             if data.admin.is_some_and(|admin| admin != user.admin) {
                 return ApiResponse::error("you cannot change admin status")

@@ -163,6 +163,15 @@ impl PermissionManager {
         }
     }
 
+    // plugged.host: the identity remains staff even with a narrowed API key.
+    pub fn is_staff(&self) -> bool {
+        self.user_admin
+            || self
+                .role_admin_permissions
+                .iter()
+                .any(|p| p == "servers.read")
+    }
+
     /// Resolves the grants the user has on a specific server, replacing those of any server this
     /// manager was previously scoped to.
     pub fn for_server(&self, server: &crate::models::server::Server) -> Self {
@@ -344,6 +353,19 @@ mod tests {
             scope,
             impersonated: false,
         }
+    }
+
+    // plugged.host: credentials may narrow rights, never remove the privacy gate.
+    #[test]
+    fn staff_identity_survives_scoping() {
+        let mut subject = manager(api_key(&[], &[], &["files.read"]));
+        assert!(!subject.is_staff());
+        subject.user_admin = true;
+        assert!(subject.is_staff());
+        subject.user_admin = false;
+        subject.role_admin_permissions = permissions(&["servers.read"]);
+        assert!(subject.is_staff());
+        assert!(subject.has_admin_permission("servers.read").is_err());
     }
 
     fn api_key(user: &[&str], admin: &[&str], server: &[&str]) -> CredentialScope {

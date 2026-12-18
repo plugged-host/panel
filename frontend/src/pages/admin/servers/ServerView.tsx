@@ -41,6 +41,7 @@ export default function ServerView() {
   const resource = useResource({
     queryKey: queryKeys.admin.servers.detail(params.id!),
     queryFn: () => getServer(params.id!),
+    refetchInterval: 30000, // plugged.host: grants can change while this view is open
   });
 
   return (
@@ -137,7 +138,10 @@ export default function ServerView() {
                   link: `/server/${server.uuidShort}`,
                   permission: 'servers.read',
                 },
-              ]}
+              ].filter(
+                (item) =>
+                  server.privateAccess || ['/', '/allocations', '/subdomains', '/management'].includes(item.path ?? ''),
+              )}
               registry={window.extensionContext.extensionRegistry.pages.admin.servers.view.subNavigation}
               registryProps={{ server }}
             />

@@ -3812,6 +3812,24 @@
         }
       },
       "server": {
+        "staff": {
+          "access": "Akses",
+          "title": "Akses staf",
+          "help": "Akses penuh selama 24 jam. Anda dapat mencabutnya kapan saja.",
+          "reason": "Alasan",
+          "request": "Minta akses",
+          "pending": "Menunggu",
+          "approved": "Disetujui",
+          "denied": "Ditolak",
+          "revoked": "Dicabut",
+          "expired": "Kedaluwarsa",
+          "until": "Hingga",
+          "approve": "Izinkan 24 jam",
+          "deny": "Tolak",
+          "extend": "Perpanjang 24 jam",
+          "revoke": "Cabut",
+          "notice": "Staf meminta akses ke {server}."
+        },
         "viewAdmin": {
           "title": "Lihat di Area Admin"
         },

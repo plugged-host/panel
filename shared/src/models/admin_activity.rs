@@ -20,13 +20,27 @@ pub struct AdminActivityLogger {
     pub ip: std::net::IpAddr,
 }
 
+// plugged.host: a server audit entry must not re-publish private configuration.
+fn public_event_data(event: &str, mut data: serde_json::Value) -> serde_json::Value {
+    if event.starts_with("server:")
+        && let Some(fields) = data.as_object_mut()
+    {
+        for key in ["startup", "variables", "labels", "password"] {
+            fields.remove(key);
+        }
+    }
+    data
+}
+
 impl AdminActivityLogger {
     pub async fn log(&self, event: impl Into<compact_str::CompactString>, data: serde_json::Value) {
+        let event = event.into();
+        let data = public_event_data(&event, data); // plugged.host
         let options = CreateAdminActivityOptions {
             user_uuid: Some(self.user_uuid),
             impersonator_uuid: self.impersonator_uuid,
             api_key_uuid: self.api_key_uuid,
-            event: event.into(),
+            event,
             ip: Some(self.ip.into()),
             data,
             created: None,
@@ -255,9 +269,9 @@ impl IntoAdminApiObject for AdminActivity {
             AdminApiAdminActivity {
                 user,
                 impersonator,
+                data: public_event_data(&self.event, self.data), // plugged.host: historical entries
                 event: self.event,
                 ip: self.ip.map(|ip| ip.ip().to_compact_string()),
-                data: self.data,
                 is_api: self.api_key.is_some(),
                 created: self.created.and_utc(),
             },
@@ -350,4 +364,16 @@ pub struct AdminApiAdminActivity {
     pub is_api: bool,
 
     pub created: chrono::DateTime<chrono::Utc>,
+}
+
+// plugged.host: old event payloads receive the same protection as new entries.
+#[cfg(test)]
+#[test]
+fn server_history_omits_private_configuration() {
+    let entry = serde_json::json!({"uuid":"test","variables":[],"startup":"test","labels":{}});
+    assert_eq!(
+        public_event_data("server:create", entry.clone()),
+        serde_json::json!({"uuid":"test"})
+    );
+    assert_eq!(public_event_data("role:update", entry.clone()), entry);
 }

@@ -25,7 +25,7 @@ const ROW = '.sidebar-link';
 const ACTIVE_ROW = '.sidebar-link.active';
 
 export default function SidebarNav({ children }: { children: ReactNode }) {
-  const { pathname } = useLocation();
+  const { pathname, search } = useLocation(); // plugged.host
   const containerRef = useRef<HTMLDivElement>(null);
   const hoveredRef = useRef<Element | null>(null);
   const [indicator, setIndicator] = useState<Indicator | null>(null);
@@ -92,7 +92,7 @@ export default function SidebarNav({ children }: { children: ReactNode }) {
 
   useLayoutEffect(() => {
     showActive();
-  }, [pathname, showActive]);
+  }, [pathname, search, showActive]);
 
   useEffect(() => {
     const container = containerRef.current;

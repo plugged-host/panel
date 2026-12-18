@@ -151,7 +151,12 @@ async fn finalize(
             Err(err) => return Some(ApiResponse::from(err).into_response()),
         };
 
-        if !auth_permission_manager.can_impersonate(&user) {
+        // plugged.host: an impersonated session cannot use owner APIs or issue access grants.
+        if req.uri().path().contains("/servers")
+            || req.uri().path().contains("/backups")
+            || req.uri().path().contains("/neo")
+            || !auth_permission_manager.can_impersonate(&user)
+        {
             return Some(
                 ApiResponse::error("cannot impersonate this user")
                     .with_status(StatusCode::FORBIDDEN)

@@ -9379,6 +9379,24 @@
         }
       },
       "server": {
+        "staff": {
+          "access": "Accès",
+          "title": "Accès du personnel",
+          "help": "Accès complet pendant 24 h, révocable à tout moment.",
+          "reason": "Motif",
+          "request": "Demander l’accès",
+          "pending": "En attente",
+          "approved": "Autorisé",
+          "denied": "Refusé",
+          "revoked": "Révoqué",
+          "expired": "Expiré",
+          "until": "Fin",
+          "approve": "Autoriser 24 h",
+          "deny": "Refuser",
+          "extend": "Prolonger de 24 h",
+          "revoke": "Révoquer",
+          "notice": "Le personnel demande à accéder à {server}."
+        },
         "viewAdmin": {
           "title": "Voir dans l'espace admin"
         },

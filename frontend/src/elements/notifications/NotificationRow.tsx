@@ -344,6 +344,13 @@ export function notificationText(translations: Translations, notification: Notif
         body: t('elements.notifications.kinds.serverInstallFailed.body', { server }),
         details: [],
       };
+    case 'staffAccess': // plugged.host
+      return {
+        title: t('pages.server.staff.title', {}),
+        body: t('pages.server.staff.notice', { server }),
+        details: [],
+        serverPage: { path: '/subusers?tab=staff', label: t('pages.server.staff.access', {}) },
+      };
     case 'subuserAdded':
       return {
         title: t('elements.notifications.kinds.subuserAdded.title', {}),

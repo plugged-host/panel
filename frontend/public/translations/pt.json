@@ -3812,6 +3812,24 @@
         }
       },
       "server": {
+        "staff": {
+          "access": "Acesso",
+          "title": "Acesso da equipe",
+          "help": "Acesso total por 24 horas. Você pode revogá-lo a qualquer momento.",
+          "reason": "Motivo",
+          "request": "Solicitar acesso",
+          "pending": "Pendente",
+          "approved": "Aprovado",
+          "denied": "Negado",
+          "revoked": "Revogado",
+          "expired": "Expirado",
+          "until": "Até",
+          "approve": "Permitir por 24 h",
+          "deny": "Negar",
+          "extend": "Estender por 24 h",
+          "revoke": "Revogar",
+          "notice": "A equipe solicitou acesso a {server}."
+        },
         "viewAdmin": {
           "title": "Ver na área de administração"
         },

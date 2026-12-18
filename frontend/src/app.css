@@ -9082,3 +9082,57 @@ html[data-season="christmas"] :is(.theme-sale-card, .theme-sale-strip) {
     block-size: 6rem;
   }
 }
+
+/* plugged.host: scoped to the in-server section switcher. */
+.server-sections {
+  overflow-x: auto;
+  margin-block: 0.75rem;
+}
+.server-sections .sidebar-nav {
+  display: flex;
+  width: max-content;
+  gap: 0.25rem;
+}
+.server-sections .sidebar-link {
+  padding: 0.55rem 0.85rem;
+  font-size: 0.875rem;
+  font-weight: 500;
+  color: var(--theme-text-muted);
+  transition: color 140ms ease;
+}
+.server-sections .sidebar-link:is(:hover, :focus-visible, .active) {
+  color: var(--theme-text);
+}
+@media (prefers-reduced-motion: reduce) {
+  .server-sections .sidebar-link,
+  .server-sections .sidebar-nav-indicator {
+    transition: none;
+  }
+}
+
+/* plugged.host: server owners can always find pending and live staff access. */
+.staff-notice {
+  display: block;
+  margin-block: 0.75rem;
+  padding: 0.65rem 0.9rem;
+  border: 1px solid var(--theme-hairline);
+  border-radius: 0.75rem;
+  background: var(--theme-raise);
+  font-size: 0.875rem;
+  overflow-wrap: anywhere;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .staff-notice {
+    animation: staff-notice-in 160ms ease-out;
+  }
+}
+@keyframes staff-notice-in {
+  from {
+    opacity: 0;
+    transform: translateY(-3px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
