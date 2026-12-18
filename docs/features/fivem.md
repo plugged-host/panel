@@ -184,7 +184,8 @@ What Cfx offers comes from the same two sources `fivem-runtime` reads: the chang
 (recommended, latest, and each build's end of support) and the download page's `__NEXT_DATA__`
 (every Linux build Cfx still serves, and the Enhanced build). Both are cached for 10 minutes, and
 the last good answer for a day on top, so Cfx having a bad minute shows the last list instead of
-an empty page. Only Cfx's own download hosts are accepted.
+an empty page. Only Cfx's download hosts are accepted, including the exact HTTPS host
+`cfx-downloads.akamaized.net`.
 
 The page shows a card with what is installed (from the marker) and since when, the build the next
 start installs when it differs, and the update switch (Follow Recommended, Follow Latest, Stay on this

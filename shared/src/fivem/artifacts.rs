@@ -44,8 +44,13 @@ pub struct Downloads {
 /// Whether a URL is on one of Cfx's download hosts; `fivem-runtime` checks the same before it
 /// downloads anything.
 pub fn from_cfx(url: &str) -> bool {
-    url.starts_with("https://runtime.fivem.net/")
-        || url.starts_with("https://downloads.cfx-services.net/")
+    matches!(
+        url.strip_prefix("https://").and_then(|s| s.split_once('/')),
+        Some((
+            "runtime.fivem.net" | "downloads.cfx-services.net" | "cfx-downloads.akamaized.net",
+            _
+        ))
+    )
 }
 
 fn build_number(subtitle: &str) -> Option<u32> {
@@ -158,7 +163,7 @@ pub async fn changelog(state: &crate::State) -> Changelog {
 }
 
 pub async fn downloads(state: &crate::State) -> Downloads {
-    super::remember(state, "fivem::cfx::downloads", TTL, || async {
+    super::remember(state, "fivem::cfx::downloads-v2", TTL, || async {
         parse_downloads(&get(state, DOWNLOADS_PAGE).await?.text().await.ok()?)
     })
     .await
@@ -204,10 +209,10 @@ mod tests {
     fn downloads_from_the_page() {
         let data = serde_json::json!({"props": {"pageProps": {
             "legacy": {
-                "recommended": {"linux": [{"subtitle": "Build 17000", "downloadURL": "https://runtime.fivem.net/artifacts/a/17000/fx.tar.xz"}]},
+                "recommended": {"linux": [{"subtitle": "Build 17000", "downloadURL": "https://cfx-downloads.akamaized.net/prod/17000/fx.tar.xz"}]},
                 "all": {"linux": [
                     {"subtitle": "Build 16000", "downloadURL": "https://runtime.fivem.net/artifacts/a/16000/fx.tar.xz"},
-                    {"subtitle": "Build 15000", "downloadURL": "https://elsewhere.example.com/fx.tar.xz"}
+                    {"subtitle": "Build 15000", "downloadURL": "https://cfx-downloads.akamaized.net.example.com/fx.tar.xz"}
                 ]}
             },
             "enhanced": {"linux": [{"subtitle": "Build 1", "downloadURL": "https://downloads.cfx-services.net/e/1.tar.xz"}]}
