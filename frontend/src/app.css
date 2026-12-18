@@ -9086,7 +9086,7 @@ html[data-season="christmas"] :is(.theme-sale-card, .theme-sale-strip) {
 /* plugged.host: scoped to the in-server section switcher. */
 .server-sections {
   overflow-x: auto;
-  margin-block: 0.75rem;
+  margin-block-end: 1.5rem;
 }
 .server-sections .sidebar-nav {
   display: flex;

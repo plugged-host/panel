@@ -35,7 +35,7 @@ evidence can suspend. System enforcement and billing retain their existing rules
 The in-server sidebar groups Network with Subdomains, Files with Devbox, Console with Chat,
 Settings with Startup and Transfer, and each game's tools together. Only accessible pages
 become tabs. The first accessible tab supplies the group destination. Direct URLs still work.
-The Access switcher uses the existing Subusers URL with `?tab=staff`. Both switchers reuse
+ServerContentContainer places the active section switcher below the page header, inside the same responsive column as the body. The Access switcher uses the existing Subusers URL with `?tab=staff`. Both switchers reuse
 the sidebar indicator and honor reduced motion.
 
 ## Release verification

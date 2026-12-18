@@ -8,6 +8,7 @@ import getSubusers from '@/api/server/subusers/getSubusers.ts';
 import Button from '@/elements/buttons/Button.tsx';
 import { ServerCan } from '@/elements/Can.tsx';
 import ServerContentContainer from '@/elements/containers/ServerContentContainer.tsx';
+import { ServerSections } from '@/elements/containers/serverSections.ts'; // plugged.host
 import Table, { tableSelectionHeader } from '@/elements/data-display/Table.tsx';
 import SelectionArea from '@/elements/dnd/SelectionArea.tsx';
 import EmptyState from '@/elements/feedback/EmptyState.tsx';
@@ -33,27 +34,30 @@ export default function ServerSubusers() {
   if (!server.isOwner) return <SubuserList />;
   const staff = params.get('tab') === 'staff';
   return (
-    <>
-      <nav className='server-sections' aria-label={t('pages.server.staff.access', {})}>
-        <SidebarNav>
-          <button
-            type='button'
-            aria-pressed={!staff}
-            className={staff ? 'sidebar-link' : 'sidebar-link active'}
-            onClick={() => setParams({})}
-          >
-            {t('pages.server.subusers.title', {})}
-          </button>
-          <button
-            type='button'
-            aria-pressed={staff}
-            className={staff ? 'sidebar-link active' : 'sidebar-link'}
-            onClick={() => setParams({ tab: 'staff' })}
-          >
-            {t('pages.server.staff.title', {})}
-          </button>
-        </SidebarNav>
-      </nav>
+    <ServerSections.Provider
+      value={
+        <nav className='server-sections' aria-label={t('pages.server.staff.access', {})}>
+          <SidebarNav>
+            <button
+              type='button'
+              aria-pressed={!staff}
+              className={staff ? 'sidebar-link' : 'sidebar-link active'}
+              onClick={() => setParams({})}
+            >
+              {t('pages.server.subusers.title', {})}
+            </button>
+            <button
+              type='button'
+              aria-pressed={staff}
+              className={staff ? 'sidebar-link active' : 'sidebar-link'}
+              onClick={() => setParams({ tab: 'staff' })}
+            >
+              {t('pages.server.staff.title', {})}
+            </button>
+          </SidebarNav>
+        </nav>
+      }
+    >
       {staff ? (
         <ServerContentContainer title={t('pages.server.staff.access', {})}>
           <StaffAccess server={server.uuid} />
@@ -61,7 +65,7 @@ export default function ServerSubusers() {
       ) : (
         <SubuserList />
       )}
-    </>
+    </ServerSections.Provider>
   );
 }
 

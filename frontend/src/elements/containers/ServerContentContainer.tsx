@@ -1,7 +1,7 @@
 import { faCancel } from '@fortawesome/free-solid-svg-icons';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { Text, TitleOrder } from '@mantine/core';
-import { Dispatch, ReactNode, SetStateAction, useEffect, useMemo, useState } from 'react';
+import { Dispatch, ReactNode, SetStateAction, useContext, useEffect, useMemo, useState } from 'react';
 import { ContainerRegistry, makeComponentHookable } from 'shared';
 import { useShallow } from 'zustand/react/shallow';
 import cancelTransfer from '@/api/admin/servers/cancelTransfer.ts';
@@ -29,6 +29,8 @@ import EstimatedTimeArrival from '../time/EstimatedTimeArrival.tsx';
 import ContentContainer from './ContentContainer.tsx';
 import ContentContainerHeader from './ContentContainerHeader.tsx';
 
+import { ServerSections } from './serverSections.ts'; // plugged.host
+
 export interface Props {
   title: string;
   subtitle?: string;
@@ -43,6 +45,7 @@ export interface Props {
 }
 
 function ServerContentContainer(props: Props) {
+  const sections = useContext(ServerSections); // plugged.host
   const modifiedProps = useMemo(() => {
     let currentProps = props;
 
@@ -283,6 +286,7 @@ function ServerContentContainer(props: Props) {
           contentRight={contentRight}
           hoistToNavbar={!fullscreen}
         />
+        {sections} {/* plugged.host: same padded column as the heading and page body */}
         {!fullscreen && <AdTools />} {/* plugged.host: docs/features/ads.md */}
         <ExtensionSlot
           components={registry?.prependedContentComponents ?? []}

@@ -218,5 +218,5 @@ Keep [staff access](features/staff-access.md) checks in the server model, user p
 manager, admin server middleware, user updates and client impersonation handling. The
 private fields of an admin server are restored only on an authorized detail read.
 Retain the staff request route, permission refresh on expiry, and Neo gate on manual
-suspension. Preserve the grouped server router, Access switcher, notification link,
+suspension. Preserve the grouped server router, ServerContentContainer section placement, Access switcher, notification link,
 admin overview and review form when merging navigation or server management changes.

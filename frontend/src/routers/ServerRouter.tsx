@@ -14,6 +14,7 @@ import getServerAnnouncements from '@/api/server/announcements/getAnnouncements.
 import getServer from '@/api/server/getServer.ts';
 import { AdLayoutFoot, AdLayoutTop } from '@/elements/ads/AdLayout.tsx'; // plugged.host
 import ServerContentContainer from '@/elements/containers/ServerContentContainer.tsx';
+import { ServerSections } from '@/elements/containers/serverSections.ts'; // plugged.host
 import ExtensionSlot from '@/elements/ExtensionSlot.tsx';
 import ScreenBlock from '@/elements/feedback/ScreenBlock.tsx';
 import Spinner from '@/elements/feedback/Spinner.tsx';
@@ -395,52 +396,63 @@ export default function ServerRouter({ isNormal }: { isNormal: boolean }) {
               {withSidebar && server.isOwner && !server.isSuspended && !pathname.endsWith('/subusers') && (
                 <StaffAccess key={server.uuid} server={server.uuid} banner={`${base}/subusers?tab=staff`} />
               )}
-              {/* plugged.host: use the same moving highlight as the server sidebar. */}
-              {withSidebar && !setupFirst && currentGroup && currentGroup.tabs.length > 1 && (
-                <nav className='server-sections' aria-label={currentGroup.name}>
-                  <SidebarNav key={currentGroup.name}>
-                    {currentGroup.tabs.map((tab) => (
-                      <NavLink key={tab.path} to={to(tab.path, base)} end={tab.exact} className='sidebar-link'>
-                        {resolveString(tab.name)}
-                      </NavLink>
+              <ServerSections.Provider
+                value={
+                  withSidebar &&
+                  !setupFirst &&
+                  currentGroup &&
+                  currentGroup.tabs.length > 1 && (
+                    <nav className='server-sections' aria-label={currentGroup.name}>
+                      <SidebarNav key={currentGroup.name}>
+                        {currentGroup.tabs.map((tab) => (
+                          <NavLink key={tab.path} to={to(tab.path, base)} end={tab.exact} className='sidebar-link'>
+                            {resolveString(tab.name)}
+                          </NavLink>
+                        ))}
+                      </SidebarNav>
+                    </nav>
+                  )
+                }
+              >
+                <Suspense fallback={<Spinner.Centered />}>
+                  <Routes>
+                    <Route element={<ServerStateGuard />}>
+                      {allServerRoutes
+                        .filter((route) => !route.filter || route.filter())
+                        .filter((route) => !accessibleRoutePaths || accessibleRoutePaths.has(route.path))
+                        .filter((route) => !disabledRoutePaths.has(route.path))
+                        .filter((route) => !isOtherGameRoute(route.path, server.egg)) // plugged.host
+                        .map(({ path, element: Element, permission }) => (
+                          <Route
+                            key={path}
+                            element={<ServerPermissionGuard permission={permission ?? []} matchAny={!!permission} />}
+                          >
+                            <Route path={path} element={<Element />} />
+                          </Route>
+                        ))}
+                    </Route>
+                    {/* plugged.host: the Pelican panel's page paths (legacyRoutes.ts) */}
+                    {Object.entries(legacyServerRedirects).map(([from, target]) => (
+                      <Route
+                        key={from}
+                        path={from}
+                        element={<Navigate to={`/server/${params.id}${target}`} replace />}
+                      />
                     ))}
-                  </SidebarNav>
-                </nav>
-              )}
-              <Suspense fallback={<Spinner.Centered />}>
-                <Routes>
-                  <Route element={<ServerStateGuard />}>
-                    {allServerRoutes
-                      .filter((route) => !route.filter || route.filter())
-                      .filter((route) => !accessibleRoutePaths || accessibleRoutePaths.has(route.path))
-                      .filter((route) => !disabledRoutePaths.has(route.path))
-                      .filter((route) => !isOtherGameRoute(route.path, server.egg)) // plugged.host
-                      .map(({ path, element: Element, permission }) => (
-                        <Route
-                          key={path}
-                          element={<ServerPermissionGuard permission={permission ?? []} matchAny={!!permission} />}
-                        >
-                          <Route path={path} element={<Element />} />
-                        </Route>
-                      ))}
-                  </Route>
-                  {/* plugged.host: the Pelican panel's page paths (legacyRoutes.ts) */}
-                  {Object.entries(legacyServerRedirects).map(([from, target]) => (
-                    <Route key={from} path={from} element={<Navigate to={`/server/${params.id}${target}`} replace />} />
-                  ))}
-                  <Route
-                    path='*'
-                    element={
-                      <ServerContentContainer title={t('elements.screenBlock.notFound.title', {})} hideTitleComponent>
-                        <ScreenBlock
-                          title={t('elements.screenBlock.notFound.title', {})}
-                          content={t('elements.screenBlock.notFound.content', {})}
-                        />
-                      </ServerContentContainer>
-                    }
-                  />
-                </Routes>
-              </Suspense>
+                    <Route
+                      path='*'
+                      element={
+                        <ServerContentContainer title={t('elements.screenBlock.notFound.title', {})} hideTitleComponent>
+                          <ScreenBlock
+                            title={t('elements.screenBlock.notFound.title', {})}
+                            content={t('elements.screenBlock.notFound.content', {})}
+                          />
+                        </ServerContentContainer>
+                      }
+                    />
+                  </Routes>
+                </Suspense>
+              </ServerSections.Provider>
               <AdLayoutFoot area='server' limbo={isInLimbo(server.limboState)} /> {/* plugged.host */}
               <ExtensionSlot
                 components={window.extensionContext.extensionRegistry.pages.server.appendedComponents}
