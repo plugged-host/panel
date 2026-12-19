@@ -24,19 +24,31 @@ app = FastAPI(title="Atlas Gateway", docs_url=None, redoc_url=None, openapi_url=
 
 ENV_FILE = Path(os.environ.get("ATLAS_GATEWAY_ENV_FILE", "/etc/plugged-host/atlas-gateway.env"))
 
-# Supported Modal regions exposed cleanly under Atlas codes
+# Supported Atlas regions (matches the provider's official broad + narrow region table)
 DEFAULT_REGIONS = [
     {"code": "us", "label": "United States", "broad": True},
     {"code": "us-east", "label": "US East", "broad": False},
+    {"code": "us-central", "label": "US Central", "broad": False},
+    {"code": "us-south", "label": "US South", "broad": False},
     {"code": "us-west", "label": "US West", "broad": False},
     {"code": "eu", "label": "Europe", "broad": True},
     {"code": "eu-west", "label": "EU West", "broad": False},
-    {"code": "eu-central", "label": "EU Central", "broad": False},
+    {"code": "eu-north", "label": "EU North", "broad": False},
+    {"code": "eu-south", "label": "EU South", "broad": False},
     {"code": "ap", "label": "Asia Pacific", "broad": True},
-    {"code": "ap-south", "label": "Mumbai, IN", "broad": False},
-    {"code": "ap-southeast-1", "label": "Singapore, SG", "broad": False},
-    {"code": "ap-southeast-2", "label": "Sydney, AU", "broad": False},
-    {"code": "ap-northeast-1", "label": "Tokyo, JP", "broad": False},
+    {"code": "ap-northeast", "label": "AP Northeast", "broad": False},
+    {"code": "ap-southeast", "label": "AP Southeast", "broad": False},
+    {"code": "ap-south", "label": "India (AP South)", "broad": False},
+    {"code": "jp", "label": "Japan", "broad": False},
+    {"code": "kr", "label": "South Korea", "broad": False},
+    {"code": "au", "label": "Australia", "broad": False},
+    {"code": "in", "label": "India", "broad": False},
+    {"code": "uk", "label": "United Kingdom", "broad": False},
+    {"code": "ca", "label": "Canada", "broad": False},
+    {"code": "me", "label": "Middle East", "broad": False},
+    {"code": "sa", "label": "South America", "broad": False},
+    {"code": "af", "label": "Africa", "broad": False},
+    {"code": "mx", "label": "Mexico", "broad": False},
 ]
 
 
