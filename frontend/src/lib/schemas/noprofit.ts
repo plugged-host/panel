@@ -16,6 +16,7 @@ export const noprofitDiscordSchema = z.object({
 
 export const noprofitAccountSchema = z.object({
   accountId: z.number(),
+  region: z.string().default('global'),
   username: z.string(),
   ultra: z.boolean().default(false),
   isAdmin: z.boolean(),

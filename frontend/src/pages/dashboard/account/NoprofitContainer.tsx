@@ -41,12 +41,16 @@ export default function NoprofitContainer({
           </dt>
           <dd className='font-mono'>{account.credits.toLocaleString()}</dd>
 
-          <dt className='text-(--mantine-color-dimmed)'>{t('pages.account.account.containers.noprofit.funds', {})}</dt>
-          <dd className='font-mono'>
-            {new Intl.NumberFormat(intlLocale(language), { style: 'currency', currency: 'EUR' }).format(
-              account.funds / 100,
-            )}
-          </dd>
+          {account.region !== 'cn' && (
+            <>
+              <dt className='text-(--mantine-color-dimmed)'>{t('pages.account.account.containers.noprofit.funds', {})}</dt>
+              <dd className='font-mono'>
+                {new Intl.NumberFormat(intlLocale(language), { style: 'currency', currency: 'EUR' }).format(
+                  account.funds / 100,
+                )}
+              </dd>
+            </>
+          )}
 
           {account.plan && (
             <>
@@ -63,14 +67,18 @@ export default function NoprofitContainer({
             </>
           )}
 
-          <dt className='text-(--mantine-color-dimmed)'>
-            {t('pages.account.account.containers.noprofit.discord', {})}
-          </dt>
-          <dd>
-            {account.discord
-              ? (account.discord.username ?? account.discord.id)
-              : t('pages.account.account.containers.noprofit.discordNotLinked', {})}
-          </dd>
+          {account.region !== 'cn' && (
+            <>
+              <dt className='text-(--mantine-color-dimmed)'>
+                {t('pages.account.account.containers.noprofit.discord', {})}
+              </dt>
+              <dd>
+                {account.discord
+                  ? (account.discord.username ?? account.discord.id)
+                  : t('pages.account.account.containers.noprofit.discordNotLinked', {})}
+              </dd>
+            </>
+          )}
         </dl>
 
         {accountsUrl && (

@@ -31,6 +31,15 @@ mod get {
     ) -> ApiResponseResult {
         permissions.has_user_permission("discord.read")?;
 
+        if shared::noprofit::Link::by_user_uuid(&state.database, user.uuid)
+            .await?
+            .is_some_and(|link| link.is_cn())
+        {
+            return ApiResponse::error("Discord is not available for this account region")
+                .with_status(StatusCode::NOT_FOUND)
+                .ok();
+        }
+
         if !state.settings.get().await?.discord.active() {
             return ApiResponse::error("Discord is not set up on this panel")
                 .with_status(StatusCode::NOT_FOUND)
@@ -77,6 +86,15 @@ mod check {
             activity_logger: GetUserActivityLogger,
         ) -> ApiResponseResult {
             permissions.has_user_permission("discord.check")?;
+
+            if shared::noprofit::Link::by_user_uuid(&state.database, user.uuid)
+                .await?
+                .is_some_and(|link| link.is_cn())
+            {
+                return ApiResponse::error("Discord is not available for this account region")
+                    .with_status(StatusCode::NOT_FOUND)
+                    .ok();
+            }
 
             if !state.settings.get().await?.discord.active() {
                 return ApiResponse::error("Discord is not set up on this panel")

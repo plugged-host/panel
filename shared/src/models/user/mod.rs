@@ -940,10 +940,14 @@ impl User {
         };
         // plugged.host: docs/features/dedicated.md
         let paid_servers = crate::dedicated::owns_paid_server(&state.database, self.uuid).await?;
+        let is_cn = crate::noprofit::Link::by_user_uuid(&state.database, self.uuid)
+            .await?
+            .is_some_and(|link| link.is_cn());
 
         let api_object = finish_extendible!(
             ApiFullUser {
                 paid_servers, // plugged.host
+                is_cn, // plugged.host: China (.cv) account
                 uuid: self.uuid,
                 username: self.username,
                 role,
@@ -1574,6 +1578,8 @@ pub struct ApiFullUser {
     /// plugged.host: the account owns a paid server, so its Paid page stays in the sidebar
     /// (docs/features/dedicated.md).
     pub paid_servers: bool,
+    /// plugged.host: true for Zaleris China (.cv) accounts (hides Discord/paid UI).
+    pub is_cn: bool,
 
     pub uuid: uuid::Uuid,
 

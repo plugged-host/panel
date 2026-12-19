@@ -139,7 +139,9 @@ const routes: RouteDefinition[] = [
     path: '/dedicated',
     element: DashboardDedicated,
     // while Paid is on sale, and for the owners of paid servers in any case
-    filter: () => !!useGlobalStore.getState().settings.games?.dedicatedOffered || useUserStore.getState().paidServers,
+    filter: () =>
+      !useUserStore.getState().isCn &&
+      (!!useGlobalStore.getState().settings.games?.dedicatedOffered || useUserStore.getState().paidServers),
   },
   {
     name: () => getTranslations().t('pages.account.tokens.title', {}),
@@ -169,7 +171,7 @@ const routes: RouteDefinition[] = [
     icon: faDiscord,
     path: '/discord',
     element: DashboardDiscord,
-    filter: () => !!useGlobalStore.getState().settings.discord?.enabled,
+    filter: () => !useUserStore.getState().isCn && !!useGlobalStore.getState().settings.discord?.enabled,
   },
   // plugged.host: the partner program (docs/features/partners.md)
   {

@@ -37,8 +37,9 @@ const AuthProvider = ({ children }: { children: ReactNode }) => {
   // plugged.host: read by the Paid page's sidebar entry before the account's pages render
   // (accountRoutes.ts, docs/features/dedicated.md)
   const paidServers = !!user?.paidServers;
-  if (useUserStore.getState().paidServers !== paidServers) {
-    useUserStore.setState({ paidServers });
+  const isCn = !!user?.isCn;
+  if (useUserStore.getState().paidServers !== paidServers || useUserStore.getState().isCn !== isCn) {
+    useUserStore.setState({ paidServers, isCn });
   }
 
   useEffect(() => {

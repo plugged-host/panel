@@ -54,6 +54,8 @@ export const fullUserSchema = z.lazy(() =>
     language: z.string(),
     // plugged.host: the account owns a paid server: its Paid page stays in the sidebar
     paidServers: z.boolean().optional(),
+    // plugged.host: true for Zaleris China (.cv) accounts
+    isCn: z.boolean().optional(),
   }),
 );
 
