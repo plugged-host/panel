@@ -1419,6 +1419,48 @@ impl Server {
             start_on_completion,
         } = options;
 
+        // plugged.host: Atlas installs lazily inside the sandbox on the next Start, so
+        // atlas-gateway clears the install marker (and optionally truncates the volume)
+        // synchronously instead of running a background installer with a remote callback.
+        if self.platform == crate::platform::Platform::Atlas {
+            self.node
+                .fetch_cached(&state.database)
+                .await?
+                .api_client(&state.database)
+                .await?
+                .post_servers_server_reinstall_with(
+                    self.uuid,
+                    &wings_api::servers_server_reinstall::post::RequestBody {
+                        truncate_directory,
+                        installation_script: Some(
+                            if let Some(installation_script) = &installation_script {
+                                installation_script.clone()
+                            } else {
+                                wings_api::InstallationScript {
+                                    container_image: self.egg.config_script.container.clone(),
+                                    entrypoint: self.egg.config_script.entrypoint.clone(),
+                                    script: self.egg.config_script.content.to_compact_string(),
+                                    environment: Default::default(),
+                                }
+                            },
+                        ),
+                    },
+                    &wings_api::servers_server_reinstall::post::Extra {
+                        start_on_completion,
+                        ..Default::default()
+                    },
+                )
+                .await?;
+
+            sqlx::query("UPDATE servers SET status = NULL WHERE uuid = $1")
+                .bind(self.uuid)
+                .execute(state.database.write())
+                .await?;
+            Self::invalidate_cached(&state.database, self.uuid).await;
+            crate::server_creation::after_install(state, self, true).await;
+            return Ok(());
+        }
+
         let mut transaction = state.database.write().begin().await?;
 
         if !Self::try_set_status_by_uuid(

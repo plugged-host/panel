@@ -940,6 +940,82 @@ async def wings_servers_reset(request: Request) -> Response:
     return _wings_resp(request, {})
 
 
+def _server_object(server_uuid: str) -> dict[str, Any]:
+    usage = _resource_usage(server_uuid)
+    raw_state = usage["state"]
+    meta = state.meta.get(server_uuid, {})
+    return {
+        "state": raw_state,
+        "is_suspended": False,
+        "utilization": usage,
+        "configuration": {
+            "uuid": server_uuid,
+            "start_on_completion": False,
+            "meta": {
+                "name": str(meta.get("name") or server_uuid),
+                "description": "",
+            },
+            "suspended": False,
+            "invocation": "",
+            "skip_egg_scripts": False,
+            "entrypoint": None,
+            "environment": {},
+            "labels": {},
+            "backups": [],
+            "schedules": [],
+            "allocations": {
+                "force_outgoing_ip": False,
+                "default": None,
+                "mappings": {},
+            },
+            "build": {
+                "memory_limit": int(usage["memory_limit_bytes"] // (1024 * 1024)),
+                "overhead_memory": 0,
+                "swap": 0,
+                "io_weight": None,
+                "cpu_limit": int(round(usage["cpu_limit_absolute"])),
+                "disk_space": 0,
+                "threads": None,
+                "oom_disabled": False,
+                "bandwidth": {"upload": 0, "download": 0},
+                "cpu_weight": None,
+                "cpu_burst": None,
+            },
+            "mounts": [],
+            "devices": [],
+            "firewall": [],
+            "egg": {
+                "id": "00000000-0000-0000-0000-000000000000",
+                "file_denylist": [],
+            },
+            "container": {
+                "image": "",
+                "timezone": None,
+                "hugepages_passthrough_enabled": False,
+                "kvm_passthrough_enabled": False,
+                "seccomp": {"remove_allowed": []},
+            },
+            "auto_kill": {"enabled": False, "seconds": 0},
+            "auto_start_behavior": "unless_stopped",
+            "features": {
+                "startup_cpu_boost": None,
+                "runtime_cpu_boost": None,
+            },
+            "trash": None,
+        },
+    }
+
+
+@app.get("/api/servers")
+async def wings_servers_list(request: Request) -> Response:
+    return _wings_resp(request, [_server_object(uuid) for uuid in state.meta])
+
+
+@app.get("/api/servers/{server_uuid}")
+async def wings_server_get(request: Request, server_uuid: str) -> Response:
+    return _wings_resp(request, _server_object(server_uuid))
+
+
 @app.delete("/api/servers/{server_uuid}")
 async def wings_server_delete(request: Request, server_uuid: str) -> Response:
     await delete_sandbox(server_uuid)
@@ -948,9 +1024,30 @@ async def wings_server_delete(request: Request, server_uuid: str) -> Response:
 
 @app.post("/api/servers/{server_uuid}/reinstall")
 async def wings_server_reinstall(request: Request, server_uuid: str) -> Response:
+    body = await _read_wings_body(request)
+    truncate = bool(body.get("truncate_directory", False))
     try:
         vol = await asyncio.to_thread(_get_volume, server_uuid)
-        await asyncio.to_thread(vol.remove_file, ".atlas_installed")
+        if truncate:
+            def _wipe() -> None:
+                try:
+                    entries = list(vol.listdir("/"))
+                except Exception:
+                    entries = []
+                for e in entries:
+                    p = str(getattr(e, "path", "")).lstrip("/")
+                    if not p:
+                        continue
+                    try:
+                        vol.remove_file(p, recursive=True)
+                    except Exception:
+                        pass
+
+            await asyncio.to_thread(_wipe)
+        try:
+            await asyncio.to_thread(vol.remove_file, ".atlas_installed")
+        except Exception:
+            pass
     except Exception:
         pass
     return _wings_resp(request, {})
