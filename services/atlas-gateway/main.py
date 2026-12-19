@@ -320,11 +320,17 @@ async def import_archive(server_uuid: str, body: ImportArchiveBody) -> dict[str,
         vol = await asyncio.to_thread(modal.Volume.from_name, body.volume_name, create_if_missing=True)
         img = modal.Image.debian_slim()
         py_script = (
-            "import os, sys, tarfile, urllib.request\n"
+            "import os, sys, tarfile, urllib.request, urllib.error\n"
             "url = os.environ['DOWNLOAD_URL']\n"
             "os.makedirs('/atlas-data', exist_ok=True)\n"
             "req = urllib.request.Request(url, headers={'User-Agent': 'plugged-host-atlas/1.0'})\n"
-            "with urllib.request.urlopen(req, timeout=600) as resp:\n"
+            "try:\n"
+            "    resp = urllib.request.urlopen(req, timeout=600)\n"
+            "except urllib.error.HTTPError as e:\n"
+            "    body = e.read().decode('utf-8', errors='replace')[:400]\n"
+            "    print(f'HTTP {e.code} {e.reason}: {body}', file=sys.stderr)\n"
+            "    sys.exit(2)\n"
+            "with resp:\n"
             "    with tarfile.open(fileobj=resp, mode='r|gz') as tf:\n"
             "        for m in tf:\n"
             "            if m.name.startswith('/') or '..' in m.name.split('/'):\n"
@@ -354,7 +360,7 @@ async def import_archive(server_uuid: str, body: ImportArchiveBody) -> dict[str,
         if sb.returncode != 0:
             err_tail = ""
             try:
-                err_tail = str(sb.stderr.read())[-500:]
+                err_tail = str(await sb.stderr.read.aio())[-500:]
             except Exception:
                 pass
             raise HTTPException(
@@ -927,6 +933,46 @@ async def wings_files_dir_sizes(request: Request, server_uuid: str) -> Response:
 @app.put("/api/servers/{server_uuid}/files/chmod")
 async def wings_files_chmod(request: Request, server_uuid: str) -> Response:
     return _wings_resp(request, {})
+
+
+@app.get("/api/servers/{server_uuid}/files/pull")
+async def wings_files_pull_list(request: Request, server_uuid: str) -> Response:
+    return _wings_resp(request, {"downloads": []})
+
+
+@app.post("/api/servers/{server_uuid}/files/pull")
+async def wings_files_pull(request: Request, server_uuid: str) -> Response:
+    import urllib.request
+
+    body = await _read_wings_body(request)
+    root = str(body.get("root", "/"))
+    url = str(body.get("url", "")).strip()
+    file_name = body.get("file_name")
+    if not url:
+        raise HTTPException(status_code=400, detail="Download URL is required")
+
+    def _download() -> dict[str, Any]:
+        req = urllib.request.Request(url, headers={"User-Agent": "plugged-host-atlas/1.0"})
+        with urllib.request.urlopen(req, timeout=120) as resp:
+            data = resp.read()
+            fname = str(file_name).strip() if file_name else posixpath.basename(url.split("?")[0]) or "download.bin"
+            return {"name": fname, "data": data}
+
+    try:
+        dl = await asyncio.to_thread(_download)
+        target = _safe_vol_path(root, dl["name"]).lstrip("/")
+        vol = await asyncio.to_thread(_get_volume, server_uuid)
+
+        def _upload() -> None:
+            with vol.batch_upload(force=True) as batch:
+                batch.put_file(io.BytesIO(dl["data"]), target)
+
+        await asyncio.to_thread(_upload)
+        return _wings_resp(request, {"identifier": target})
+    except HTTPException:
+        raise
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=f"Could not download file: {type(exc).__name__}: {exc}") from exc
 
 
 @app.put("/api/servers/{server_uuid}/files/rename")
