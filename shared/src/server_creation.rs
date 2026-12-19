@@ -976,10 +976,11 @@ async fn create_locked(
         }))?;
 
         let mut server_variables = HashMap::new();
-        if let (Some(variable), Some(variant)) = (&game.variable, variant)
-            && let Some(v) = variables.iter().find(|v| v.env_variable == *variable)
-        {
-            server_variables.insert(v.uuid, variant.value.clone());
+        if let (Some(variable), Some(variant)) = (&game.variable, variant) {
+            let variables = NestEggVariable::all_by_egg_uuid(&state.database, egg.uuid).await?;
+            if let Some(v) = variables.iter().find(|v| v.env_variable == *variable) {
+                server_variables.insert(v.uuid, variant.value.clone());
+            }
         }
 
         let mut server = Server::create(
