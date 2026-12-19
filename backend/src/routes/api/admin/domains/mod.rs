@@ -63,6 +63,18 @@ mod post {
         /// The domain, as its Cloudflare zone is named (`example.com`).
         #[garde(length(chars, min = 3, max = 253))]
         name: String,
+        /// Optional per-domain Cloudflare API token (overrides the global token).
+        #[garde(inner(length(chars, max = 255)))]
+        #[serde(default)]
+        cloudflare_token: Option<String>,
+        /// Whether players may create subdomains under this domain (false = internal DNS only).
+        #[garde(skip)]
+        #[serde(default = "default_allow_subdomains")]
+        allow_subdomains: bool,
+    }
+
+    fn default_allow_subdomains() -> bool {
+        true
     }
 
     #[derive(ToSchema, Serialize)]
@@ -91,7 +103,14 @@ mod post {
 
         permissions.has_admin_permission("domains.create")?;
 
-        let domain = match shared::subdomains::add_domain(&state, &data.name).await {
+        let domain = match shared::subdomains::add_domain(
+            &state,
+            &data.name,
+            data.cloudflare_token.as_deref(),
+            data.allow_subdomains,
+        )
+        .await
+        {
             Ok(domain) => domain,
             Err(err) => return err.response().ok(),
         };
@@ -99,7 +118,12 @@ mod post {
         activity_logger
             .log(
                 "domain:create",
-                serde_json::json!({ "uuid": domain.uuid, "name": domain.name }),
+                serde_json::json!({
+                    "uuid": domain.uuid,
+                    "name": domain.name,
+                    "allow_subdomains": domain.allow_subdomains,
+                    "has_token": domain.has_token,
+                }),
             )
             .await;
 

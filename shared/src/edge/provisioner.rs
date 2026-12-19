@@ -340,15 +340,9 @@ async fn execute_provision(
     job_uuid: uuid::Uuid,
     location_uuid: uuid::Uuid,
 ) -> Result<(), anyhow::Error> {
-    let (edge, cf_token, panel_url) = state
+    let (edge, panel_url) = state
         .settings
-        .get_as(|s| {
-            (
-                s.edge.clone(),
-                s.subdomains.cloudflare_token.clone(),
-                s.app.url.clone(),
-            )
-        })
+        .get_as(|s| (s.edge.clone(), s.app.url.clone()))
         .await?;
 
     let token = edge
@@ -359,13 +353,12 @@ async fn execute_provision(
     if edge.node_image.trim().is_empty() {
         anyhow::bail!("Edge node image is not configured");
     }
-    let cf_token = cf_token
-        .as_deref()
-        .filter(|s| !s.is_empty())
-        .ok_or_else(|| anyhow::anyhow!("Cloudflare API token is required for Edge DNS records"))?;
     let domain_uuid = edge
         .node_domain_uuid
         .ok_or_else(|| anyhow::anyhow!("Edge node domain is not configured"))?;
+    let cf_token = crate::subdomains::domain_token(state, domain_uuid)
+        .await?
+        .ok_or_else(|| anyhow::anyhow!("Cloudflare API token is required for Edge DNS records"))?;
 
     let domain_row = sqlx::query("SELECT name, zone_id FROM domains WHERE uuid = $1")
         .bind(domain_uuid)
@@ -399,7 +392,7 @@ async fn execute_provision(
 
     let http = reqwest::Client::new();
     let provider = EdgeProviderClient::new(&http, token);
-    let cf = Cloudflare::new(&http, cf_token);
+    let cf = Cloudflare::new(&http, &cf_token);
 
     let mut pref = EdgeProviderRef {
         app: app_name.clone(),
@@ -452,7 +445,7 @@ async fn execute_provision(
     let ip = match provider.allocate_dedicated_ipv4(&app_name).await {
         Ok(ip) => ip,
         Err(err) => {
-            cleanup(http.clone(), token.into(), cf_token.into(), pref).await;
+            cleanup(http.clone(), token.into(), cf_token.clone(), pref).await;
             return Err(err);
         }
     };
@@ -485,7 +478,7 @@ async fn execute_provision(
     {
         Ok(rec) => rec,
         Err(err) => {
-            cleanup(http.clone(), token.into(), cf_token.into(), pref).await;
+            cleanup(http.clone(), token.into(), cf_token.clone(), pref).await;
             return Err(anyhow::anyhow!("DNS record creation failed: {err}"));
         }
     };
@@ -507,7 +500,7 @@ async fn execute_provision(
     {
         Ok(vol) => vol,
         Err(err) => {
-            cleanup(http.clone(), token.into(), cf_token.into(), pref).await;
+            cleanup(http.clone(), token.into(), cf_token.clone(), pref).await;
             return Err(err);
         }
     };
@@ -543,7 +536,7 @@ async fn execute_provision(
     {
         Ok(node) => node,
         Err(err) => {
-            cleanup(http.clone(), token.into(), cf_token.into(), pref).await;
+            cleanup(http.clone(), token.into(), cf_token.clone(), pref).await;
             return Err(anyhow::anyhow!("Failed to create Edge node row: {err}"));
         }
     };
@@ -642,7 +635,7 @@ async fn execute_provision(
             .execute(state.database.write())
             .await
             .ok();
-            cleanup(http.clone(), token.into(), cf_token.into(), pref).await;
+            cleanup(http.clone(), token.into(), cf_token.clone(), pref).await;
             return Err(err);
         }
     };
@@ -796,10 +789,17 @@ pub async fn destroy_node(
         anyhow::bail!("cannot destroy an Edge node that still hosts servers");
     }
 
-    let (edge, cf_token) = state
-        .settings
-        .get_as(|s| (s.edge.clone(), s.subdomains.cloudflare_token.clone()))
-        .await?;
+    let edge = state.settings.get_as(|s| s.edge.clone()).await?;
+    let cf_token = match edge.node_domain_uuid {
+        Some(domain_uuid) => crate::subdomains::domain_token(state, domain_uuid)
+            .await
+            .ok()
+            .flatten(),
+        None => state
+            .settings
+            .get_as(|s| s.subdomains.cloudflare_token.clone().map(String::from))
+            .await?,
+    };
 
     let pref_json: Option<serde_json::Value> =
         sqlx::query_scalar("SELECT provider_ref FROM nodes WHERE uuid = $1 AND platform = 'edge'")

@@ -1,14 +1,16 @@
-// plugged.host: Admin › Domains, the Cloudflare zones server subdomains are made under (docs/features/subdomains.md)
-import { faRotate, faTrash } from '@fortawesome/free-solid-svg-icons';
+// plugged.host: Admin › Domains, the Cloudflare zones for server subdomains and internal DNS (e.g. Edge nodes).
+import { faPen, faRotate, faTrash } from '@fortawesome/free-solid-svg-icons';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
+import { Badge, PasswordInput, Switch } from '@mantine/core';
 import { useQueryClient } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router';
 import { z } from 'zod';
 import createDomain from '@/api/admin/domains/createDomain.ts';
 import deleteDomain from '@/api/admin/domains/deleteDomain.ts';
 import getDomains from '@/api/admin/domains/getDomains.ts';
 import syncDomain from '@/api/admin/domains/syncDomain.ts';
+import updateDomain from '@/api/admin/domains/updateDomain.ts';
 import { httpErrorToHuman } from '@/api/axios.ts';
 import ActionIcon from '@/elements/buttons/ActionIcon.tsx';
 import Button from '@/elements/buttons/Button.tsx';
@@ -39,16 +41,20 @@ function CreateModal({ opened, onClose }: { opened: boolean; onClose: () => void
   const { addToast } = useToast();
   const queryClient = useQueryClient();
   const [name, setName] = useState('');
+  const [token, setToken] = useState('');
+  const [allowSubdomains, setAllowSubdomains] = useState(true);
   const [loading, setLoading] = useState(false);
 
   const close = () => {
     setName('');
+    setToken('');
+    setAllowSubdomains(true);
     onClose();
   };
 
   const create = () => {
     setLoading(true);
-    createDomain(name.trim())
+    createDomain(name.trim(), token.trim() || undefined, allowSubdomains)
       .then((domain) => {
         addToast(t(`${base}.toast.created`, { name: domain.name }), 'success');
         queryClient.invalidateQueries({ queryKey: queryKeys.admin.domains.all() });
@@ -60,16 +66,31 @@ function CreateModal({ opened, onClose }: { opened: boolean; onClose: () => void
 
   return (
     <Modal opened={opened} onClose={close} title={t(`${base}.create.title`, {})}>
-      <TextInput
-        label={t(`${base}.create.name`, {})}
-        description={t(`${base}.create.nameDescription`, {})}
-        placeholder='example.com'
-        value={name}
-        onChange={(e) => setName(e.currentTarget.value)}
-        maxLength={253}
-        data-autofocus
-        required
-      />
+      <Stack gap='md'>
+        <TextInput
+          label={t(`${base}.create.name`, {})}
+          description={t(`${base}.create.nameDescription`, {})}
+          placeholder='example.com'
+          value={name}
+          onChange={(e) => setName(e.currentTarget.value)}
+          maxLength={253}
+          data-autofocus
+          required
+        />
+        <PasswordInput
+          label='Cloudflare API Token (optional)'
+          description='Leave blank to use the global token from Settings › Hosting › Subdomains.'
+          placeholder='Zone:Read + DNS:Edit token for this domain'
+          value={token}
+          onChange={(e) => setToken(e.currentTarget.value)}
+        />
+        <Switch
+          label='Allow player subdomains'
+          description='Turn off to keep this domain strictly for internal DNS (e.g. Edge nodes).'
+          checked={allowSubdomains}
+          onChange={(e) => setAllowSubdomains(e.currentTarget.checked)}
+        />
+      </Stack>
 
       <ModalFooter>
         <Button onClick={create} loading={loading} disabled={!name.trim().includes('.')}>
@@ -83,7 +104,94 @@ function CreateModal({ opened, onClose }: { opened: boolean; onClose: () => void
   );
 }
 
-function DomainRow({ domain, onDelete }: { domain: Domain; onDelete: () => void }) {
+function EditModal({ domain, onClose }: { domain: Domain | null; onClose: () => void }) {
+  const { t } = useTranslations();
+  const { addToast } = useToast();
+  const queryClient = useQueryClient();
+  const [token, setToken] = useState('');
+  const [clearToken, setClearToken] = useState(false);
+  const [allowSubdomains, setAllowSubdomains] = useState(true);
+  const [loading, setLoading] = useState(false);
+
+  useEffect(() => {
+    if (!domain) return;
+    setToken('');
+    setClearToken(false);
+    setAllowSubdomains(domain.allowSubdomains);
+  }, [domain]);
+
+  const save = () => {
+    if (!domain) return;
+    setLoading(true);
+    const payload: { cloudflare_token?: string | null; allow_subdomains?: boolean } = {
+      allow_subdomains: allowSubdomains,
+    };
+    if (clearToken) {
+      payload.cloudflare_token = null;
+    } else if (token.trim()) {
+      payload.cloudflare_token = token.trim();
+    }
+    updateDomain(domain.uuid, payload)
+      .then(() => {
+        addToast(`Updated ${domain.name}.`, 'success');
+        queryClient.invalidateQueries({ queryKey: queryKeys.admin.domains.all() });
+        onClose();
+      })
+      .catch((error) => addToast(httpErrorToHuman(error), 'error'))
+      .finally(() => setLoading(false));
+  };
+
+  return (
+    <Modal opened={domain !== null} onClose={onClose} title={domain ? `Edit ${domain.name}` : 'Edit domain'}>
+      <Stack gap='md'>
+        <PasswordInput
+          label='Cloudflare API Token'
+          description={
+            domain?.hasToken
+              ? 'This domain has its own saved token. Enter a new token to replace it, or toggle clear below to use the global default.'
+              : 'Currently using the global token. Enter a token to give this domain its own.'
+          }
+          placeholder={domain?.hasToken ? 'Saved — leave blank to keep' : 'Optional per-domain token'}
+          value={token}
+          disabled={clearToken}
+          onChange={(e) => setToken(e.currentTarget.value)}
+        />
+        {domain?.hasToken && (
+          <Switch
+            label='Clear per-domain token (use global default)'
+            checked={clearToken}
+            onChange={(e) => setClearToken(e.currentTarget.checked)}
+          />
+        )}
+        <Switch
+          label='Allow player subdomains'
+          description='When off, players and Atlas cannot pick this domain; Edge node DNS still works.'
+          checked={allowSubdomains}
+          onChange={(e) => setAllowSubdomains(e.currentTarget.checked)}
+        />
+      </Stack>
+
+      <ModalFooter>
+        <Button onClick={save} loading={loading}>
+          {t('common.button.save', {})}
+        </Button>
+        <Button variant='default' onClick={onClose}>
+          {t('common.button.cancel', {})}
+        </Button>
+      </ModalFooter>
+    </Modal>
+  );
+}
+
+function DomainRow({
+  domain,
+  onEdit,
+  onDelete,
+}: {
+  domain: Domain;
+  onEdit: () => void;
+  onDelete: () => void;
+}) {
   const { t } = useTranslations();
   const { addToast } = useToast();
   const queryClient = useQueryClient();
@@ -115,6 +223,16 @@ function DomainRow({ domain, onDelete }: { domain: Domain; onDelete: () => void 
         </Text>
       </TableData>
       <TableData>
+        <Badge size='sm' variant='light' color={domain.hasToken ? 'cyan' : 'gray'}>
+          {domain.hasToken ? 'Own token' : 'Default'}
+        </Badge>
+      </TableData>
+      <TableData>
+        <Badge size='sm' variant='light' color={domain.allowSubdomains ? 'green' : 'gray'}>
+          {domain.allowSubdomains ? 'Allowed' : 'DNS only'}
+        </Badge>
+      </TableData>
+      <TableData>
         <Text size='sm'>{domain.subdomains}</Text>
       </TableData>
       <TableData>
@@ -122,6 +240,13 @@ function DomainRow({ domain, onDelete }: { domain: Domain; onDelete: () => void 
       </TableData>
       <TableData className='text-end'>
         <Group gap='xs' justify='flex-end' wrap='nowrap'>
+          {canUpdate && (
+            <Tooltip label='Edit token & subdomains'>
+              <ActionIcon variant='default' aria-label='Edit domain' onClick={onEdit}>
+                <FontAwesomeIcon icon={faPen} />
+              </ActionIcon>
+            </Tooltip>
+          )}
           {canUpdate && (
             <Tooltip label={t(`${base}.button.sync`, {})}>
               <ActionIcon variant='default' aria-label={t(`${base}.button.sync`, {})} loading={syncing} onClick={sync}>
@@ -148,6 +273,7 @@ export default function AdminDomains() {
   const queryClient = useQueryClient();
   const canCreate = useAdminCan('domains.create');
   const [creating, setCreating] = useState(false);
+  const [editing, setEditing] = useState<Domain | null>(null);
   const [deleting, setDeleting] = useState<Domain | null>(null);
 
   const resource = useResource({
@@ -171,13 +297,10 @@ export default function AdminDomains() {
   return (
     <AdminContentContainer
       title={t(`${base}.title`, {})}
-      contentRight={
-        canCreate && resource.data?.tokenSet ? (
-          <Button onClick={() => setCreating(true)}>{t(`${base}.button.add`, {})}</Button>
-        ) : undefined
-      }
+      contentRight={canCreate ? <Button onClick={() => setCreating(true)}>{t(`${base}.button.add`, {})}</Button> : undefined}
     >
       <CreateModal opened={creating} onClose={() => setCreating(false)} />
+      <EditModal domain={editing} onClose={() => setEditing(null)} />
       <ConfirmationModal
         opened={deleting !== null}
         onClose={() => setDeleting(null)}
@@ -196,7 +319,9 @@ export default function AdminDomains() {
         {(overview) => (
           <Stack gap='md'>
             <Text size='sm' c='dimmed'>
-              {overview.tokenSet ? t(`${base}.description`, {}) : t(`${base}.noToken`, {})}{' '}
+              {overview.tokenSet
+                ? t(`${base}.description`, {})
+                : 'No global Cloudflare token set. You can supply a token per domain when adding one, or set a default in'}{' '}
               <Link to='/admin/settings/hosting/subdomains' className='text-(--mantine-color-anchor) hover:underline'>
                 {t(`${base}.settingsLink`, {})}
               </Link>
@@ -206,6 +331,8 @@ export default function AdminDomains() {
               columns={[
                 t(`${base}.table.name`, {}),
                 t(`${base}.table.zone`, {}),
+                'Token',
+                'Subdomains',
                 t(`${base}.table.subdomains`, {}),
                 t(`${base}.table.created`, {}),
                 '',
@@ -223,7 +350,12 @@ export default function AdminDomains() {
               }
             >
               {overview.domains.map((domain) => (
-                <DomainRow key={domain.uuid} domain={domain} onDelete={() => setDeleting(domain)} />
+                <DomainRow
+                  key={domain.uuid}
+                  domain={domain}
+                  onEdit={() => setEditing(domain)}
+                  onDelete={() => setDeleting(domain)}
+                />
               ))}
             </Table>
           </Stack>

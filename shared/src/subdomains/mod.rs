@@ -137,6 +137,10 @@ pub struct ApiDomain {
     pub name: compact_str::CompactString,
     /// Linked to its Cloudflare zone; until then nobody can use it.
     pub synced: bool,
+    /// plugged.host: true when this domain stores its own encrypted Cloudflare API token.
+    pub has_token: bool,
+    /// plugged.host: whether players may create subdomains under this domain (false = internal DNS only, e.g. Edge nodes).
+    pub allow_subdomains: bool,
     pub subdomains: i64,
     pub created: chrono::DateTime<chrono::Utc>,
 }
@@ -410,7 +414,7 @@ struct Context {
 
 async fn context(state: &crate::State) -> Result<Context, SubdomainError> {
     let settings = state.settings.get().await?;
-    if !settings.subdomains.active() {
+    if !settings.subdomains.enabled {
         return Err(SubdomainError::Off);
     }
 
@@ -426,6 +430,42 @@ async fn context(state: &crate::State) -> Result<Context, SubdomainError> {
         settings: settings.subdomains.clone(),
         upgrades: settings.upgrades.clone(),
     })
+}
+
+/// Resolves the Cloudflare API token for a specific domain: uses its own encrypted token
+/// when set, otherwise falls back to the global `subdomains.cloudflare_token` setting.
+pub async fn domain_token(
+    state: &crate::State,
+    domain_uuid: uuid::Uuid,
+) -> Result<Option<String>, anyhow::Error> {
+    let own: Option<String> = sqlx::query_scalar(
+        "SELECT cloudflare_token FROM domains WHERE uuid = $1",
+    )
+    .bind(domain_uuid)
+    .fetch_optional(state.database.read())
+    .await?
+    .flatten();
+
+    if let Some(encrypted) = own.filter(|s| !s.is_empty()) {
+        return Ok(Some(state.database.decrypt_base64(encrypted).await?.into()));
+    }
+
+    let global = state
+        .settings
+        .get_as(|s| s.subdomains.cloudflare_token.clone())
+        .await?;
+    Ok(global.filter(|s| !s.is_empty()).map(Into::into))
+}
+
+async fn token_and_name_for_domain(
+    state: &crate::State,
+    domain_uuid: uuid::Uuid,
+) -> Result<Option<(String, String)>, anyhow::Error> {
+    let Some(token) = domain_token(state, domain_uuid).await? else {
+        return Ok(None);
+    };
+    let app_name = state.settings.get_as(|s| s.app.name.clone()).await?;
+    Ok(Some((token, app_name.to_string())))
 }
 
 /// The cleanup helper's view of the settings: deleting records needs the token, not
@@ -495,7 +535,7 @@ async fn synced_domains(
     sqlx::Error,
 > {
     let rows = sqlx::query(
-        "SELECT uuid, name, zone_id FROM domains WHERE zone_id IS NOT NULL ORDER BY name",
+        "SELECT uuid, name, zone_id FROM domains WHERE zone_id IS NOT NULL AND allow_subdomains ORDER BY name",
     )
     .fetch_all(database.read())
     .await?;
@@ -559,7 +599,7 @@ pub async fn overview(
     viewer_uuid: uuid::Uuid,
 ) -> Result<ApiOverview, anyhow::Error> {
     let settings = state.settings.get().await?;
-    let active = settings.subdomains.active();
+    let active = settings.subdomains.enabled && (settings.subdomains.cloudflare_token.is_some() || !domains.is_empty());
     let subdomains_settings = settings.subdomains.clone();
     let tokens_enabled = settings.economy.tokens_enabled;
     let upgrades = settings.upgrades.clone(); // plugged.host
@@ -980,7 +1020,10 @@ pub async fn create(
         created: row.try_get("created")?,
     };
 
-    let cloudflare = Cloudflare::new(&state.client, &context.token);
+    let token = domain_token(state, domain_uuid)
+        .await?
+        .unwrap_or_else(|| context.token.clone());
+    let cloudflare = Cloudflare::new(&state.client, &token);
     if let Err(err) = write_records(
         state,
         &cloudflare,
@@ -1014,7 +1057,10 @@ pub async fn update(
     let target = target(state, server)
         .await?
         .ok_or(SubdomainError::NoAddress)?;
-    let cloudflare = Cloudflare::new(&state.client, &context.token);
+    let subdomain_token = domain_token(state, subdomain.domain_uuid)
+        .await?
+        .unwrap_or_else(|| context.token.clone());
+    let cloudflare = Cloudflare::new(&state.client, &subdomain_token);
 
     let old_name = subdomain.name.clone();
     if let Some(name) = name.map(|name| name.trim().to_lowercase())
@@ -1109,7 +1155,7 @@ pub async fn delete(
     transaction.commit().await?;
 
     if refunded.is_some()
-        && let Some((token, app_name)) = token_and_name(state).await?
+        && let Some((token, app_name)) = token_and_name_for_domain(state, subdomain.domain_uuid).await?
     {
         delete_records(
             &Cloudflare::new(&state.client, &token),
@@ -1130,9 +1176,7 @@ pub async fn follow_atlas(state: &crate::State, server_uuid: uuid::Uuid, host: &
         if subdomains.is_empty() {
             return Ok(());
         }
-        let Some((token, app_name)) = token_and_name(state).await? else {
-            return Ok(());
-        };
+        let app_name = state.settings.get_as(|s| s.app.name.clone()).await?;
         let Some(server) = Server::by_uuid_optional(&state.database, server_uuid).await? else {
             return Ok(());
         };
@@ -1148,8 +1192,11 @@ pub async fn follow_atlas(state: &crate::State, server_uuid: uuid::Uuid, host: &
             srv_target: Some(host.to_string()),
             port: Some(port),
         };
-        let cloudflare = Cloudflare::new(&state.client, &token);
         for mut subdomain in subdomains {
+            let Some(token) = domain_token(state, subdomain.domain_uuid).await? else {
+                continue;
+            };
+            let cloudflare = Cloudflare::new(&state.client, &token);
             if let Err(err) = write_records(
                 state,
                 &cloudflare,
@@ -1193,9 +1240,6 @@ async fn follow_now(state: &crate::State, server_uuid: uuid::Uuid) -> Result<(),
     if subdomains.is_empty() {
         return Ok(());
     }
-    let Some((token, app_name)) = token_and_name(state).await? else {
-        return Ok(());
-    };
     let Some(server) = Server::by_uuid_optional(&state.database, server_uuid).await? else {
         return Ok(());
     };
@@ -1206,9 +1250,13 @@ async fn follow_now(state: &crate::State, server_uuid: uuid::Uuid) -> Result<(),
         tracing::warn!(server = %server_uuid, "no address to point subdomains at");
         return Ok(());
     };
+    let app_name = state.settings.get_as(|s| s.app.name.clone()).await?;
 
-    let cloudflare = Cloudflare::new(&state.client, &token);
     for mut subdomain in subdomains {
+        let Some(token) = domain_token(state, subdomain.domain_uuid).await? else {
+            continue;
+        };
+        let cloudflare = Cloudflare::new(&state.client, &token);
         if let Err(err) = write_records(
             state,
             &cloudflare,
@@ -1266,11 +1314,14 @@ pub fn forget(state: &crate::State, subdomains: Vec<Subdomain>, service: Option<
     let state = state.clone();
 
     tokio::spawn(async move {
-        let Ok(Some((token, app_name))) = token_and_name(&state).await else {
+        let Ok(app_name) = state.settings.get_as(|s| s.app.name.clone()).await else {
             return;
         };
-        let cloudflare = Cloudflare::new(&state.client, &token);
         for subdomain in &subdomains {
+            let Ok(Some(token)) = domain_token(&state, subdomain.domain_uuid).await else {
+                continue;
+            };
+            let cloudflare = Cloudflare::new(&state.client, &token);
             delete_records(&cloudflare, &app_name, subdomain, service).await;
         }
     });
@@ -1348,7 +1399,7 @@ pub fn valid_domain(name: &str) -> bool {
         })
 }
 
-const DOMAIN_SELECT: &str = "SELECT domains.uuid, domains.name, domains.zone_id, domains.created,
+const DOMAIN_SELECT: &str = "SELECT domains.uuid, domains.name, domains.zone_id, domains.cloudflare_token IS NOT NULL AND domains.cloudflare_token <> '' AS has_token, domains.allow_subdomains, domains.created,
         (SELECT COUNT(*) FROM server_subdomains WHERE server_subdomains.domain_uuid = domains.uuid) AS subdomains
     FROM domains";
 
@@ -1360,6 +1411,8 @@ fn map_domain(row: &sqlx::postgres::PgRow) -> Result<ApiDomain, sqlx::Error> {
         uuid: row.try_get("uuid")?,
         name: row.try_get("name")?,
         synced: zone_id.is_some(),
+        has_token: row.try_get("has_token")?,
+        allow_subdomains: row.try_get("allow_subdomains")?,
         subdomains: row.try_get("subdomains")?,
         created: created.and_utc(),
     })
@@ -1396,25 +1449,40 @@ async fn cloudflare_token(state: &crate::State) -> Result<String, DomainError> {
         .ok_or(DomainError::NoToken)
 }
 
-/// Adds a domain and links it to its Cloudflare zone. A domain whose zone the token does not see
-/// is refused.
-pub async fn add_domain(state: &crate::State, name: &str) -> Result<ApiDomain, DomainError> {
+/// Adds a domain and links it to its Cloudflare zone. Uses `own_token` when provided,
+/// otherwise falls back to the global Cloudflare API token.
+pub async fn add_domain(
+    state: &crate::State,
+    name: &str,
+    own_token: Option<&str>,
+    allow_subdomains: bool,
+) -> Result<ApiDomain, DomainError> {
     let name = name.trim().trim_end_matches('.').to_lowercase();
     if !valid_domain(&name) {
         return Err(DomainError::InvalidName);
     }
-    let token = cloudflare_token(state).await?;
+    let clean_own = own_token.map(str::trim).filter(|s| !s.is_empty());
+    let token = match clean_own {
+        Some(t) => t.to_string(),
+        None => cloudflare_token(state).await?,
+    };
     let zone = Cloudflare::new(&state.client, &token)
         .zone_id(&name)
         .await
         .map_err(|err| DomainError::Cloudflare(err.message))?
         .ok_or(DomainError::NoZone)?;
+    let encrypted = match clean_own {
+        Some(t) => Some(state.database.encrypt_base64(t.to_string()).await?.to_string()),
+        None => None,
+    };
 
     let uuid = match sqlx::query_scalar::<_, uuid::Uuid>(
-        "INSERT INTO domains (name, zone_id) VALUES ($1, $2) RETURNING uuid",
+        "INSERT INTO domains (name, zone_id, cloudflare_token, allow_subdomains) VALUES ($1, $2, $3, $4) RETURNING uuid",
     )
     .bind(&name)
     .bind(&zone)
+    .bind(&encrypted)
+    .bind(allow_subdomains)
     .fetch_one(state.database.write())
     .await
     {
@@ -1430,12 +1498,65 @@ pub async fn add_domain(state: &crate::State, name: &str) -> Result<ApiDomain, D
         .ok_or_else(|| DomainError::Database(anyhow::anyhow!("the domain went missing")))
 }
 
+/// Updates a domain's optional per-domain Cloudflare API token and/or `allow_subdomains` flag.
+/// When `own_token` is `Some(token)`, `token = Some("...")` sets it and `token = None` clears
+/// it back to the global default; changing the token automatically re-syncs the zone ID.
+pub async fn update_domain(
+    state: &crate::State,
+    uuid: uuid::Uuid,
+    own_token: Option<Option<&str>>,
+    allow_subdomains: Option<bool>,
+) -> Result<ApiDomain, DomainError> {
+    let Some(current) = domain(&state.database, uuid).await? else {
+        return Err(DomainError::InvalidName);
+    };
+
+    if let Some(new_token) = own_token {
+        let clean = new_token.map(str::trim).filter(|s| !s.is_empty());
+        let encrypted = match clean {
+            Some(t) => Some(state.database.encrypt_base64(t.to_string()).await?.to_string()),
+            None => None,
+        };
+        let lookup_token = match clean {
+            Some(t) => Some(t.to_string()),
+            None => cloudflare_token(state).await.ok(),
+        };
+        let zone = match lookup_token {
+            Some(t) => Cloudflare::new(&state.client, &t)
+                .zone_id(&current.name)
+                .await
+                .map_err(|err| DomainError::Cloudflare(err.message))?,
+            None => None,
+        };
+        sqlx::query("UPDATE domains SET cloudflare_token = $2, zone_id = COALESCE($3, zone_id) WHERE uuid = $1")
+            .bind(uuid)
+            .bind(&encrypted)
+            .bind(&zone)
+            .execute(state.database.write())
+            .await?;
+    }
+
+    if let Some(allow) = allow_subdomains {
+        sqlx::query("UPDATE domains SET allow_subdomains = $2 WHERE uuid = $1")
+            .bind(uuid)
+            .bind(allow)
+            .execute(state.database.write())
+            .await?;
+    }
+
+    domain(&state.database, uuid)
+        .await?
+        .ok_or(DomainError::InvalidName)
+}
+
 /// Looks the domain's zone up again (after it moved to another Cloudflare account).
 pub async fn sync_domain(state: &crate::State, uuid: uuid::Uuid) -> Result<ApiDomain, DomainError> {
     let Some(current) = domain(&state.database, uuid).await? else {
         return Err(DomainError::InvalidName);
     };
-    let token = cloudflare_token(state).await?;
+    let token = domain_token(state, uuid)
+        .await?
+        .ok_or(DomainError::NoToken)?;
     let zone = Cloudflare::new(&state.client, &token)
         .zone_id(&current.name)
         .await

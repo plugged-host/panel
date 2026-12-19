@@ -430,12 +430,12 @@ async fn atlas_domains(state: &crate::State) -> Result<Vec<ApiAtlasDomain>, anyh
         .get_as(|s| s.atlas.subdomain_domain_uuids.clone())
         .await?;
     let rows = if allowed.is_empty() {
-        sqlx::query("SELECT uuid, name FROM domains WHERE zone_id IS NOT NULL ORDER BY name")
+        sqlx::query("SELECT uuid, name FROM domains WHERE zone_id IS NOT NULL AND allow_subdomains ORDER BY name")
             .fetch_all(state.database.read())
             .await?
     } else {
         sqlx::query(
-            "SELECT uuid, name FROM domains WHERE zone_id IS NOT NULL AND uuid = ANY($1) ORDER BY name",
+            "SELECT uuid, name FROM domains WHERE zone_id IS NOT NULL AND allow_subdomains AND uuid = ANY($1) ORDER BY name",
         )
         .bind(&allowed)
         .fetch_all(state.database.read())
