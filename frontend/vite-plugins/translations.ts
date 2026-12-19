@@ -21,6 +21,7 @@ export const LANGUAGES: Record<string, Language> = {
   fr: { name: 'Français' },
   uk: { name: 'Українська' },
   uz: { name: 'Oʻzbekcha' },
+  zh: { name: '简体中文', locale: 'zh-CN' },
 };
 
 const VIRTUAL_ID = 'virtual:languages';

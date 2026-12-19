@@ -163,7 +163,7 @@ async fn resolve_user(
     }
 
     let (name_first, name_last) = shared::noprofit::split_name(display_name);
-    let language = if snapshot.is_cn() {
+    let language = if snapshot.is_cn() && shared::FRONTEND_LANGUAGES.iter().any(|l| l == "zh") {
         "zh".into()
     } else {
         state.settings.get_as(|s| s.app.language.clone()).await?

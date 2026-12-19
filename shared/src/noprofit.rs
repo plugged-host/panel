@@ -1501,7 +1501,10 @@ pub async fn apply_snapshot(
         changed = true;
     }
 
-    if snapshot.is_cn() && user.language != "zh" {
+    if snapshot.is_cn()
+        && user.language != "zh"
+        && crate::FRONTEND_LANGUAGES.iter().any(|l| l == "zh")
+    {
         options.language = Some("zh".into());
         changed = true;
     }

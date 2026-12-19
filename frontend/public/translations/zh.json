@@ -993,8 +993,10 @@
           "goalReady": "Enough for {name}",
           "openMembership": "Open the Membership page",
           "streak": "Today’s streak tokens are waiting",
-          "funds": "余额 {amount}"
-        }
+          "funds": "余额 {amount}",
+          "plan": "{name} 方案"
+        },
+        "downloadApp": "下载客户端"
       },
       "quickActions": {
         "trigger": "快速操作……",
@@ -1101,14 +1103,49 @@
             "by": {
               "manual": "This server was suspended by an administrator on {date}.",
               "abuse": "This server was suspended by the automated abuse checks on {date}.",
-              "noprofit": "This server was suspended on {date} because its owner's Zaleris account was deleted."
+              "noprofit": "此服务器已于 {date} 被暂停，因为其所有者的 Zaleris 账户已被删除。",
+              "unpaid": "该付费服务器因未完成月度付款已于 {date} 暂停。",
+              "alt": "该服务器因所有者 Zaleris 账户触发反小号审查已于 {date} 暂停。"
             },
             "reason": "Reason: {reason}",
             "deletesIn": "This server will be deleted {time} ({date}), unless the suspension is lifted before then.",
             "notEarlier": "We don't suspend servers by mistake, and your server won't be deleted before this date.",
             "help": "If you think this is a mistake, contact the panel's administrators and include the server's name.",
             "helpLink": "If you think this is a mistake, ask for help and include the server's name.",
-            "getHelp": "Get help"
+            "getHelp": "Get help",
+            "title": "服务器已暂停",
+            "reasonTitle": "原因",
+            "deletionTitle": "删除时间",
+            "helpTitle": "获取帮助",
+            "filesLocked": "暂停期间用户无法访问所有服务器文件和备份。如属误判，解除暂停后将恢复文件访问。",
+            "neoReview": "申请 Neo 复审",
+            "openTicket": "提交工单",
+            "alt": {
+              "lead": "你的 Zaleris 账户已于 {date} 因反小号审查被暂停。系统检测到与已有账户存在关联迹象。",
+              "leadUndated": "你的 Zaleris 账户因反小号审查被暂停。系统检测到与已有账户存在关联迹象。",
+              "automatic": "此决定由系统自动做出。",
+              "decided": "此决定由团队成员人工做出。",
+              "groundsTitle": "审查发现",
+              "ground": {
+                "network": "此账户与另一账户使用了相同的网络。",
+                "browser": "此账户与另一账户使用了相同的浏览器。",
+                "discord": "此账户与另一账户绑定了相同的 Discord 账户。",
+                "payment": "此账户与另一账户使用了相同的付款信息。",
+                "ssh_key": "此账户与另一账户添加了相同的 SSH 密钥。",
+                "handover": "此账户在创建后似乎已移交或出售给他人。"
+              },
+              "meansTitle": "这意味着",
+              "means": "该账户下的所有服务器均已暂停，且无法继续创建新服务器。",
+              "appealTitle": "暂停政策",
+              "appeal": "反小号封禁为永久封禁，客服无法撤销。"
+            },
+            "unpaid": {
+              "price": "30 天费用为 {price}。",
+              "priceFunds": "30 天费用为 {price}，当前余额：{funds}。",
+              "short": "你的余额不足以支付本期费用。",
+              "payNow": "立即支付",
+              "paid": "已支付，你的服务器已恢复。"
+            }
           }
         }
       },
@@ -1516,8 +1553,24 @@
           "ticketEscalated": {
             "title": "Your ticket was escalated: {subject}",
             "body": "neo handed your ticket to a person. They will reply in the panel."
+          },
+          "paidServerEndsSoon": {
+            "title": "付费服务器即将续费",
+            "body": "{server} 即将于 {date} 自动续费 {price}，你当前余额为 {funds}，请在此之前充值。",
+            "endsTitle": "付费服务器即将到期",
+            "ends": "{server} 将于 {date} 到期。"
+          },
+          "paidServerRenewed": {
+            "title": "{server} 已续费",
+            "body": "已从余额中扣除 {price}，有效期至 {date}。"
+          },
+          "paidServerUnpaid": {
+            "title": "{server} 未支付",
+            "body": "{server} 已暂停，将在 {date} 删除。充值后将自动恢复。",
+            "bodyEnded": "{server} 因关闭自动续费已到期并暂停，除非重新开启续费，否则将在 {date} 删除。"
           }
-        }
+        },
+        "viewBilling": "查看账单"
       },
       "welcomeTour": {
         "progress": "Step {step} of {total}",
@@ -1858,6 +1911,35 @@
           "messages": "{count} messages"
         },
         "askLog": "mclo.gs found problems in my server log ({url}). Please find the cause and fix it."
+      },
+      "centralPlan": {
+        "title": "当前方案：{name}",
+        "free": "免费方案无到期时间。",
+        "renews": "将于 {date} 续费。",
+        "ends": "将于 {date} 到期（自动续费已关闭）。",
+        "pending": "将于 {date} 切换至 {plan}。",
+        "tokens": "{count} 代币",
+        "explainer": "你的方案与代币归属于账户，在所有关联服务中通用。",
+        "managePlan": "更改方案",
+        "earnTokens": "赚取代币"
+      },
+      "holidaySale": {
+        "defaultName": "假日促销",
+        "percent": "{percent}%",
+        "offToday": "今日优惠",
+        "today": "今日优惠 {percent}%，明日 {tomorrow}%。",
+        "peakToday": "仅限今日优惠 {percent}%，明日 {tomorrow}%。",
+        "lastDay": "最后一天：优惠 {percent}%。",
+        "peakLabel": "{date} 享 {percent}%",
+        "curveLabel": "{first} 至 {last} 每日折扣曲线，最高于 {date}：{peak}%。",
+        "strip": {
+          "today": "{name}：今日优惠 {percent}%，明日 {tomorrow}%。",
+          "lastDay": "{name}：优惠 {percent}%，最后一天。",
+          "flat": "{name}：优惠 {percent}%。",
+          "toStore": "前往商店",
+          "toMemberships": "查看会员",
+          "dismiss": "今日不再提示"
+        }
       }
     },
     "pages": {
@@ -2311,7 +2393,8 @@
             "loading": "Loading...",
             "stateUptime": "{state} · {uptime}",
             "powerActions": "Power Actions"
-          }
+          },
+          "paidBadge": "付费"
         },
         "admin": {
           "title": "管理"
@@ -2924,6 +3007,29 @@
             "blocked": "Your account standing is {level}, so you cannot create free servers right now. Paid servers are still open to you.",
             "blockedUntil": "Your account standing is {level}, so you cannot create free servers until {date}. Paid servers are still open to you.",
             "view": "View your standing"
+          },
+          "kind": {
+            "title": "服务器类型",
+            "free": "免费",
+            "freeText": "使用你的免费资源额度。",
+            "paid": "{name}（独享）"
+          },
+          "centralTier": {
+            "plus": "Pro",
+            "premium": "Max"
+          },
+          "summary": {
+            "uses": "占用方案中的 {cpu} CPU、{memory} 内存与 {disk} 磁盘",
+            "left": "方案剩余：{cpu} CPU、{memory} 内存、{disk} 磁盘"
+          },
+          "discordGate": {
+            "missing": "创建免费服务器需要将 Discord 账户绑定到你的 Zaleris 账户。请绑定后再回来操作。",
+            "tooNew": "免费服务器要求绑定的 Discord 账户注册满 {days} 天。你的账户将于 {date} 满足要求。",
+            "tooNewUndated": "免费服务器要求绑定的 Discord 账户注册满 {days} 天，你的账户注册时间不足。",
+            "tooNewPlain": "你的 Discord 账户注册时间不足，暂无法创建免费服务器。",
+            "shared": "你的 Discord 账户已绑定到其他 Zaleris 账户。",
+            "other": "你的 Zaleris 账户目前无法创建免费服务器。",
+            "link": "在 Zaleris 绑定 Discord"
           }
         },
         "backups": {
@@ -3167,7 +3273,7 @@
           },
           "autoRenew": {
             "label": "Renew automatically",
-            "description": "As it ends, it renews at its price then ({cost} today), if your balance covers it.",
+            "description": "启用后，您的余额将在到期前最多 10 分钟，每 {days} 天按当前费率（今日为 {cost}）自动续费。可在此处关闭以取消。",
             "noteOn": "Renews by itself from your balance when it ends.",
             "noteOff": "Doesn't renew by itself.",
             "on": "{name} renews automatically now.",
@@ -3614,6 +3720,96 @@
           "button": {
             "servers": "Your Servers"
           }
+        },
+        "dedicated": {
+          "description": "{name} 服务器拥有独立的 CPU 线程与内存。在下方配置后提交订单，团队会为你部署。",
+          "subtitle": "独立 CPU 线程与内存的服务器，按 30 天周期从 Zaleris 余额扣费。",
+          "benefits": {
+            "title": "包含权益",
+            "threads": "独立 CPU 线程",
+            "memory": "独立内存",
+            "queue": "无需启动排队与等候室",
+            "limbo": "不会被休眠（Limbo）且不占用免费额度"
+          },
+          "funds": {
+            "title": "账户余额",
+            "note": "新订单 · 一次支付 30 天，默认关闭自动续费。请在到期前再次支付或开启自动续费以避免暂停与删除。",
+            "support": "付费服务器通过工单订购：配置完成后提交工单，团队会为你开通。"
+          },
+          "servers": {
+            "title": "你的付费服务器"
+          },
+          "perMonth": "{price} / 30 天",
+          "sizeOf": "{threads} 线程 · {memory} GB · {disk} GB",
+          "sizeOfOne": "{threads} 线程 · {memory} GB · {disk} GB",
+          "build": {
+            "title": "配置你的服务器",
+            "description": "选择规格，下方将自动计算价格。",
+            "threads": "CPU 线程",
+            "memory": "内存",
+            "disk": "存储空间",
+            "threadsValue": "{threads} 线程",
+            "threadOne": "{threads} 线程",
+            "gb": "{gb} GB",
+            "perThread": "每线程 {price}",
+            "perGb": "每 GB {price}",
+            "free": "前 {free} 免费",
+            "extra": "超出 {min} 的部分每单位上浮 {percent}%",
+            "diskShared": "CPU 线程与内存为服务器独享，存储空间与所在节点共享。",
+            "soldOut": "此规格已售罄",
+            "noLocations": "当前暂无可用付费服务器节点。",
+            "noPrice": "此规格暂未定价。",
+            "option": "{size} · {price}",
+            "included": "已包含"
+          },
+          "order": "通过工单订购",
+          "orderSubject": "{name} 订单：{size}",
+          "orderBody": "我想订购一台 {name} 服务器：{size}，每月 {price}。",
+          "orderLocation": "位置：{location}",
+          "orderGame": "游戏：{game}",
+          "empty": "目前暂无在售付费服务器，如需订购请提交工单。",
+          "history": "Zaleris 支付记录",
+          "addFunds": "充值余额",
+          "upsell": {
+            "card": "独立 CPU 线程与内存，无需排队，无需等待。",
+            "from": "{price} / 30 天起",
+            "build": "立即配置",
+            "wait": "付费服务器无需等待。{name} {price} / 30 天起。",
+            "waitNoPrice": "付费服务器无需等待。"
+          },
+          "modal": {
+            "funds": "当前余额：{funds}",
+            "fundsLoading": "正在查询余额…",
+            "left": "支付后剩余：{rest}",
+            "renewal": "一次支付 30 天，默认关闭自动续费。请在到期前再次支付或开启自动续费以避免暂停与删除。",
+            "short": "余额还差 {missing}。",
+            "pay": "支付 {price} 并创建",
+            "paid": "已支付 {price}，正在为你创建服务器。"
+          }
+        },
+        "downloadApp": {
+          "title": "下载客户端",
+          "subtitle": "{app} 客户端",
+          "beta": "测试版",
+          "version": "版本 {version}",
+          "download": "下载 Windows 版",
+          "downloadLinux": "下载 Linux 版",
+          "downloadDeb": "下载 .deb 包",
+          "linuxNote": "Linux AppImage 适用于大多数发行版：赋予执行权限（chmod +x）后直接运行。.deb 适用于 Debian 和 Ubuntu。",
+          "intro": "{app} 原生桌面客户端，直连面板，提供实时控制台且启动速度远快于浏览器。",
+          "betaNotice": "当前为公测版本，如遇问题请通过工单反馈。",
+          "unsigned": "安装包尚未代码签名，Windows 可能会提示未知发布者。点击“更多信息”，然后选择“仍要运行”。",
+          "platform": "平台",
+          "size": "大小",
+          "installer": "安装包",
+          "featuresTitle": "核心特性",
+          "featureNative": "原生桌面窗口，而非套壳网页",
+          "featureConsole": "实时控制台与资源监控图表",
+          "featureManage": "一站式管理文件、备份、计划任务与设置",
+          "featureSignIn": "使用 Zaleris 账户登录",
+          "releaseNotes": "更新日志",
+          "unavailableTitle": "此面板暂未提供",
+          "unavailableText": "当前面板未提供桌面客户端下载。"
         }
       },
       "admin": {
@@ -11760,6 +11956,35 @@
             "toast": {
               "deleted": "The server has been deleted successfully."
             }
+          },
+          "billing": {
+            "title": "账单",
+            "note": "该服务器按 30 天周期从 Zaleris 余额扣费。",
+            "price": "{price} / 30 天",
+            "paidUntil": "已付费至 {date}，将从余额自动续费。",
+            "ends": "将于 {date} 到期。",
+            "unpaid": "自 {since} 起未支付：除非补缴，否则将于 {date} 删除。",
+            "ownerOnly": "仅所有者可修改账单设置。",
+            "renewalOn": "关闭自动续费",
+            "renewalOff": "开启自动续费",
+            "enableTerms": "自 {date} 起每 30 天从我的 Zaleris 余额扣除 {price}（若已逾期则立即扣除），直至我在此处关闭。",
+            "payAhead": "再预付 30 天",
+            "allServers": "全部付费服务器",
+            "confirm": {
+              "title": "确认关闭自动续费？",
+              "body": "{name} 将持续运行至 {date}，之后停止并在 3 天后删除（除非补缴）。",
+              "button": "确认关闭"
+            },
+            "confirmPay": {
+              "title": "再预付 30 天？",
+              "body": "将立即从你的余额扣除 {price}，{name} 有效期延至 {date}。",
+              "button": "支付 {price}"
+            },
+            "toast": {
+              "off": "已关闭自动续费，服务器将运行至 {date}。",
+              "on": "已开启自动续费，将从余额自动扣费。",
+              "paid": "已支付 {price}，有效期至 {date}。"
+            }
           }
         },
         "activity": {
@@ -12076,7 +12301,13 @@
             "moveStarted": "The move has started. Your server will be back once the files finish copying."
           },
           "leave": "Cancel and go back",
-          "passNote": "After your server starts, the next {minutes} minutes of starts skip this page."
+          "passNote": "服务器启动后，接下来的 {minutes} 分钟内再次启动将跳过此页面。",
+          "planPriority": "你的 {name} 方案让服务器在排队中享有优先权。",
+          "planOffer": {
+            "heading": "使用 {name} 更快启动",
+            "body": "{name} 可使此服务器排队靠前 {count} 位。",
+            "button": "查看方案"
+          }
         },
         "waitingRoom": {
           "title": "Ad-funded start",
@@ -12340,7 +12571,8 @@
               "externalHint": "This plugin is premium or hosted outside SpigotMC, so it cannot be installed from here. Open it on SpigotMC, or look for it on Modrinth.",
               "badge": {
                 "installed": "Installed",
-                "external": "External download"
+                "external": "External download",
+                "plan": "Pro"
               },
               "button": {
                 "quickInstall": "1-Click Install",
@@ -12355,7 +12587,8 @@
               },
               "toast": {
                 "installed": "Installation started: {file} is being downloaded into {directory}/. Restart the server to load it."
-              }
+              },
+              "planHint": "一键安装功能适用于 Pro 及以上方案，你仍可在“文件”中手动上传插件与模组。"
             }
           },
           "settings": {
@@ -13343,6 +13576,24 @@
           "deletedUser": "Deleted user",
           "newMessages": "New messages",
           "readOnly": "You can read this chat but not write in it."
+        },
+        "staff": {
+          "access": "访问权限",
+          "title": "客服访问授权",
+          "help": "授予 24 小时完整访问权限，可随时撤销。",
+          "reason": "原因",
+          "request": "申请访问",
+          "pending": "待审批",
+          "approved": "已批准",
+          "denied": "已拒绝",
+          "revoked": "已撤销",
+          "expired": "已过期",
+          "until": "有效期至",
+          "approve": "批准 24 小时",
+          "deny": "拒绝",
+          "extend": "延长 24 小时",
+          "revoke": "撤销",
+          "notice": "客服申请访问服务器 {server}。"
         }
       }
     }

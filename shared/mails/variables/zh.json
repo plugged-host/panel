@@ -1,0 +1,89 @@
+{
+  "account_created": {
+    "subject": "账户已创建",
+    "greeting": "你好，",
+    "intro": "你收到这封邮件是因为你在 <strong>{{ settings.app.name }}</strong> 上的账户已创建。",
+    "instruction": "请点击下方按钮安全地设置密码并访问你的账户：",
+    "button": "设置密码",
+    "note": "<strong>提示：</strong>出于安全考虑，此链接将在 <strong>20 分钟</strong>后失效。",
+    "footer": "如果这不是你的操作，可以忽略此邮件。"
+  },
+  "password_reset": {
+    "subject": "重置密码",
+    "greeting": "你好，<strong>{{ user.username }}</strong>，",
+    "intro": "我们收到了你在 <strong>{{ settings.app.name }}</strong> 上的密码重置请求。",
+    "instruction": "如果是你本人操作，请点击下方按钮设置新密码：",
+    "button": "重置密码",
+    "note": "<strong>提示：</strong>此链接将在 <strong>20 分钟</strong>后失效。",
+    "footer": "如果你未请求重置密码，请忽略此邮件。你的密码不会被更改，账户依然安全。"
+  },
+  "email_verification": {
+    "subject": "验证邮箱",
+    "greeting": "你好，<strong>{{ user.username }}</strong>，",
+    "intro": "请确认 <strong>{{ email }}</strong> 属于你，以完成 <strong>{{ settings.app.name }}</strong> 账户设置。",
+    "button": "验证邮箱",
+    "note": "<strong>提示：</strong>此链接将在 <strong>24 小时</strong>后失效。",
+    "footer": "如果你未创建此账户或未发起此更改，请忽略此邮件。不会有任何变更。"
+  },
+  "two_factor_code": {
+    "subject": "你的登录验证码",
+    "greeting": "你好，<strong>{{ user.username }}</strong>，",
+    "intro": "请使用下方验证码完成 <strong>{{ settings.app.name }}</strong> 登录。",
+    "note": "<strong>提示：</strong>此验证码将在 <strong>10 分钟</strong>后失效，且仅能使用一次。",
+    "footer": "如果这不是你的登录操作，其他人可能已知道你的密码，建议尽快修改密码。"
+  },
+  "session_created": {
+    "subject": "新会话已登录",
+    "greeting": "你好，<strong>{{ user.username }}</strong>，",
+    "intro": "你的 <strong>{{ settings.app.name }}</strong> 账户刚刚有新设备登录。",
+    "ip_label": "IP 地址",
+    "device_label": "设备",
+    "button": "查看会话",
+    "note": "<strong>提示：</strong>如果是你本人操作，无需采取任何措施。你可以在账户设置中撤销任何不认识的会话。",
+    "footer": "如果这不是你的登录操作，其他人可能已知道你的密码，建议尽快修改密码。"
+  },
+  "connection_test": {
+    "subject": "连接测试",
+    "greeting": "你好，",
+    "intro": "你收到这封邮件是因为 <strong>{{ settings.app.name }}</strong> 的管理员请求发送一封测试邮件，以验证系统发信设置。",
+    "success": "🎉 成功！邮件连接正常。",
+    "footer": "这是一封自动发送的测试邮件，无需任何操作。"
+  },
+  "added_to_server": {
+    "subject": "已添加到服务器",
+    "greeting": "你好，",
+    "intro": "你收到这封邮件是因为你已被添加为服务器 <strong>{{ server.name }}</strong> 的子用户。",
+    "instruction": "点击下方按钮访问该服务器：",
+    "button": "访问服务器"
+  },
+  "removed_from_server": {
+    "subject": "已从服务器移除",
+    "greeting": "你好，",
+    "intro": "你收到这封邮件是因为你已从服务器 <strong>{{ server.name }}</strong> 的子用户中被移除。",
+    "footer": "你无需进行任何操作。如认为有误，请联系该服务器管理员。"
+  },
+  "server_installed": {
+    "subject": "服务器安装完成",
+    "greeting": "你好，",
+    "intro": "你收到这封邮件是因为你的服务器 <strong>{{ server.name }}</strong> 已完成安装。",
+    "instruction": "点击下方按钮访问该服务器：",
+    "button": "访问服务器"
+  },
+  "server_restored": {
+    "subject": "服务器恢复完成",
+    "greeting": "你好，",
+    "intro": "你收到这封邮件是因为你的服务器 <strong>{{ server.name }}</strong> 已从备份恢复完成。",
+    "instruction": "点击下方按钮访问该服务器：",
+    "button": "访问服务器"
+  },
+  "backup_completed": {
+    "subject": "备份已完成",
+    "subject_failed": "备份失败",
+    "greeting": "你好，<strong>{{ user.username }}</strong>，",
+    "intro": "备份创建成功。",
+    "intro_failed": "备份创建失败。",
+    "backup_name": "备份名称：<strong>{{ backup_name }}</strong>",
+    "server_name": "服务器名称：<strong>{{ server.name }}</strong>",
+    "button": "查看备份"
+  }
+}
