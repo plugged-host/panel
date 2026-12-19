@@ -207,6 +207,34 @@ pub async fn ensure_gateway_node(
     Ok(node_uuid)
 }
 
+/// Syncs all Atlas gateway nodes' signing tokens to `atlas-gateway` so browser uploads/downloads
+/// verify HS256 JWT signatures cleanly.
+pub async fn sync_node_tokens(state: &crate::State) -> Result<(), anyhow::Error> {
+    let atlas = state.settings.get_as(|s| s.atlas.clone()).await?;
+    let Some(secret) = atlas
+        .gateway_shared_secret
+        .as_deref()
+        .filter(|s| !s.is_empty())
+    else {
+        return Ok(());
+    };
+    let rows = sqlx::query("SELECT uuid, token FROM nodes WHERE platform = 'atlas'")
+        .fetch_all(state.database.read())
+        .await?;
+    let mut tokens = Vec::with_capacity(rows.len());
+    for row in rows {
+        let enc: Vec<u8> = row.try_get("token")?;
+        if let Ok(plain) = state.database.decrypt(enc).await {
+            tokens.push(plain.to_string());
+        }
+    }
+    let http = reqwest::Client::new();
+    AtlasGatewayClient::new(&http, &atlas.gateway_url, secret)
+        .sync_node_tokens(&tokens)
+        .await?;
+    Ok(())
+}
+
 /// Discovers all available Atlas regions via `atlas-gateway` and upserts `locations` rows
 /// (defaulting to free tier, `tier = NULL`) plus their internal virtual gateway node.
 pub async fn sync_locations(state: &crate::State) -> Result<AtlasSyncResult, anyhow::Error> {
@@ -277,6 +305,10 @@ pub async fn sync_locations(state: &crate::State) -> Result<AtlasSyncResult, any
     let mut settings = state.settings.get_mut().await?;
     settings.atlas.last_synced_at = Some(chrono::Utc::now().to_rfc3339().into());
     settings.save().await?;
+
+    if let Err(err) = sync_node_tokens(state).await {
+        tracing::warn!("failed to sync Atlas node tokens: {err:#}");
+    }
 
     Ok(AtlasSyncResult {
         synced: synced_codes.len(),

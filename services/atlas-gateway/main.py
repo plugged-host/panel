@@ -9,13 +9,18 @@ Never include provider names in user-facing error payloads.
 from __future__ import annotations
 
 import asyncio
+import base64
 import datetime as dt
+import hashlib
+import hmac
 import io
 import json
 import mimetypes
 import os
 import posixpath
 import re
+import tarfile
+import time
 from collections import deque
 from pathlib import Path
 from typing import Any
@@ -69,6 +74,7 @@ async def _http_exc_handler(request: Request, exc: StarletteHTTPException) -> Re
     return JSONResponse(content={"detail": exc.detail}, status_code=exc.status_code)
 
 ENV_FILE = Path(os.environ.get("ATLAS_GATEWAY_ENV_FILE", "/etc/plugged-host/atlas-gateway.env"))
+NODE_TOKENS_FILE = Path(os.environ.get("ATLAS_NODE_TOKENS_FILE", "/etc/plugged-host/atlas-node-tokens.json"))
 
 # Supported Atlas regions (clean, player-facing set covering the provider's official table without duplicates)
 DEFAULT_REGIONS = [
@@ -133,6 +139,64 @@ class GatewayState:
         self.started_epoch: dict[str, float] = {}
         self.memory_limit_bytes: dict[str, int] = {}
         self.cpu_limit_absolute: dict[str, float] = {}
+        self.node_tokens: list[str] = []
+        self._load_node_tokens()
+
+    def _load_node_tokens(self) -> None:
+        try:
+            if NODE_TOKENS_FILE.exists():
+                data = json.loads(NODE_TOKENS_FILE.read_text(encoding="utf-8"))
+                if isinstance(data, list):
+                    self.node_tokens = [str(t) for t in data if isinstance(t, str) and t]
+        except Exception:
+            pass
+
+    def save_node_tokens(self, tokens: list[str]) -> None:
+        cleaned = list(dict.fromkeys(t for t in tokens if t))
+        self.node_tokens = cleaned
+        if NODE_TOKENS_FILE.parent.exists():
+            tmp = NODE_TOKENS_FILE.with_suffix(".tmp")
+            tmp.write_text(json.dumps(cleaned), encoding="utf-8")
+            os.chmod(tmp, 0o600)
+            os.replace(tmp, NODE_TOKENS_FILE)
+
+
+def _b64url_decode(segment: str) -> bytes:
+    pad = "=" * (-len(segment) % 4)
+    return base64.urlsafe_b64decode(segment + pad)
+
+
+def _verify_node_jwt(token: str, required_scope: str | None = None) -> dict[str, Any]:
+    """Verifies an HS256 panel-signed JWT against synced Atlas gateway node tokens."""
+    if not state.node_tokens:
+        raise HTTPException(status_code=503, detail="Atlas signing tokens not synced yet")
+    parts = token.split(".")
+    if len(parts) != 3:
+        raise HTTPException(status_code=401, detail="Invalid token format")
+    signing_input = f"{parts[0]}.{parts[1]}".encode("ascii")
+    try:
+        sig = _b64url_decode(parts[2])
+        claims = json.loads(_b64url_decode(parts[1]))
+    except Exception as exc:
+        raise HTTPException(status_code=401, detail="Invalid token encoding") from exc
+    if not isinstance(claims, dict):
+        raise HTTPException(status_code=401, detail="Invalid token payload")
+
+    matched = False
+    for secret in state.node_tokens:
+        expected = hmac.new(secret.encode("utf-8"), signing_input, hashlib.sha256).digest()
+        if hmac.compare_digest(expected, sig):
+            matched = True
+            break
+    if not matched:
+        raise HTTPException(status_code=401, detail="Invalid token signature")
+
+    exp = claims.get("exp")
+    if isinstance(exp, (int, float)) and time.time() > float(exp):
+        raise HTTPException(status_code=401, detail="Token expired")
+    if required_scope and claims.get("scope") != required_scope:
+        raise HTTPException(status_code=403, detail="Invalid token scope")
+    return claims
 
 
 state = GatewayState()
@@ -294,6 +358,16 @@ async def set_credentials(body: CredentialsBody) -> dict[str, bool]:
     except Exception:
         pass
     return {"ok": True}
+
+
+class NodeTokensBody(BaseModel):
+    tokens: list[str] = Field(default_factory=list)
+
+
+@app.post("/internal/node-tokens", dependencies=[Depends(require_secret)])
+async def set_node_tokens(body: NodeTokensBody) -> dict[str, Any]:
+    state.save_node_tokens(body.tokens)
+    return {"ok": True, "count": len(state.node_tokens)}
 
 
 @app.get("/internal/regions", dependencies=[Depends(require_secret)])
@@ -973,6 +1047,338 @@ async def wings_files_pull(request: Request, server_uuid: str) -> Response:
         raise
     except Exception as exc:
         raise HTTPException(status_code=500, detail=f"Could not download file: {type(exc).__name__}: {exc}") from exc
+
+
+@app.post("/api/servers/{server_uuid}/files/stat")
+async def wings_files_stat(request: Request, server_uuid: str) -> Response:
+    body = await _read_wings_body(request)
+    root = str(body.get("root", "/"))
+    files = body.get("files") or []
+    wanted = {posixpath.basename(str(f).rstrip("/")) for f in files}
+    try:
+        vol = await asyncio.to_thread(_get_volume, server_uuid)
+        raw_entries = await asyncio.to_thread(vol.listdir, _safe_vol_path(root))
+    except Exception:
+        raw_entries = []
+    entries = [
+        _file_entry_to_wings(e)
+        for e in raw_entries
+        if posixpath.basename(str(getattr(e, "path", "")).rstrip("/")) in wanted
+    ]
+    return _wings_resp(request, {"entries": entries})
+
+
+@app.get("/api/servers/{server_uuid}/files/lines")
+async def wings_files_lines(
+    request: Request,
+    server_uuid: str,
+    file: str = Query(...),
+    start_line: int = Query(default=1, ge=1),
+    end_line: int = Query(default=500, ge=1),
+) -> Response:
+    target = _safe_vol_path(file).lstrip("/")
+    vol = await asyncio.to_thread(_get_volume, server_uuid)
+
+    def _read_lines() -> dict[str, Any]:
+        buf = io.BytesIO()
+        vol.read_file_into_fileobj(target, buf)
+        lines = buf.getvalue().decode("utf-8", errors="replace").splitlines(True)
+        total = len(lines)
+        s = max(1, start_line)
+        e = min(total, end_line)
+        return {
+            "start_line": s if s <= total else None,
+            "end_line": e if s <= total else None,
+            "content": "".join(lines[s - 1 : e]),
+            "eof": e >= total,
+        }
+
+    try:
+        return _wings_resp(request, await asyncio.to_thread(_read_lines))
+    except Exception as exc:
+        raise HTTPException(status_code=404, detail=f"File not found: {file}") from exc
+
+
+@app.get("/api/servers/{server_uuid}/files/fingerprints")
+async def wings_files_fingerprints(
+    request: Request,
+    server_uuid: str,
+    algorithm: str = Query(default="sha256"),
+    files: list[str] = Query(default=[]),
+) -> Response:
+    algo = algorithm.lower().replace("-", "")
+    if algo not in ("md5", "sha1", "sha256", "sha512"):
+        algo = "sha256"
+    vol = await asyncio.to_thread(_get_volume, server_uuid)
+    out: dict[str, str] = {}
+    for f in files:
+        target = _safe_vol_path(f).lstrip("/")
+        try:
+            def _hash(t: str = target) -> str:
+                buf = io.BytesIO()
+                vol.read_file_into_fileobj(t, buf)
+                return hashlib.new(algo, buf.getvalue()).hexdigest()
+
+            out[f] = await asyncio.to_thread(_hash)
+        except Exception:
+            continue
+    return _wings_resp(request, {"fingerprints": out})
+
+
+@app.post("/api/servers/{server_uuid}/files/copy")
+async def wings_files_copy(request: Request, server_uuid: str) -> Response:
+    body = await _read_wings_body(request)
+    src = _safe_vol_path(str(body.get("path", "/"))).lstrip("/")
+    name = body.get("name")
+    parent = posixpath.dirname(src)
+    dst_name = str(name).strip() if name else f"copy-{posixpath.basename(src)}"
+    dst = posixpath.normpath(posixpath.join(parent, dst_name)).lstrip("/")
+    vol = await asyncio.to_thread(_get_volume, server_uuid)
+    try:
+        await asyncio.to_thread(vol.copy_files, [src], dst)
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=f"Could not copy file: {exc}") from exc
+    return _wings_resp(request, {})
+
+
+@app.post("/api/servers/{server_uuid}/files/copy-many")
+async def wings_files_copy_many(request: Request, server_uuid: str) -> Response:
+    body = await _read_wings_body(request)
+    root = str(body.get("root", "/"))
+    files = body.get("files") or []
+    vol = await asyncio.to_thread(_get_volume, server_uuid)
+    for item in files:
+        if not isinstance(item, dict):
+            continue
+        src = _safe_vol_path(root, str(item.get("from", ""))).lstrip("/")
+        dst = _safe_vol_path(root, str(item.get("to", ""))).lstrip("/")
+        if src and dst:
+            await asyncio.to_thread(vol.copy_files, [src], dst)
+    return _wings_resp(request, {})
+
+
+@app.post("/api/servers/{server_uuid}/files/search")
+async def wings_files_search(request: Request, server_uuid: str) -> Response:
+    body = await _read_wings_body(request)
+    root = _safe_vol_path(str(body.get("root", "/")))
+    per_page = max(1, min(200, int(body.get("per_page", 50) or 50)))
+    pf = body.get("path_filter") or {}
+    includes = [str(p).lower().strip("*") for p in (pf.get("include") or []) if p]
+    try:
+        vol = await asyncio.to_thread(_get_volume, server_uuid)
+        raw_entries = await asyncio.to_thread(vol.listdir, root, recursive=True)
+    except Exception:
+        raw_entries = []
+    results = []
+    for e in raw_entries:
+        rel = str(getattr(e, "path", "")).rstrip("/")
+        name = posixpath.basename(rel)
+        if name == ".atlas_installed":
+            continue
+        if includes and not any(inc in rel.lower() for inc in includes):
+            continue
+        results.append(_file_entry_to_wings(e))
+        if len(results) >= per_page:
+            break
+    return _wings_resp(request, {"results": results, "content_matches": None})
+
+
+@app.get("/api/servers/{server_uuid}/files/largest-directories")
+async def wings_files_largest_dirs(
+    request: Request,
+    server_uuid: str,
+    directory: str = Query(default="/"),
+) -> Response:
+    try:
+        vol = await asyncio.to_thread(_get_volume, server_uuid)
+        raw_entries = await asyncio.to_thread(vol.listdir, _safe_vol_path(directory))
+    except Exception:
+        raw_entries = []
+    dirs = [_file_entry_to_wings(e) for e in raw_entries if int(getattr(e, "type", 1)) == 2]
+    dirs.sort(key=lambda e: -e["size"])
+    return _wings_resp(request, dirs)
+
+
+@app.post("/api/servers/{server_uuid}/files/trash")
+@app.delete("/api/servers/{server_uuid}/files/trash")
+@app.post("/api/servers/{server_uuid}/files/trash/purge")
+@app.post("/api/servers/{server_uuid}/files/trash/restore")
+async def wings_files_trash_ops(request: Request, server_uuid: str) -> Response:
+    return _wings_resp(request, {"deleted": 0, "restored": 0, "purged": 0})
+
+
+@app.get("/api/servers/{server_uuid}/logs")
+@app.get("/api/servers/{server_uuid}/logs/install")
+async def wings_server_logs(server_uuid: str, lines: int = Query(default=200, ge=1, le=5000)) -> Response:
+    buf = list(_log_buf(server_uuid))[-lines:]
+    text = "\n".join(buf) + ("\n" if buf else "")
+    return Response(content=text, media_type="text/plain; charset=utf-8")
+
+
+@app.post("/api/servers/{server_uuid}/commands")
+async def wings_server_commands(request: Request, server_uuid: str) -> Response:
+    body = await _read_wings_body(request)
+    commands = body.get("commands") or []
+    sb = state.sandboxes.get(server_uuid)
+    if sb is None:
+        raise HTTPException(status_code=417, detail="Server is offline")
+    for cmd in commands:
+        await asyncio.to_thread(_write_stdin, sb, f"{cmd}\n")
+    return _wings_resp(request, {})
+
+
+@app.post("/api/servers/{server_uuid}/sync")
+@app.post("/api/servers/{server_uuid}/install/abort")
+async def wings_server_noop(request: Request, server_uuid: str) -> Response:
+    return _wings_resp(request, {})
+
+
+@app.post("/api/servers/{server_uuid}/power")
+async def wings_server_power(request: Request, server_uuid: str) -> Response:
+    body = await _read_wings_body(request)
+    action = str(body.get("action", "")).lower()
+    if action in ("stop", "kill"):
+        await stop_sandbox(server_uuid)
+    return _wings_resp(request, {})
+
+
+def _cors_headers(request: Request) -> dict[str, str]:
+    origin = request.headers.get("origin") or "https://panel.plugged.host"
+    return {
+        "Access-Control-Allow-Origin": origin,
+        "Access-Control-Allow-Methods": "GET, POST, PUT, OPTIONS",
+        "Access-Control-Allow-Headers": "Authorization, Content-Type, X-Requested-With",
+        "Access-Control-Allow-Credentials": "true",
+    }
+
+
+@app.options("/upload/file")
+@app.options("/download/file")
+@app.options("/download/directory")
+@app.options("/download/files")
+async def browser_file_options(request: Request) -> Response:
+    return Response(status_code=204, headers=_cors_headers(request))
+
+
+@app.post("/upload/file")
+async def upload_file_post(
+    request: Request,
+    token: str = Query(...),
+    directory: str = Query(default="/"),
+) -> Response:
+    claims = _verify_node_jwt(token, required_scope="file-upload")
+    server_uuid = str(claims.get("server_uuid", "")).strip()
+    if not server_uuid:
+        raise HTTPException(status_code=401, detail="Missing server_uuid in token")
+    form = await request.form()
+    files = form.getlist("files")
+    if not files:
+        raise HTTPException(status_code=400, detail="No files uploaded")
+    vol = await asyncio.to_thread(_get_volume, server_uuid)
+    uploaded: list[tuple[str, bytes]] = []
+    for item in files:
+        fname = posixpath.basename(getattr(item, "filename", "") or "file")
+        data = await item.read()
+        target = _safe_vol_path(directory, fname).lstrip("/")
+        uploaded.append((target, data))
+
+    def _batch() -> None:
+        with vol.batch_upload(force=True) as batch:
+            for target, data in uploaded:
+                batch.put_file(io.BytesIO(data), target)
+
+    await asyncio.to_thread(_batch)
+    return JSONResponse(content={}, headers=_cors_headers(request))
+
+
+@app.get("/download/file")
+async def download_file_get(request: Request, token: str = Query(...)) -> Response:
+    claims = _verify_node_jwt(token, required_scope="file-download")
+    server_uuid = str(claims.get("server_uuid", "")).strip()
+    file_path = str(claims.get("file_path", "")).strip()
+    if not server_uuid or not file_path:
+        raise HTTPException(status_code=401, detail="Invalid download token")
+    target = _safe_vol_path(file_path).lstrip("/")
+    vol = await asyncio.to_thread(_get_volume, server_uuid)
+
+    def _read() -> bytes:
+        buf = io.BytesIO()
+        vol.read_file_into_fileobj(target, buf)
+        return buf.getvalue()
+
+    try:
+        data = await asyncio.to_thread(_read)
+    except Exception as exc:
+        raise HTTPException(status_code=404, detail="File not found") from exc
+    fname = posixpath.basename(target) or "file"
+    headers = {**_cors_headers(request), "Content-Disposition": f'attachment; filename="{fname}"'}
+    return Response(content=data, media_type="application/octet-stream", headers=headers)
+
+
+@app.get("/download/directory")
+async def download_directory_get(request: Request, token: str = Query(...)) -> Response:
+    claims = _verify_node_jwt(token, required_scope="file-download")
+    server_uuid = str(claims.get("server_uuid", "")).strip()
+    file_path = str(claims.get("file_path", "/")).strip() or "/"
+    if file_path == ".":
+        file_path = "/"
+    if not server_uuid:
+        raise HTTPException(status_code=401, detail="Invalid download token")
+    vol = await asyncio.to_thread(_get_volume, server_uuid)
+
+    def _build_tar() -> bytes:
+        out = io.BytesIO()
+        root = _safe_vol_path(file_path)
+        entries = vol.listdir(root, recursive=True)
+        with tarfile.open(fileobj=out, mode="w:gz") as tf:
+            for e in entries:
+                if int(getattr(e, "type", 1)) != 1:
+                    continue
+                p = str(getattr(e, "path", "")).lstrip("/")
+                if p == ".atlas_installed":
+                    continue
+                buf = io.BytesIO()
+                try:
+                    vol.read_file_into_fileobj(p, buf)
+                except Exception:
+                    continue
+                data = buf.getvalue()
+                info = tarfile.TarInfo(name=p)
+                info.size = len(data)
+                info.mtime = int(getattr(e, "mtime", 0) or 0)
+                tf.addfile(info, io.BytesIO(data))
+        return out.getvalue()
+
+    archive = await asyncio.to_thread(_build_tar)
+    headers = {**_cors_headers(request), "Content-Disposition": 'attachment; filename="archive.tar.gz"'}
+    return Response(content=archive, media_type="application/gzip", headers=headers)
+
+
+@app.websocket("/api/system/stats/ws")
+async def wings_system_stats_ws(ws: WebSocket) -> None:
+    await ws.accept()
+    try:
+        while True:
+            await ws.send_text(json.dumps({
+                "cpu": {"used": 0.0, "threads": 0, "model": "Atlas"},
+                "network": {"received": 0, "received_packets": 0, "receiving_rate": 0.0, "received_packets_rate": 0.0, "sent": 0, "sent_packets": 0, "sending_rate": 0.0, "sending_packets_rate": 0.0},
+                "memory": {"used": 0, "used_process": 0, "total": 0},
+                "disk": {"used": 0, "total": 0, "read": 0, "reading_rate": 0.0, "written": 0, "writing_rate": 0.0},
+            }))
+            await asyncio.sleep(5)
+    except Exception:
+        return
+
+
+@app.websocket("/api/servers/utilization/ws")
+async def wings_utilization_ws(ws: WebSocket) -> None:
+    await ws.accept()
+    try:
+        while True:
+            await ws.send_text(json.dumps({uuid: _resource_usage(uuid) for uuid in state.meta}))
+            await asyncio.sleep(5)
+    except Exception:
+        return
 
 
 @app.put("/api/servers/{server_uuid}/files/rename")

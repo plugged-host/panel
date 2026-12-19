@@ -1902,7 +1902,7 @@ async fn move_to_atlas(
                     issued_at: Some(now_ts),
                     jwt_id: uuid::Uuid::new_v4().to_string().into(),
                 },
-                file_path: std::path::PathBuf::from("/"),
+                file_path: std::path::PathBuf::from("."),
                 ignored_files: &[],
                 server_uuid: server.uuid,
                 unique_id: uuid::Uuid::new_v4(),

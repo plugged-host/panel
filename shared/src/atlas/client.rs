@@ -213,6 +213,21 @@ impl<'a> AtlasGatewayClient<'a> {
         Ok(())
     }
 
+    pub async fn sync_node_tokens(&self, tokens: &[String]) -> Result<(), anyhow::Error> {
+        let res = self
+            .client
+            .post(format!("{}/internal/node-tokens", self.base_url))
+            .header("X-Atlas-Secret", self.secret)
+            .timeout(Duration::from_secs(10))
+            .json(&serde_json::json!({ "tokens": tokens }))
+            .send()
+            .await?;
+        if !res.status().is_success() {
+            anyhow::bail!("Atlas gateway rejected node tokens ({})", res.status());
+        }
+        Ok(())
+    }
+
     pub async fn configure_credentials(
         &self,
         token_id: &str,
