@@ -140,9 +140,10 @@ def _cancel_tasks(server_uuid: str) -> None:
 
 
 async def _stream_pipe(server_uuid: str, stream: Any, prefix: str = "") -> None:
+    it = iter(stream)
     try:
         while True:
-            chunk = await asyncio.to_thread(_read_next_line, stream)
+            chunk = await asyncio.to_thread(_read_next_line, it)
             if chunk is None:
                 break
             if chunk:
@@ -153,8 +154,7 @@ async def _stream_pipe(server_uuid: str, stream: Any, prefix: str = "") -> None:
         await _emit_log(server_uuid, f"[Atlas] log stream closed: {exc}")
 
 
-def _read_next_line(stream: Any) -> str | None:
-    it = iter(stream)
+def _read_next_line(it: Any) -> str | None:
     try:
         item = next(it)
     except StopIteration:
@@ -308,7 +308,7 @@ async def _run_install_if_needed(
             status_code=500,
             detail=f"Atlas server install failed (exit code {inst_sb.returncode}).",
         )
-    await asyncio.to_thread(vol.commit)
+    # Modal Sandboxes automatically commit mounted Volumes when the container exits cleanly.
     await _broadcast(server_uuid, "install completed", [])
     await _emit_log(server_uuid, "[Atlas] Install complete. Starting server...")
 
@@ -357,8 +357,11 @@ async def start_sandbox(server_uuid: str, body: StartBody) -> dict[str, Any]:
 
         image = modal.Image.from_registry(body.image)
         expanded = _expand_startup(body.startup, env)
+        # Mount on /atlas-data because Pterodactyl/Pelican yolk images ship files in /home/container
+        # and Modal refuses to mount a Volume onto a non-empty path.
+        env["HOME"] = "/atlas-data"
         boot_cmd = (
-            "mkdir -p /home/container && cd /home/container && "
+            "mkdir -p /atlas-data && cd /atlas-data && "
             f"if [ ! -f eula.txt ]; then printf 'eula=true\\n' > eula.txt; fi && "
             f"if [ -f server.properties ]; then "
             f"sed -i 's/^server-port=.*/server-port={primary_port}/' server.properties; "
@@ -378,7 +381,7 @@ async def start_sandbox(server_uuid: str, body: StartBody) -> dict[str, Any]:
             cpu=cpu_cores,
             memory=body.memory_mb,
             timeout=body.timeout_seconds,
-            volumes={"/home/container": vol},
+            volumes={"/atlas-data": vol},
             unencrypted_ports=body.tcp_ports,
             env=env,
         )
@@ -396,10 +399,13 @@ async def start_sandbox(server_uuid: str, body: StartBody) -> dict[str, Any]:
         await _broadcast(server_uuid, "status", ["offline"])
         raise
     except Exception as exc:
+        import traceback
+        tb = traceback.format_exc()
+        print(f"[atlas-gateway] start failed for {server_uuid}: {exc!r}\n{tb}", flush=True)
         state.meta[server_uuid]["state"] = "offline"
-        await _emit_log(server_uuid, f"[Atlas] Failed to start server: {exc}")
+        await _emit_log(server_uuid, f"[Atlas] Failed to start server: {type(exc).__name__}: {exc}")
         await _broadcast(server_uuid, "status", ["offline"])
-        raise HTTPException(status_code=500, detail=f"Atlas start failed: {exc}") from exc
+        raise HTTPException(status_code=500, detail=f"Atlas start failed: {type(exc).__name__}: {exc}") from exc
 
     expires_at = dt.datetime.now(dt.timezone.utc) + dt.timedelta(seconds=body.timeout_seconds)
     sandbox_id = str(getattr(sb, "object_id", ""))
