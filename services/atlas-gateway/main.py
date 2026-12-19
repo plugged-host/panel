@@ -10,17 +10,63 @@ from __future__ import annotations
 
 import asyncio
 import datetime as dt
+import io
 import json
+import mimetypes
 import os
+import posixpath
 import re
 from collections import deque
 from pathlib import Path
 from typing import Any
 
-from fastapi import Depends, FastAPI, Header, HTTPException, WebSocket
+import msgpack
+from fastapi import Depends, FastAPI, Header, HTTPException, Query, Request, WebSocket
+from fastapi.responses import JSONResponse, Response, StreamingResponse
 from pydantic import BaseModel, Field
+from starlette.exceptions import HTTPException as StarletteHTTPException
 
 app = FastAPI(title="Atlas Gateway", docs_url=None, redoc_url=None, openapi_url=None)
+
+
+def _wants_msgpack(request: Request) -> bool:
+    return "msgpack" in request.headers.get("accept", "").lower()
+
+
+def _wings_resp(request: Request, payload: Any, status: int = 200) -> Response:
+    if _wants_msgpack(request):
+        return Response(
+            content=msgpack.packb(payload, use_bin_type=True),
+            media_type="application/msgpack",
+            status_code=status,
+        )
+    return JSONResponse(content=payload, status_code=status)
+
+
+async def _read_wings_body(request: Request) -> dict[str, Any]:
+    raw = await request.body()
+    if not raw:
+        return {}
+    ctype = request.headers.get("content-type", "").lower()
+    if "msgpack" in ctype:
+        data = msgpack.unpackb(raw, raw=False)
+        return data if isinstance(data, dict) else {}
+    try:
+        data = json.loads(raw)
+        return data if isinstance(data, dict) else {}
+    except Exception:
+        return {}
+
+
+@app.exception_handler(StarletteHTTPException)
+async def _http_exc_handler(request: Request, exc: StarletteHTTPException) -> Response:
+    if _wants_msgpack(request):
+        return Response(
+            content=msgpack.packb({"error": str(exc.detail)}, use_bin_type=True),
+            media_type="application/msgpack",
+            status_code=exc.status_code,
+        )
+    return JSONResponse(content={"detail": exc.detail}, status_code=exc.status_code)
 
 ENV_FILE = Path(os.environ.get("ATLAS_GATEWAY_ENV_FILE", "/etc/plugged-host/atlas-gateway.env"))
 
@@ -560,26 +606,319 @@ async def delete_sandbox(server_uuid: str) -> dict[str, bool]:
 
 
 # ---------------------------------------------------------------------------
-# Wings-compatible adapter subset (used by panel & browser console WS)
+# Wings-compatible adapter (MessagePack HTTP API + browser console WS)
 # ---------------------------------------------------------------------------
 
-@app.get("/api/system/stats")
-async def wings_system_stats() -> dict[str, Any]:
-    running = len(state.sandboxes)
+def _safe_vol_path(root: str, name: str = "") -> str:
+    joined = posixpath.normpath("/" + (root or "/").strip("/") + ("/" + name.lstrip("/") if name else ""))
+    if joined == "/" or joined == ".":
+        return "/"
+    return "/" + joined.lstrip("/")
+
+
+def _resource_usage(server_uuid: str) -> dict[str, Any]:
+    meta = state.meta.get(server_uuid, {})
+    raw_state = meta.get("state", "offline")
+    ws_state = raw_state if raw_state in ("offline", "starting", "running", "stopping") else "offline"
+    started = state.started_epoch.get(server_uuid)
+    uptime_ms = (
+        int(max(0.0, (dt.datetime.now(dt.timezone.utc).timestamp() - started) * 1000))
+        if (ws_state == "running" and started)
+        else 0
+    )
     return {
-        "memory": {"total": 0, "used": 0},
-        "cpu": {"percent": 0.0, "threads": 0},
-        "disk": {"total": 0, "used": 0},
-        "servers_running": running,
+        "memory_bytes": 0,
+        "memory_limit_bytes": int(state.memory_limit_bytes.get(server_uuid, 0)),
+        "disk_bytes": 0,
+        "state": ws_state,
+        "network": {
+            "rx_bytes": 0,
+            "rx_packets": 0,
+            "tx_bytes": 0,
+            "tx_packets": 0,
+        },
+        "cpu_absolute": 0.0,
+        "cpu_limit_absolute": int(state.cpu_limit_absolute.get(server_uuid, 100)),
+        "uptime": uptime_ms,
     }
 
 
+def _file_entry_to_wings(entry: Any) -> dict[str, Any]:
+    rel = str(getattr(entry, "path", "")).rstrip("/")
+    name = posixpath.basename(rel) or rel
+    etype = int(getattr(entry, "type", 1))
+    is_dir = etype == 2
+    is_sym = etype == 3
+    is_file = etype == 1
+    size = int(getattr(entry, "size", 0) or 0)
+    mtime = int(getattr(entry, "mtime", 0) or 0)
+    ts = dt.datetime.fromtimestamp(mtime, tz=dt.timezone.utc).isoformat()
+    mime = "inode/directory" if is_dir else (mimetypes.guess_type(name)[0] or "application/octet-stream")
+    editable = is_file and size <= 10 * 1024 * 1024 and (
+        mime.startswith("text/")
+        or mime in ("application/json", "application/xml", "application/javascript", "application/x-yaml", "application/toml")
+        or name.endswith((".yml", ".yaml", ".properties", ".toml", ".ini", ".cfg", ".conf", ".json", ".txt", ".log", ".sh", ".env", ".mcmeta"))
+    )
+    return {
+        "name": name,
+        "mode": "drwxr-xr-x" if is_dir else "-rw-r--r--",
+        "mode_bits": "0755" if is_dir else "0644",
+        "size": size,
+        "size_physical": size,
+        "editable": editable,
+        "inner_editable": editable,
+        "directory": is_dir,
+        "file": is_file,
+        "symlink": is_sym,
+        "virtual": False,
+        "mime": mime,
+        "created": ts,
+        "modified": ts,
+    }
+
+
+def _get_volume(server_uuid: str) -> Any:
+    if not (os.environ.get("MODAL_TOKEN_ID") and os.environ.get("MODAL_TOKEN_SECRET")):
+        raise HTTPException(status_code=503, detail="Atlas provider credentials are not configured.")
+    modal = _import_modal()
+    vol_name = (state.meta.get(server_uuid) or {}).get("volume_name") or f"ph-atlas-{server_uuid}"
+    return modal.Volume.from_name(vol_name, create_if_missing=True)
+
+
+@app.get("/api/system/stats")
+async def wings_system_stats(request: Request) -> Response:
+    return _wings_resp(
+        request,
+        {
+            "stats": {
+                "cpu": {"used": 0.0, "threads": 0, "model": "Atlas"},
+                "network": {
+                    "received": 0,
+                    "received_packets": 0,
+                    "receiving_rate": 0.0,
+                    "received_packets_rate": 0.0,
+                    "sent": 0,
+                    "sent_packets": 0,
+                    "sending_rate": 0.0,
+                    "sending_packets_rate": 0.0,
+                },
+                "memory": {"used": 0, "used_process": 0, "total": 0},
+                "disk": {
+                    "used": 0,
+                    "total": 0,
+                    "read": 0,
+                    "reading_rate": 0.0,
+                    "written": 0,
+                    "writing_rate": 0.0,
+                },
+            }
+        },
+    )
+
+
 @app.get("/api/servers/utilization")
-async def wings_servers_utilization() -> list[dict[str, Any]]:
-    return [
-        {"uuid": uuid, "state": info.get("state", "offline")}
-        for uuid, info in state.meta.items()
+async def wings_servers_utilization(request: Request) -> Response:
+    data = {uuid: _resource_usage(uuid) for uuid in state.meta}
+    return _wings_resp(request, data)
+
+
+@app.get("/api/servers/{server_uuid}/utilization")
+async def wings_server_utilization(request: Request, server_uuid: str) -> Response:
+    return _wings_resp(request, _resource_usage(server_uuid))
+
+
+@app.post("/api/servers/reset")
+async def wings_servers_reset(request: Request) -> Response:
+    return _wings_resp(request, {})
+
+
+@app.delete("/api/servers/{server_uuid}")
+async def wings_server_delete(request: Request, server_uuid: str) -> Response:
+    await delete_sandbox(server_uuid)
+    return _wings_resp(request, {})
+
+
+@app.post("/api/servers/{server_uuid}/reinstall")
+async def wings_server_reinstall(request: Request, server_uuid: str) -> Response:
+    try:
+        vol = await asyncio.to_thread(_get_volume, server_uuid)
+        await asyncio.to_thread(vol.remove_file, ".atlas_installed")
+    except Exception:
+        pass
+    return _wings_resp(request, {})
+
+
+@app.get("/api/servers/{server_uuid}/files/list")
+async def wings_files_list(
+    request: Request,
+    server_uuid: str,
+    directory: str = Query(default="/"),
+    page: int = Query(default=1, ge=1),
+    per_page: int = Query(default=100, ge=1, le=500),
+    sort: str = Query(default="name_asc"),
+) -> Response:
+    target = _safe_vol_path(directory)
+    try:
+        vol = await asyncio.to_thread(_get_volume, server_uuid)
+        raw_entries = await asyncio.to_thread(vol.listdir, target)
+    except HTTPException:
+        raise
+    except Exception as exc:
+        if "not found" in str(exc).lower() or "no such" in str(exc).lower():
+            raw_entries = []
+        else:
+            raise HTTPException(status_code=500, detail=f"Could not list files: {type(exc).__name__}: {exc}") from exc
+
+    entries = [
+        _file_entry_to_wings(e)
+        for e in raw_entries
+        if posixpath.basename(str(getattr(e, "path", "")).rstrip("/")) != ".atlas_installed"
     ]
+    entries.sort(key=lambda e: (not e["directory"], e["name"].lower()))
+    if sort == "name_desc":
+        entries.sort(key=lambda e: (not e["directory"], e["name"].lower()), reverse=True)
+    elif sort == "size_desc":
+        entries.sort(key=lambda e: (not e["directory"], -e["size"]))
+    elif sort == "size_asc":
+        entries.sort(key=lambda e: (not e["directory"], e["size"]))
+
+    total = len(entries)
+    start = (page - 1) * per_page
+    paged = entries[start : start + per_page]
+    return _wings_resp(
+        request,
+        {
+            "total": total,
+            "filesystem_primary": True,
+            "filesystem_writable": True,
+            "filesystem_fast": False,
+            "entries": paged,
+            "uploads": [],
+        },
+    )
+
+
+@app.get("/api/servers/{server_uuid}/files/list-directory")
+async def wings_files_list_directory(
+    request: Request,
+    server_uuid: str,
+    directory: str = Query(default="/"),
+) -> Response:
+    target = _safe_vol_path(directory)
+    try:
+        vol = await asyncio.to_thread(_get_volume, server_uuid)
+        raw_entries = await asyncio.to_thread(vol.listdir, target)
+    except HTTPException:
+        raise
+    except Exception:
+        raw_entries = []
+    entries = [
+        _file_entry_to_wings(e)
+        for e in raw_entries
+        if posixpath.basename(str(getattr(e, "path", "")).rstrip("/")) != ".atlas_installed"
+    ]
+    return _wings_resp(request, entries)
+
+
+@app.get("/api/servers/{server_uuid}/files/contents")
+async def wings_files_contents(
+    server_uuid: str,
+    file: str = Query(...),
+) -> StreamingResponse:
+    target = _safe_vol_path(file).lstrip("/")
+    vol = await asyncio.to_thread(_get_volume, server_uuid)
+
+    def _read_bytes() -> bytes:
+        buf = io.BytesIO()
+        vol.read_file_into_fileobj(target, buf)
+        return buf.getvalue()
+
+    try:
+        data = await asyncio.to_thread(_read_bytes)
+    except Exception as exc:
+        raise HTTPException(status_code=404, detail=f"File not found: {file}") from exc
+    return StreamingResponse(io.BytesIO(data), media_type="application/octet-stream")
+
+
+@app.post("/api/servers/{server_uuid}/files/write")
+async def wings_files_write(
+    request: Request,
+    server_uuid: str,
+    file: str = Query(...),
+) -> Response:
+    target = _safe_vol_path(file).lstrip("/")
+    content = await request.body()
+    vol = await asyncio.to_thread(_get_volume, server_uuid)
+
+    def _upload() -> None:
+        with vol.batch_upload(force=True) as batch:
+            batch.put_file(io.BytesIO(content), target)
+
+    try:
+        await asyncio.to_thread(_upload)
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=f"Could not write file: {type(exc).__name__}: {exc}") from exc
+    return _wings_resp(request, {})
+
+
+@app.post("/api/servers/{server_uuid}/files/create-directory")
+async def wings_files_mkdir(request: Request, server_uuid: str) -> Response:
+    body = await _read_wings_body(request)
+    root = str(body.get("root", "/"))
+    name = str(body.get("name", "")).strip()
+    if not name:
+        raise HTTPException(status_code=400, detail="Directory name is required")
+    target = _safe_vol_path(root, name).lstrip("/")
+    vol = await asyncio.to_thread(_get_volume, server_uuid)
+
+    def _mkdir() -> None:
+        with vol.batch_upload(force=True) as batch:
+            batch.put_file(io.BytesIO(b""), f"{target}/.keep")
+
+    try:
+        await asyncio.to_thread(_mkdir)
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=f"Could not create directory: {type(exc).__name__}: {exc}") from exc
+    return _wings_resp(request, {})
+
+
+@app.post("/api/servers/{server_uuid}/files/delete")
+async def wings_files_delete(request: Request, server_uuid: str) -> Response:
+    body = await _read_wings_body(request)
+    root = str(body.get("root", "/"))
+    files = body.get("files") or []
+    vol = await asyncio.to_thread(_get_volume, server_uuid)
+    deleted = 0
+    for f in files:
+        target = _safe_vol_path(root, str(f)).lstrip("/")
+        try:
+            await asyncio.to_thread(vol.remove_file, target, recursive=True)
+            deleted += 1
+        except Exception:
+            pass
+    return _wings_resp(request, {"deleted": deleted})
+
+
+@app.put("/api/servers/{server_uuid}/files/rename")
+async def wings_files_rename(request: Request, server_uuid: str) -> Response:
+    body = await _read_wings_body(request)
+    root = str(body.get("root", "/"))
+    files = body.get("files") or []
+    vol = await asyncio.to_thread(_get_volume, server_uuid)
+    renamed = 0
+    for item in files:
+        if not isinstance(item, dict):
+            continue
+        src = _safe_vol_path(root, str(item.get("from", ""))).lstrip("/")
+        dst = _safe_vol_path(root, str(item.get("to", ""))).lstrip("/")
+        if not src or not dst:
+            continue
+        try:
+            await asyncio.to_thread(vol.rename, src, dst)
+            renamed += 1
+        except Exception as exc:
+            raise HTTPException(status_code=500, detail=f"Could not rename file: {exc}") from exc
+    return _wings_resp(request, {"renamed": renamed})
 
 
 @app.websocket("/api/servers/{server_uuid}/ws")
