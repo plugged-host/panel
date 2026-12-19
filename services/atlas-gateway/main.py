@@ -598,12 +598,13 @@ async def _run_install_if_needed(
 
     if inst_sb.returncode != 0:
         await _emit_log(server_uuid, f"[Atlas] Install failed (exit code {inst_sb.returncode}).")
+        await _broadcast(server_uuid, "install completed", ["false"])
         raise HTTPException(
             status_code=500,
             detail=f"Atlas server install failed (exit code {inst_sb.returncode}).",
         )
     # Modal Sandboxes automatically commit mounted Volumes when the container exits cleanly.
-    await _broadcast(server_uuid, "install completed", [])
+    await _broadcast(server_uuid, "install completed", ["true"])
     await _emit_log(server_uuid, "[Atlas] Install complete. Starting server...")
     return chosen_region
 
