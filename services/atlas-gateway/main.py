@@ -10,13 +10,19 @@ from __future__ import annotations
 
 import asyncio
 import datetime as dt
+import json
 import os
+import re
+from collections import deque
+from pathlib import Path
 from typing import Any
 
-from fastapi import Depends, FastAPI, Header, HTTPException, WebSocket, WebSocketDisconnect
+from fastapi import Depends, FastAPI, Header, HTTPException, WebSocket
 from pydantic import BaseModel, Field
 
 app = FastAPI(title="Atlas Gateway", docs_url=None, redoc_url=None, openapi_url=None)
+
+ENV_FILE = Path(os.environ.get("ATLAS_GATEWAY_ENV_FILE", "/etc/plugged-host/atlas-gateway.env"))
 
 # Supported Modal regions exposed cleanly under Atlas codes
 DEFAULT_REGIONS = [
@@ -40,6 +46,24 @@ def _import_modal():
     return modal
 
 
+def _persist_env_credentials(token_id: str, token_secret: str) -> None:
+    """Persists provider credentials into the 0600 env file so restarts keep them."""
+    if not ENV_FILE.parent.exists():
+        return
+    lines: list[str] = []
+    if ENV_FILE.exists():
+        for line in ENV_FILE.read_text(encoding="utf-8").splitlines():
+            if line.startswith("MODAL_TOKEN_ID=") or line.startswith("MODAL_TOKEN_SECRET="):
+                continue
+            lines.append(line)
+    lines.append(f"MODAL_TOKEN_ID={token_id}")
+    lines.append(f"MODAL_TOKEN_SECRET={token_secret}")
+    tmp = ENV_FILE.with_suffix(".tmp")
+    tmp.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    os.chmod(tmp, 0o600)
+    os.replace(tmp, ENV_FILE)
+
+
 class GatewayState:
     def __init__(self) -> None:
         self.shared_secret = os.environ.get("ATLAS_GATEWAY_SECRET", "")
@@ -47,9 +71,129 @@ class GatewayState:
         self.token_secret = os.environ.get("MODAL_TOKEN_SECRET", "")
         self.sandboxes: dict[str, Any] = {}
         self.meta: dict[str, dict[str, Any]] = {}
+        self.logs: dict[str, deque[str]] = {}
+        self.sockets: dict[str, set[WebSocket]] = {}
+        self.tasks: dict[str, list[asyncio.Task[Any]]] = {}
+        self.started_epoch: dict[str, float] = {}
+        self.memory_limit_bytes: dict[str, int] = {}
+        self.cpu_limit_absolute: dict[str, float] = {}
 
 
 state = GatewayState()
+
+
+def _log_buf(server_uuid: str) -> deque[str]:
+    buf = state.logs.get(server_uuid)
+    if buf is None:
+        buf = deque(maxlen=500)
+        state.logs[server_uuid] = buf
+    return buf
+
+
+async def _broadcast(server_uuid: str, event: str, args: list[str]) -> None:
+    payload = json.dumps({"event": event, "args": args})
+    peers = list(state.sockets.get(server_uuid, ()))
+    dead: list[WebSocket] = []
+    for ws in peers:
+        try:
+            await ws.send_text(payload)
+        except Exception:
+            dead.append(ws)
+    if dead and server_uuid in state.sockets:
+        for ws in dead:
+            state.sockets[server_uuid].discard(ws)
+
+
+async def _emit_log(server_uuid: str, line: str) -> None:
+    clean = line.rstrip("\r\n")
+    _log_buf(server_uuid).append(clean)
+    await _broadcast(server_uuid, "console output", [clean])
+
+
+def _stats_payload(server_uuid: str) -> str:
+    meta = state.meta.get(server_uuid, {})
+    raw_state = meta.get("state", "offline")
+    ws_state = raw_state if raw_state in ("offline", "starting", "running", "stopping") else "offline"
+    started = state.started_epoch.get(server_uuid)
+    uptime_ms = int(max(0.0, (dt.datetime.now(dt.timezone.utc).timestamp() - started) * 1000)) if (ws_state == "running" and started) else 0
+    return json.dumps({
+        "memory_bytes": 0,
+        "memory_limit_bytes": state.memory_limit_bytes.get(server_uuid, 0),
+        "disk_bytes": 0,
+        "state": ws_state,
+        "network": {
+            "rx_bytes": 0,
+            "rx_packets": 0,
+            "tx_bytes": 0,
+            "tx_packets": 0,
+        },
+        "cpu_absolute": 0.0,
+        "cpu_limit_absolute": state.cpu_limit_absolute.get(server_uuid, 100.0),
+        "uptime": uptime_ms,
+    })
+
+
+def _cancel_tasks(server_uuid: str) -> None:
+    for task in state.tasks.pop(server_uuid, []):
+        if not task.done():
+            task.cancel()
+
+
+async def _stream_pipe(server_uuid: str, stream: Any, prefix: str = "") -> None:
+    try:
+        while True:
+            chunk = await asyncio.to_thread(_read_next_line, stream)
+            if chunk is None:
+                break
+            if chunk:
+                await _emit_log(server_uuid, f"{prefix}{chunk}")
+    except asyncio.CancelledError:
+        return
+    except Exception as exc:
+        await _emit_log(server_uuid, f"[Atlas] log stream closed: {exc}")
+
+
+def _read_next_line(stream: Any) -> str | None:
+    it = iter(stream)
+    try:
+        item = next(it)
+    except StopIteration:
+        return None
+    if isinstance(item, bytes):
+        return item.decode("utf-8", errors="replace")
+    return str(item)
+
+
+async def _watch_sandbox(server_uuid: str, sb: Any) -> None:
+    try:
+        while True:
+            await asyncio.sleep(5)
+            if state.sandboxes.get(server_uuid) is not sb:
+                return
+            code = sb.returncode
+            if code is not None:
+                state.sandboxes.pop(server_uuid, None)
+                meta = state.meta.get(server_uuid, {})
+                meta["state"] = "offline"
+                meta["sandbox_id"] = None
+                meta["tunnel_endpoints"] = []
+                state.meta[server_uuid] = meta
+                state.started_epoch.pop(server_uuid, None)
+                await _emit_log(server_uuid, f"[Atlas] Server stopped (exit code {code}).")
+                await _broadcast(server_uuid, "status", ["offline"])
+                await _broadcast(server_uuid, "stats", [_stats_payload(server_uuid)])
+                return
+            await _broadcast(server_uuid, "stats", [_stats_payload(server_uuid)])
+    except asyncio.CancelledError:
+        return
+
+
+def _expand_startup(startup: str, env: dict[str, str]) -> str:
+    def repl(match: re.Match[str]) -> str:
+        key = match.group(1)
+        return env.get(key, "")
+
+    return re.sub(r"\{\{([A-Za-z0-9_]+)\}\}", repl, startup)
 
 
 def require_secret(x_atlas_secret: str = Header(default="")) -> None:
@@ -73,6 +217,9 @@ class StartBody(BaseModel):
     tcp_ports: list[int] = Field(min_length=1, max_length=3)
     timeout_seconds: int = Field(ge=60, le=86100)
     env: dict[str, str] = Field(default_factory=dict)
+    install_image: str | None = None
+    install_entrypoint: str | None = None
+    install_script: str | None = None
 
 
 @app.get("/internal/health", dependencies=[Depends(require_secret)])
@@ -86,6 +233,10 @@ async def set_credentials(body: CredentialsBody) -> dict[str, bool]:
     state.token_secret = body.token_secret
     os.environ["MODAL_TOKEN_ID"] = body.token_id
     os.environ["MODAL_TOKEN_SECRET"] = body.token_secret
+    try:
+        _persist_env_credentials(body.token_id, body.token_secret)
+    except Exception:
+        pass
     return {"ok": True}
 
 
@@ -103,17 +254,73 @@ async def ensure_volume(server_uuid: str) -> dict[str, str]:
     return {"volume_id": str(volume_id), "volume_name": volume_name}
 
 
+async def _run_install_if_needed(
+    server_uuid: str,
+    modal: Any,
+    modal_app: Any,
+    vol: Any,
+    body: StartBody,
+    env: dict[str, str],
+) -> None:
+    if not body.install_script or not body.install_image:
+        return
+    # Fast check: see if marker file already exists on the persistent volume
+    try:
+        entries = await asyncio.to_thread(vol.listdir, "/")
+        if any(getattr(e, "path", "").lstrip("/") == ".atlas_installed" for e in entries):
+            return
+    except Exception:
+        pass
+
+    await _emit_log(server_uuid, "[Atlas] First boot — installing server files onto persistent storage...")
+    await _broadcast(server_uuid, "install started", [])
+    entry = (body.install_entrypoint or "bash").strip() or "bash"
+    install_img = modal.Image.from_registry(body.install_image)
+    install_env = {**env, "HOME": "/mnt/server"}
+    install_cmd = (
+        "mkdir -p /mnt/server && cd /mnt/server && "
+        f"{entry} - <<'__ATLAS_INSTALL__'\n{body.install_script}\n__ATLAS_INSTALL__\n"
+        "touch /mnt/server/.atlas_installed"
+    )
+    inst_sb = await asyncio.to_thread(
+        modal.Sandbox.create,
+        "sh",
+        "-lc",
+        install_cmd,
+        app=modal_app,
+        image=install_img,
+        region=[body.region],
+        cpu=max(0.5, body.cpu_millicores / 1000.0),
+        memory=max(512, body.memory_mb),
+        timeout=600,
+        volumes={"/mnt/server": vol},
+        env=install_env,
+    )
+    await asyncio.to_thread(inst_sb.wait)
+    if inst_sb.returncode != 0:
+        err_tail = ""
+        try:
+            err_tail = str(inst_sb.stderr.read())[-600:]
+        except Exception:
+            pass
+        await _emit_log(server_uuid, f"[Atlas] Install failed (code {inst_sb.returncode}): {err_tail}")
+        raise HTTPException(
+            status_code=500,
+            detail=f"Atlas server install failed (exit code {inst_sb.returncode}).",
+        )
+    await asyncio.to_thread(vol.commit)
+    await _broadcast(server_uuid, "install completed", [])
+    await _emit_log(server_uuid, "[Atlas] Install complete. Starting server...")
+
+
 @app.post("/internal/sandboxes/{server_uuid}/start", dependencies=[Depends(require_secret)])
 async def start_sandbox(server_uuid: str, body: StartBody) -> dict[str, Any]:
     if len(body.tcp_ports) > 3:
         raise HTTPException(status_code=400, detail="Atlas supports at most 3 forwarded TCP ports.")
+    if not (os.environ.get("MODAL_TOKEN_ID") and os.environ.get("MODAL_TOKEN_SECRET")):
+        raise HTTPException(status_code=503, detail="Atlas provider credentials are not configured.")
 
-    modal = _import_modal()
-    modal_app = await asyncio.to_thread(modal.App.lookup, "ph-atlas-servers", create_if_missing=True)
-    vol = await asyncio.to_thread(modal.Volume.from_name, body.volume_name, create_if_missing=True)
-    image = modal.Image.from_registry(body.image)
-
-    # Stop any stale instance before booting a fresh sandbox attached to the same volume
+    _cancel_tasks(server_uuid)
     prev = state.sandboxes.pop(server_uuid, None)
     if prev is not None:
         try:
@@ -121,35 +328,83 @@ async def start_sandbox(server_uuid: str, body: StartBody) -> dict[str, Any]:
         except Exception:
             pass
 
-    cpu_cores = max(0.25, body.cpu_millicores / 1000.0)
-    sb = await asyncio.to_thread(
-        modal.Sandbox.create,
-        "sh",
-        "-lc",
-        body.startup,
-        app=modal_app,
-        image=image,
-        region=[body.region],
-        cpu=cpu_cores,
-        memory=body.memory_mb,
-        timeout=body.timeout_seconds,
-        volumes={"/home/container": vol},
-        unencrypted_ports=body.tcp_ports,
-        env=body.env,
-    )
+    state.memory_limit_bytes[server_uuid] = body.memory_mb * 1024 * 1024
+    state.cpu_limit_absolute[server_uuid] = float(body.cpu_millicores) / 10.0
+    state.meta[server_uuid] = {
+        "sandbox_id": None,
+        "state": "starting",
+        "expires_at": None,
+        "tunnel_endpoints": [],
+        "volume_name": body.volume_name,
+    }
+    await _broadcast(server_uuid, "status", ["starting"])
+    await _broadcast(server_uuid, "stats", [_stats_payload(server_uuid)])
+    await _emit_log(server_uuid, "[Atlas] Preparing container...")
 
-    tunnels = await asyncio.to_thread(sb.tunnels)
-    endpoints: list[dict[str, Any]] = []
-    for internal_port in body.tcp_ports:
-        t = tunnels.get(internal_port)
-        if t is None:
-            continue
-        host, port = t.tcp_socket
-        endpoints.append({"internal_port": internal_port, "host": host, "port": int(port)})
+    env = dict(body.env)
+    primary_port = str(body.tcp_ports[0])
+    env.setdefault("SERVER_MEMORY", str(body.memory_mb))
+    env.setdefault("SERVER_IP", "0.0.0.0")
+    env.setdefault("SERVER_PORT", primary_port)
+    env.setdefault("P_SERVER_UUID", server_uuid)
+
+    try:
+        modal = _import_modal()
+        modal_app = await asyncio.to_thread(modal.App.lookup, "ph-atlas-servers", create_if_missing=True)
+        vol = await asyncio.to_thread(modal.Volume.from_name, body.volume_name, create_if_missing=True)
+
+        await _run_install_if_needed(server_uuid, modal, modal_app, vol, body, env)
+
+        image = modal.Image.from_registry(body.image)
+        expanded = _expand_startup(body.startup, env)
+        boot_cmd = (
+            "mkdir -p /home/container && cd /home/container && "
+            f"if [ ! -f eula.txt ]; then printf 'eula=true\\n' > eula.txt; fi && "
+            f"if [ -f server.properties ]; then "
+            f"sed -i 's/^server-port=.*/server-port={primary_port}/' server.properties; "
+            f"else printf 'server-port={primary_port}\\nserver-ip=0.0.0.0\\n' > server.properties; fi && "
+            f"exec sh -lc {json.dumps(expanded)}"
+        )
+
+        cpu_cores = max(0.25, body.cpu_millicores / 1000.0)
+        sb = await asyncio.to_thread(
+            modal.Sandbox.create,
+            "sh",
+            "-lc",
+            boot_cmd,
+            app=modal_app,
+            image=image,
+            region=[body.region],
+            cpu=cpu_cores,
+            memory=body.memory_mb,
+            timeout=body.timeout_seconds,
+            volumes={"/home/container": vol},
+            unencrypted_ports=body.tcp_ports,
+            env=env,
+        )
+
+        tunnels = await asyncio.to_thread(sb.tunnels)
+        endpoints: list[dict[str, Any]] = []
+        for internal_port in body.tcp_ports:
+            t = tunnels.get(internal_port)
+            if t is None:
+                continue
+            host, port = t.tcp_socket
+            endpoints.append({"internal_port": internal_port, "host": host, "port": int(port)})
+    except HTTPException:
+        state.meta[server_uuid]["state"] = "offline"
+        await _broadcast(server_uuid, "status", ["offline"])
+        raise
+    except Exception as exc:
+        state.meta[server_uuid]["state"] = "offline"
+        await _emit_log(server_uuid, f"[Atlas] Failed to start server: {exc}")
+        await _broadcast(server_uuid, "status", ["offline"])
+        raise HTTPException(status_code=500, detail=f"Atlas start failed: {exc}") from exc
 
     expires_at = dt.datetime.now(dt.timezone.utc) + dt.timedelta(seconds=body.timeout_seconds)
     sandbox_id = str(getattr(sb, "object_id", ""))
     state.sandboxes[server_uuid] = sb
+    state.started_epoch[server_uuid] = dt.datetime.now(dt.timezone.utc).timestamp()
     state.meta[server_uuid] = {
         "sandbox_id": sandbox_id,
         "state": "running",
@@ -157,26 +412,50 @@ async def start_sandbox(server_uuid: str, body: StartBody) -> dict[str, Any]:
         "tunnel_endpoints": endpoints,
         "volume_name": body.volume_name,
     }
+
+    if endpoints:
+        ep = endpoints[0]
+        await _emit_log(server_uuid, f"[Atlas] Live endpoint: {ep['host']}:{ep['port']}")
+    await _broadcast(server_uuid, "status", ["running"])
+    await _broadcast(server_uuid, "stats", [_stats_payload(server_uuid)])
+
+    state.tasks[server_uuid] = [
+        asyncio.create_task(_stream_pipe(server_uuid, sb.stdout)),
+        asyncio.create_task(_stream_pipe(server_uuid, sb.stderr)),
+        asyncio.create_task(_watch_sandbox(server_uuid, sb)),
+    ]
     return state.meta[server_uuid]
 
 
 @app.post("/internal/sandboxes/{server_uuid}/stop", dependencies=[Depends(require_secret)])
 async def stop_sandbox(server_uuid: str) -> dict[str, Any]:
+    _cancel_tasks(server_uuid)
     sb = state.sandboxes.pop(server_uuid, None)
     if sb is not None:
-        await asyncio.to_thread(sb.terminate)
+        state.meta.setdefault(server_uuid, {})["state"] = "stopping"
+        await _broadcast(server_uuid, "status", ["stopping"])
+        try:
+            await asyncio.to_thread(sb.terminate)
+        except Exception:
+            pass
     meta = {
         "sandbox_id": None,
-        "state": "stopped",
+        "state": "offline",
         "expires_at": None,
         "tunnel_endpoints": [],
+        "volume_name": state.meta.get(server_uuid, {}).get("volume_name"),
     }
     state.meta[server_uuid] = meta
+    state.started_epoch.pop(server_uuid, None)
+    await _emit_log(server_uuid, "[Atlas] Server stopped. Files saved to persistent storage.")
+    await _broadcast(server_uuid, "status", ["offline"])
+    await _broadcast(server_uuid, "stats", [_stats_payload(server_uuid)])
     return meta
 
 
 @app.delete("/internal/sandboxes/{server_uuid}", dependencies=[Depends(require_secret)])
 async def delete_sandbox(server_uuid: str) -> dict[str, bool]:
+    _cancel_tasks(server_uuid)
     sb = state.sandboxes.pop(server_uuid, None)
     if sb is not None:
         try:
@@ -184,6 +463,8 @@ async def delete_sandbox(server_uuid: str) -> dict[str, bool]:
         except Exception:
             pass
     meta = state.meta.pop(server_uuid, None)
+    state.logs.pop(server_uuid, None)
+    state.started_epoch.pop(server_uuid, None)
     volume_name = (meta or {}).get("volume_name") or f"ph-atlas-{server_uuid}"
     try:
         modal = _import_modal()
@@ -219,26 +500,62 @@ async def wings_servers_utilization() -> list[dict[str, Any]]:
 @app.websocket("/api/servers/{server_uuid}/ws")
 async def wings_console_ws(ws: WebSocket, server_uuid: str) -> None:
     await ws.accept()
+    peers = state.sockets.setdefault(server_uuid, set())
+    peers.add(ws)
     try:
-        await ws.send_json({"event": "auth success"})
-        meta = state.meta.get(server_uuid, {"state": "offline"})
-        await ws.send_json({"event": "status", "args": [meta.get("state", "offline")]})
+        raw_state = state.meta.get(server_uuid, {}).get("state", "offline")
+        ws_state = raw_state if raw_state in ("offline", "starting", "running", "stopping") else "offline"
+        await ws.send_text(json.dumps({"event": "status", "args": [ws_state]}))
+        await ws.send_text(json.dumps({"event": "stats", "args": [_stats_payload(server_uuid)]}))
+
         while True:
-            msg = await ws.receive_json()
+            message = await ws.receive()
+            if message.get("type") == "websocket.disconnect":
+                break
+            text = message.get("text")
+            if not text:
+                continue
+            try:
+                msg = json.loads(text)
+            except Exception:
+                continue
+            if not isinstance(msg, dict):
+                continue
+
             event = msg.get("event")
-            if event == "send command":
+            args = msg.get("args") or []
+            if event == "ping":
+                await ws.send_text(json.dumps({"event": "pong", "args": []}))
+            elif event in ("configure socket", "auth", "send status"):
+                cur = state.meta.get(server_uuid, {}).get("state", "offline")
+                cur = cur if cur in ("offline", "starting", "running", "stopping") else "offline"
+                await ws.send_text(json.dumps({"event": "status", "args": [cur]}))
+            elif event == "send stats":
+                await ws.send_text(json.dumps({"event": "stats", "args": [_stats_payload(server_uuid)]}))
+            elif event == "send logs":
+                buf = _log_buf(server_uuid)
+                if not buf:
+                    await ws.send_text(json.dumps({"event": "console output", "args": ["[Atlas] Server is offline. Press Start to launch your container."]}))
+                else:
+                    for line in list(buf):
+                        await ws.send_text(json.dumps({"event": "console output", "args": [line]}))
+            elif event == "send command":
                 sb = state.sandboxes.get(server_uuid)
-                args = msg.get("args") or []
                 if sb is not None and args:
                     try:
-                        sb.stdin.write(f"{args[0]}\n".encode("utf-8"))
-                        sb.stdin.drain()
-                    except Exception:
-                        pass
+                        await asyncio.to_thread(_write_stdin, sb, f"{args[0]}\n")
+                    except Exception as exc:
+                        await _emit_log(server_uuid, f"[Atlas] Command failed: {exc}")
             elif event == "set state":
-                action = (msg.get("args") or [""])[0]
-                if action in ("stop", "kill") and server_uuid in state.sandboxes:
+                action = args[0] if args else ""
+                if action in ("stop", "kill"):
                     await stop_sandbox(server_uuid)
-                    await ws.send_json({"event": "status", "args": ["offline"]})
-    except WebSocketDisconnect:
+    except Exception:
         return
+    finally:
+        peers.discard(ws)
+
+
+def _write_stdin(sb: Any, data: str) -> None:
+    sb.stdin.write(data.encode("utf-8"))
+    sb.stdin.drain()

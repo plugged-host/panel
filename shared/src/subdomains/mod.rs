@@ -924,9 +924,11 @@ pub async fn create(
     }
     .ok_or(SubdomainError::NoDomain)?;
 
-    let target = target(state, server)
-        .await?
-        .ok_or(SubdomainError::NoAddress)?;
+    let target = match target(state, server).await? {
+        Some(target) => Some(target),
+        None if server.platform == crate::platform::Platform::Atlas => None,
+        None => return Err(SubdomainError::NoAddress),
+    };
 
     let mut transaction = state.database.write().begin().await?;
     let own_limit: Option<i32> =
@@ -1008,6 +1010,7 @@ pub async fn create(
     };
     transaction.commit().await?;
 
+    let record_type = if service.srv().is_empty() { "A" } else { "SRV" };
     let mut subdomain = Subdomain {
         uuid: row.try_get("uuid")?,
         server_uuid: server.uuid,
@@ -1016,12 +1019,17 @@ pub async fn create(
         domain_name,
         zone_id: Some(zone_id),
         name: name.into(),
-        record_type: compact_str::CompactString::default(),
+        record_type: record_type.into(),
         records: BTreeMap::new(),
         token_cost: cost,
         created: row.try_get("created")?,
     };
 
+    let Some(target) = target else {
+        // Atlas server has no public tunnel endpoint until its first boot; `follow_atlas` writes
+        // the DNS records automatically once the container starts.
+        return Ok(subdomain);
+    };
     let token = domain_token(state, domain_uuid)
         .await?
         .unwrap_or_else(|| context.token.clone());

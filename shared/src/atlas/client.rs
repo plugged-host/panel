@@ -40,6 +40,12 @@ pub struct StartSandboxRequest<'a> {
     pub tcp_ports: &'a [i32],
     pub timeout_seconds: i32,
     pub env: &'a std::collections::BTreeMap<String, String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub install_image: Option<&'a str>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub install_entrypoint: Option<&'a str>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub install_script: Option<&'a str>,
 }
 
 #[derive(Debug, Clone, Deserialize, Serialize)]
