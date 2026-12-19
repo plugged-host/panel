@@ -599,7 +599,8 @@ pub async fn overview(
     viewer_uuid: uuid::Uuid,
 ) -> Result<ApiOverview, anyhow::Error> {
     let settings = state.settings.get().await?;
-    let active = settings.subdomains.enabled && (settings.subdomains.cloudflare_token.is_some() || !domains.is_empty());
+    let subdomains_enabled = settings.subdomains.enabled;
+    let has_global_token = settings.subdomains.cloudflare_token.is_some();
     let subdomains_settings = settings.subdomains.clone();
     let tokens_enabled = settings.economy.tokens_enabled;
     let upgrades = settings.upgrades.clone(); // plugged.host
@@ -610,6 +611,7 @@ pub async fn overview(
     let port = target.as_ref().and_then(|target| target.port);
     let subdomains = Subdomain::all_by_server_uuid(&state.database, server.uuid).await?;
     let domains = synced_domains(&state.database).await?;
+    let active = subdomains_enabled && (has_global_token || !domains.is_empty());
     let custom_domains = custom::all_by_server_uuid(&state.database, server.uuid)
         .await?
         .into_iter()
