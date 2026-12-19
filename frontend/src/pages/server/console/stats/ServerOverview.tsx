@@ -65,7 +65,10 @@ export default function ServerOverview() {
         ? t(`${p}.statusUptime`, { state: condition.label, uptime: formatUptimeShort(uptime) })
         : condition.label;
 
-  const address = server.allocation ? formatAllocation(server.allocation, server.egg.separatePort) : null;
+  const atlasSubdomain = server.platform === 'atlas' && !!server.allocation?.ipAlias;
+  const address = server.allocation
+    ? formatAllocation(server.allocation, server.egg.separatePort || atlasSubdomain)
+    : null;
 
   const percent = (value: number) => `${formatNumber(value)} %`;
   const cpuLimit =
@@ -94,7 +97,7 @@ export default function ServerOverview() {
           copy={address ?? undefined}
           redact={!!address}
         />
-        {server.egg.separatePort && server.allocation && (
+        {server.egg.separatePort && !atlasSubdomain && server.allocation && (
           <OverviewBlock
             label={t(`${p}.port`, {})}
             value={server.allocation.port.toString()}

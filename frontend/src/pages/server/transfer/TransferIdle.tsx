@@ -61,9 +61,10 @@ export default function TransferIdle({ options, refresh }: { options: Options; r
         ? t(`${page}.stateHint.cancelled`, {})
         : `${t(`${page}.stateHint.failed`, {})}${reason ? ` (${reason})` : ''}`;
   // the address the move ended on, as its last step wrote it (the server's own catches up a moment later)
+  const atlasSubdomain = server.platform === 'atlas' && !!server.allocation?.ipAlias;
   const newAddress =
     options.events.find((event) => event.key === 'completed')?.params.address ??
-    (server.allocation ? formatAllocation(server.allocation) : null);
+    (server.allocation ? formatAllocation(server.allocation, atlasSubdomain) : null);
 
   const doRequest = async () => {
     if (!location) return;
@@ -120,7 +121,11 @@ export default function TransferIdle({ options, refresh }: { options: Options; r
         </div>
         <div className='theme-transfer-facts'>
           {server.allocation && (
-            <Fact label={t(`${page}.address`, {})} value={formatAllocation(server.allocation)} mono />
+            <Fact
+              label={t(`${page}.address`, {})}
+              value={formatAllocation(server.allocation, atlasSubdomain)}
+              mono
+            />
           )}
           <Fact label={t(`${page}.data`, {})} value={options.dataBytes ? bytesToString(options.dataBytes) : '—'} mono />
           <Fact

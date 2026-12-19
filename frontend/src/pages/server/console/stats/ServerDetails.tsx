@@ -105,9 +105,16 @@ export default function ServerDetails() {
         order={10}
         copyOnClick={!!server.allocation}
         redact={!!server.allocation}
-        value={server.allocation ? formatAllocation(server.allocation, server.egg.separatePort) : t('common.na', {})}
+        value={
+          server.allocation
+            ? formatAllocation(
+                server.allocation,
+                server.egg.separatePort || (server.platform === 'atlas' && !!server.allocation.ipAlias),
+              )
+            : t('common.na', {})
+        }
       />
-      {server.egg.separatePort && server.allocation && (
+      {server.egg.separatePort && !(server.platform === 'atlas' && !!server.allocation?.ipAlias) && server.allocation && (
         <StatCard
           icon={faEthernet}
           label={t('pages.server.console.details.port', {})}

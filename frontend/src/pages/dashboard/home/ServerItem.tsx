@@ -406,11 +406,19 @@ export default function ServerItem({
                   <div className='theme-server-address'>
                     <span className='theme-server-stat-name'>{t('common.stat.network', {})}</span>
                     {server.allocation ? (
-                      <CopyOnClick content={formatAllocation(server.allocation)} className='min-w-0'>
-                        <span className='theme-server-address-value' dir='ltr'>
-                          <RedactedText value={formatAllocation(server.allocation)} />
-                        </span>
-                      </CopyOnClick>
+                      (() => {
+                        const formatted = formatAllocation(
+                          server.allocation,
+                          server.platform === 'atlas' && !!server.allocation.ipAlias,
+                        );
+                        return (
+                          <CopyOnClick content={formatted} className='min-w-0'>
+                            <span className='theme-server-address-value' dir='ltr'>
+                              <RedactedText value={formatted} />
+                            </span>
+                          </CopyOnClick>
+                        );
+                      })()
                     ) : (
                       <span className='theme-server-address-value'>{t('common.none', {})}</span>
                     )}
