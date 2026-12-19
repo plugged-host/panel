@@ -1845,9 +1845,14 @@ async def wings_server_commands(request: Request, server_uuid: str) -> Response:
 
 
 @app.post("/api/servers/{server_uuid}/sync")
-@app.post("/api/servers/{server_uuid}/install/abort")
 async def wings_server_noop(request: Request, server_uuid: str) -> Response:
     return _wings_resp(request, {})
+
+
+@app.post("/api/servers/{server_uuid}/install/abort")
+async def wings_server_install_abort(request: Request, server_uuid: str) -> Response:
+    # Returning 409 makes the panel's cancel-install endpoint clear a stale INSTALLING status.
+    raise HTTPException(status_code=409, detail="Server is not installing")
 
 
 @app.post("/api/servers/{server_uuid}/power")
