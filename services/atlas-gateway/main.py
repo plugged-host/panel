@@ -139,6 +139,7 @@ class GatewayState:
         self.meta: dict[str, dict[str, Any]] = {}
         self.logs: dict[str, deque[str]] = {}
         self.sockets: dict[str, set[WebSocket]] = {}
+        self.socket_binary: dict[int, bool] = {}
         self.tasks: dict[str, list[asyncio.Task[Any]]] = {}
         self.started_epoch: dict[str, float] = {}
         self.memory_limit_bytes: dict[str, int] = {}
@@ -214,18 +215,25 @@ def _log_buf(server_uuid: str) -> deque[str]:
     return buf
 
 
+async def _send_ws(ws: WebSocket, event: str, args: list[str]) -> None:
+    if state.socket_binary.get(id(ws), False):
+        await ws.send_bytes(msgpack.packb([event, args], use_bin_type=True))
+    else:
+        await ws.send_text(json.dumps({"event": event, "args": args}))
+
+
 async def _broadcast(server_uuid: str, event: str, args: list[str]) -> None:
-    payload = json.dumps({"event": event, "args": args})
     peers = list(state.sockets.get(server_uuid, ()))
     dead: list[WebSocket] = []
     for ws in peers:
         try:
-            await ws.send_text(payload)
+            await _send_ws(ws, event, args)
         except Exception:
             dead.append(ws)
     if dead and server_uuid in state.sockets:
         for ws in dead:
             state.sockets[server_uuid].discard(ws)
+            state.socket_binary.pop(id(ws), None)
 
 
 async def _emit_log(server_uuid: str, line: str) -> None:
@@ -904,12 +912,10 @@ async def wings_server_ws_broadcast(request: Request, server_uuid: str) -> Respo
     body = await _read_wings_body(request)
     message = body.get("message")
     if isinstance(message, dict):
-        payload = json.dumps(message)
-        for ws in list(state.sockets.get(server_uuid) or ()):
-            try:
-                await ws.send_text(payload)
-            except Exception:
-                pass
+        event = str(message.get("event", ""))
+        args = [str(a) for a in (message.get("args") or [])]
+        if event:
+            await _broadcast(server_uuid, event, args)
     return _wings_resp(request, {})
 
 
@@ -1939,44 +1945,89 @@ async def wings_files_rename(request: Request, server_uuid: str) -> Response:
 async def wings_console_ws(ws: WebSocket, server_uuid: str) -> None:
     await ws.accept()
     peers = state.sockets.setdefault(server_uuid, set())
-    peers.add(ws)
-    try:
-        raw_state = state.meta.get(server_uuid, {}).get("state", "offline")
-        ws_state = raw_state if raw_state in ("offline", "starting", "running", "stopping") else "offline"
-        await ws.send_text(json.dumps({"event": "status", "args": [ws_state]}))
-        await ws.send_text(json.dumps({"event": "stats", "args": [_stats_payload(server_uuid)]}))
+    authenticated = False
+    state.socket_binary[id(ws)] = False
 
+    def _current_state() -> str:
+        raw_state = state.meta.get(server_uuid, {}).get("state", "offline")
+        return raw_state if raw_state in ("offline", "starting", "running", "stopping") else "offline"
+
+    try:
         while True:
             message = await ws.receive()
             if message.get("type") == "websocket.disconnect":
                 break
-            text = message.get("text")
-            if not text:
-                continue
-            try:
-                msg = json.loads(text)
-            except Exception:
-                continue
-            if not isinstance(msg, dict):
+
+            event: str | None = None
+            args: list[Any] = []
+            raw_bytes = message.get("bytes")
+            raw_text = message.get("text")
+            if raw_bytes:
+                state.socket_binary[id(ws)] = True
+                try:
+                    decoded = msgpack.unpackb(raw_bytes, raw=False)
+                except Exception:
+                    continue
+                if isinstance(decoded, (list, tuple)) and len(decoded) >= 1:
+                    event = str(decoded[0])
+                    args = list(decoded[1]) if len(decoded) >= 2 and isinstance(decoded[1], (list, tuple)) else []
+                elif isinstance(decoded, dict):
+                    event = str(decoded.get("event", ""))
+                    args = list(decoded.get("args") or [])
+            elif raw_text:
+                try:
+                    msg = json.loads(raw_text)
+                except Exception:
+                    continue
+                if not isinstance(msg, dict):
+                    continue
+                event = str(msg.get("event", ""))
+                args = list(msg.get("args") or [])
+            else:
                 continue
 
-            event = msg.get("event")
-            args = msg.get("args") or []
+            if not event:
+                continue
+
             if event == "ping":
-                await ws.send_text(json.dumps({"event": "pong", "args": []}))
-            elif event in ("configure socket", "auth", "send status"):
-                cur = state.meta.get(server_uuid, {}).get("state", "offline")
-                cur = cur if cur in ("offline", "starting", "running", "stopping") else "offline"
-                await ws.send_text(json.dumps({"event": "status", "args": [cur]}))
+                await _send_ws(ws, "pong", [])
+            elif event == "auth":
+                token = str(args[0]) if args else ""
+                try:
+                    claims = _verify_node_jwt(token, required_scope="websocket")
+                    tok_srv = str(claims.get("server_uuid", "")).strip()
+                    if tok_srv != server_uuid:
+                        raise HTTPException(status_code=403, detail="Token is for a different server")
+                except HTTPException as exc:
+                    authenticated = False
+                    peers.discard(ws)
+                    await _send_ws(ws, "jwt error", [str(exc.detail)])
+                    continue
+                authenticated = True
+                peers.add(ws)
+                await _send_ws(ws, "auth success", [])
+                await _send_ws(ws, "status", [_current_state()])
+                await _send_ws(ws, "stats", [_stats_payload(server_uuid)])
+            elif event == "configure socket":
+                if len(args) >= 2 and str(args[0]) == "transmission mode":
+                    mode = str(args[1]).lower()
+                    if mode == "binary":
+                        state.socket_binary[id(ws)] = True
+                    elif mode == "text":
+                        state.socket_binary[id(ws)] = False
+            elif not authenticated:
+                continue
+            elif event == "send status":
+                await _send_ws(ws, "status", [_current_state()])
             elif event == "send stats":
-                await ws.send_text(json.dumps({"event": "stats", "args": [_stats_payload(server_uuid)]}))
+                await _send_ws(ws, "stats", [_stats_payload(server_uuid)])
             elif event == "send logs":
                 buf = _log_buf(server_uuid)
                 if not buf:
-                    await ws.send_text(json.dumps({"event": "console output", "args": ["[Atlas] Server is offline. Press Start to launch your container."]}))
+                    await _send_ws(ws, "console output", ["[Atlas] Server is offline. Press Start to launch your container."])
                 else:
                     for line in list(buf):
-                        await ws.send_text(json.dumps({"event": "console output", "args": [line]}))
+                        await _send_ws(ws, "console output", [line])
             elif event == "send command":
                 sb = state.sandboxes.get(server_uuid)
                 if sb is not None and args:
@@ -1985,13 +2036,14 @@ async def wings_console_ws(ws: WebSocket, server_uuid: str) -> None:
                     except Exception as exc:
                         await _emit_log(server_uuid, f"[Atlas] Command failed: {exc}")
             elif event == "set state":
-                action = args[0] if args else ""
+                action = str(args[0]) if args else ""
                 if action in ("stop", "kill"):
                     await stop_sandbox(server_uuid)
     except Exception:
         return
     finally:
         peers.discard(ws)
+        state.socket_binary.pop(id(ws), None)
 
 
 def _write_stdin(sb: Any, data: str) -> None:
