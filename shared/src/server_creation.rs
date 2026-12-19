@@ -1061,6 +1061,9 @@ async fn create_locked(
                 .await
                 .ok();
         }
+        if setup && let Err(err) = crate::minecraft::onboarding::require(state, server.uuid).await {
+            tracing::warn!(server = %server.uuid, "failed to mark the server for setup: {err:#}");
+        }
         return Ok(server);
     }
 

@@ -899,6 +899,36 @@ async def wings_files_delete(request: Request, server_uuid: str) -> Response:
     return _wings_resp(request, {"deleted": deleted})
 
 
+@app.get("/api/servers/{server_uuid}/files/operations")
+async def wings_files_operations(request: Request, server_uuid: str) -> Response:
+    return _wings_resp(request, {"operations": []})
+
+
+@app.get("/api/servers/{server_uuid}/files/trash")
+async def wings_files_trash(request: Request, server_uuid: str) -> Response:
+    return _wings_resp(request, {"total": 0, "entries": []})
+
+
+@app.get("/api/servers/{server_uuid}/files/revisions")
+async def wings_files_revisions(request: Request, server_uuid: str) -> Response:
+    return _wings_resp(request, {"revisions": []})
+
+
+@app.post("/api/servers/{server_uuid}/files/ignore-matches")
+async def wings_files_ignore_matches(request: Request, server_uuid: str) -> Response:
+    return _wings_resp(request, {"matches": []})
+
+
+@app.get("/api/servers/{server_uuid}/files/directory-sizes")
+async def wings_files_dir_sizes(request: Request, server_uuid: str) -> Response:
+    return _wings_resp(request, {"sizes": []})
+
+
+@app.put("/api/servers/{server_uuid}/files/chmod")
+async def wings_files_chmod(request: Request, server_uuid: str) -> Response:
+    return _wings_resp(request, {})
+
+
 @app.put("/api/servers/{server_uuid}/files/rename")
 async def wings_files_rename(request: Request, server_uuid: str) -> Response:
     body = await _read_wings_body(request)

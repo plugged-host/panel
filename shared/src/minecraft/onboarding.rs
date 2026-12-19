@@ -344,15 +344,19 @@ pub async fn get(
 
     let settings = state.settings.get().await.map_err(anyhow::Error::from)?;
     let game = settings.games.game(server.egg.uuid);
-    let bedrock_variants = game
-        .map(|game| {
+    let is_atlas = server.platform == crate::platform::Platform::Atlas;
+    let bedrock_variants = if is_atlas {
+        Vec::new()
+    } else {
+        game.map(|game| {
             game.variants
                 .iter()
                 .filter(|variant| bedrock::platform(Loader::from_value(&variant.value)).is_some())
                 .map(|variant| variant.value.clone())
                 .collect()
         })
-        .unwrap_or_default();
+        .unwrap_or_default()
+    };
     let modpack_loaders = modpack_loaders(
         game.iter()
             .flat_map(|game| game.variants.iter())
@@ -377,8 +381,13 @@ pub async fn get(
         completed: row.completed.map(|completed| completed.and_utc()),
         progress,
         bedrock_variants,
-        bedrock_loaders: bedrock_loaders(),
-        bedrock_now: bedrock::platform(super::software(state, server).await?.loader).is_some(),
+        bedrock_loaders: if is_atlas {
+            Vec::new()
+        } else {
+            bedrock_loaders()
+        },
+        bedrock_now: !is_atlas
+            && bedrock::platform(super::software(state, server).await?.loader).is_some(),
         modpack_loaders,
         modpack,
     }))
@@ -1003,7 +1012,7 @@ async fn apply_rest(
         .await
         .map_err(|err| failed(&err))?;
 
-    if answers.bedrock {
+    if answers.bedrock && server.platform != crate::platform::Platform::Atlas {
         progress.step = Step::Bedrock;
         store(state, server.uuid, progress).await;
 
