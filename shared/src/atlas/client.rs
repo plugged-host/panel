@@ -123,6 +123,36 @@ impl<'a> AtlasGatewayClient<'a> {
         Ok(res.json().await?)
     }
 
+    pub async fn import_archive(
+        &self,
+        server_uuid: uuid::Uuid,
+        region: &str,
+        volume_name: &str,
+        download_url: &str,
+    ) -> Result<EnsureVolumeResponse, anyhow::Error> {
+        let res = self
+            .client
+            .post(format!(
+                "{}/internal/sandboxes/{server_uuid}/import-archive",
+                self.base_url
+            ))
+            .header("X-Atlas-Secret", self.secret)
+            .timeout(Duration::from_secs(900))
+            .json(&serde_json::json!({
+                "region": region,
+                "volume_name": volume_name,
+                "download_url": download_url,
+            }))
+            .send()
+            .await?;
+        if !res.status().is_success() {
+            let status = res.status();
+            let text = res.text().await.unwrap_or_default();
+            anyhow::bail!("Atlas file import failed ({status}): {text}");
+        }
+        Ok(res.json().await?)
+    }
+
     pub async fn start_sandbox(
         &self,
         req: &StartSandboxRequest<'_>,

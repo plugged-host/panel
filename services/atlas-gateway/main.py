@@ -255,6 +255,75 @@ async def list_regions() -> dict[str, Any]:
     return {"regions": DEFAULT_REGIONS}
 
 
+class ImportArchiveBody(BaseModel):
+    region: str
+    volume_name: str
+    download_url: str = Field(min_length=8)
+
+
+@app.post("/internal/sandboxes/{server_uuid}/import-archive", dependencies=[Depends(require_secret)])
+async def import_archive(server_uuid: str, body: ImportArchiveBody) -> dict[str, Any]:
+    """Streams a tar.gz archive straight from the source node's signed HTTPS URL into the Volume."""
+    if not (os.environ.get("MODAL_TOKEN_ID") and os.environ.get("MODAL_TOKEN_SECRET")):
+        raise HTTPException(status_code=503, detail="Atlas provider credentials are not configured.")
+
+    await _emit_log(server_uuid, "[Atlas] Importing server files from source node...")
+    try:
+        modal = _import_modal()
+        modal_app = await asyncio.to_thread(modal.App.lookup, "ph-atlas-servers", create_if_missing=True)
+        vol = await asyncio.to_thread(modal.Volume.from_name, body.volume_name, create_if_missing=True)
+        img = modal.Image.debian_slim()
+        py_script = (
+            "import os, sys, tarfile, urllib.request\n"
+            "url = os.environ['DOWNLOAD_URL']\n"
+            "os.makedirs('/atlas-data', exist_ok=True)\n"
+            "req = urllib.request.Request(url, headers={'User-Agent': 'plugged-host-atlas/1.0'})\n"
+            "with urllib.request.urlopen(req, timeout=600) as resp:\n"
+            "    with tarfile.open(fileobj=resp, mode='r|gz') as tf:\n"
+            "        for m in tf:\n"
+            "            if m.name.startswith('/') or '..' in m.name.split('/'):\n"
+            "                continue\n"
+            "            try:\n"
+            "                tf.extract(m, path='/atlas-data', set_attrs=False)\n"
+            "            except Exception:\n"
+            "                pass\n"
+            "open('/atlas-data/.atlas_installed', 'w').close()\n"
+            "print('IMPORT_OK')\n"
+        )
+        sb = await asyncio.to_thread(
+            modal.Sandbox.create,
+            "python3",
+            "-c",
+            py_script,
+            app=modal_app,
+            image=img,
+            region=[body.region],
+            cpu=1.0,
+            memory=1024,
+            timeout=900,
+            volumes={"/atlas-data": vol},
+            env={"DOWNLOAD_URL": body.download_url},
+        )
+        await asyncio.to_thread(sb.wait)
+        if sb.returncode != 0:
+            err_tail = ""
+            try:
+                err_tail = str(sb.stderr.read())[-500:]
+            except Exception:
+                pass
+            raise HTTPException(
+                status_code=500,
+                detail=f"Atlas archive import failed (exit code {sb.returncode}): {err_tail}",
+            )
+        volume_id = str(getattr(vol, "object_id", None) or body.volume_name)
+        await _emit_log(server_uuid, "[Atlas] Import complete. Ready to start!")
+        return {"volume_id": volume_id, "volume_name": body.volume_name}
+    except HTTPException:
+        raise
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=f"Atlas archive import failed: {type(exc).__name__}: {exc}") from exc
+
+
 @app.post("/internal/sandboxes/{server_uuid}/ensure-volume", dependencies=[Depends(require_secret)])
 async def ensure_volume(server_uuid: str) -> dict[str, str]:
     volume_name = f"ph-atlas-{server_uuid}"

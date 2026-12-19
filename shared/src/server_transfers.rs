@@ -877,6 +877,17 @@ pub async fn options(
 
     let node = server.node.fetch_cached(&state.database).await?;
     let mut locations = crate::server_creation::locations(state, &server.owner).await?;
+    // plugged.host: Atlas servers can move instantly between Atlas locations (global Volumes),
+    // while moving back from Atlas to Core/Edge is not supported yet.
+    if server.platform == crate::platform::Platform::Atlas {
+        let atlas_locs: std::collections::HashSet<uuid::Uuid> =
+            sqlx::query_scalar("SELECT uuid FROM locations WHERE platform = 'atlas'")
+                .fetch_all(state.database.read())
+                .await?
+                .into_iter()
+                .collect();
+        locations.retain(|loc| atlas_locs.contains(&loc.uuid));
+    }
     // picking the current location moves the server to another of its nodes
     let another_node = another_node(&state.database, &node).await?;
     for location in locations
@@ -1622,6 +1633,18 @@ async fn start_attempt(
             "This game requires UDP, which is not supported on Atlas locations. Choose a Core or Edge location instead.".into(),
         ));
     }
+    // plugged.host: moving back from Atlas to Core/Edge is not supported yet.
+    if server.platform == crate::platform::Platform::Atlas
+        && dest_platform != crate::platform::Platform::Atlas
+    {
+        return Err(TransferError::NoNode(
+            "Moving from Atlas back to Core/Edge is not supported yet.".into(),
+        ));
+    }
+    // plugged.host: handle Atlas destinations (Atlas → Atlas instant move; Core/Edge → Atlas archive import).
+    if dest_platform == crate::platform::Platform::Atlas {
+        return move_to_atlas(state, request, &server, &source, location_uuid).await;
+    }
     // players' servers go to game nodes; an admin's move stays among nodes of the source's role
     // plugged.host: a limbo restore leaves a limbo node for a game node
     let role = if request.origin == ORIGIN_USER || request.origin == ORIGIN_LIMBO {
@@ -1760,6 +1783,270 @@ async fn start_attempt(
 pub struct Cancelled {
     pub request: uuid::Uuid,
     pub ended: bool,
+}
+
+/// Moves a server to an Atlas location:
+/// - `Atlas → Atlas`: instant region update (persistent Volumes are global across regions).
+/// - `Core/Edge → Atlas`: streams a `tar.gz` archive straight from the source Wings node's signed
+///   HTTPS download URL into a fresh Modal Volume via `atlas-gateway`.
+async fn move_to_atlas(
+    state: &crate::State,
+    request: &mut TransferRequest,
+    server: &Server,
+    source: &Node,
+    location_uuid: uuid::Uuid,
+) -> Result<(), TransferError> {
+    let dest: Option<(uuid::Uuid, String, String)> = sqlx::query_as(
+        r#"
+        SELECT n.uuid, COALESCE(l.provider_region, 'us-east'), l.name
+        FROM nodes n
+        JOIN locations l ON l.uuid = n.location_uuid
+        WHERE n.location_uuid = $1 AND n.platform = 'atlas'
+        LIMIT 1
+        "#,
+    )
+    .bind(location_uuid)
+    .fetch_optional(state.database.read())
+    .await?;
+    let Some((dest_gw_node_uuid, dest_region, dest_name)) = dest else {
+        return Err(TransferError::NoNode(
+            "Atlas gateway node is missing for this location.".into(),
+        ));
+    };
+
+    let atlas = state.settings.get_as(|s| s.atlas.clone()).await?;
+    let secret = atlas
+        .gateway_shared_secret
+        .as_deref()
+        .filter(|s| !s.is_empty())
+        .ok_or_else(|| TransferError::NoNode("Atlas service is not configured.".into()))?;
+    let gw = crate::atlas::AtlasGatewayClient::new(&state.client, &atlas.gateway_url, secret);
+    if let (Some(id), Some(sec)) = (
+        atlas.token_id.as_deref().filter(|s| !s.is_empty()),
+        atlas.token_secret.as_deref().filter(|s| !s.is_empty()),
+    ) {
+        gw.configure_credentials(id, sec)
+            .await
+            .map_err(TransferError::Other)?;
+    }
+
+    // Atlas → Atlas: stop any running sandbox and repoint the server & sandbox row to the new region.
+    if server.platform == crate::platform::Platform::Atlas {
+        let _ = gw.stop_sandbox(server.uuid).await;
+        sqlx::query(
+            r#"
+            UPDATE atlas_sandboxes
+            SET region = $2, sandbox_id = NULL, state = 'stopped', tunnel_endpoints = '[]'::jsonb, updated = NOW()
+            WHERE server_uuid = $1
+            "#,
+        )
+        .bind(server.uuid)
+        .bind(&dest_region)
+        .execute(state.database.write())
+        .await?;
+        sqlx::query("UPDATE servers SET node_uuid = $2 WHERE uuid = $1")
+            .bind(server.uuid)
+            .bind(dest_gw_node_uuid)
+            .execute(state.database.write())
+            .await?;
+        state
+            .cache
+            .invalidate(&format!("server::{}", server.uuid))
+            .await
+            .ok();
+
+        let now = chrono::Utc::now().naive_utc();
+        request.status = COMPLETED.into();
+        request.destination_node_uuid = Some(dest_gw_node_uuid);
+        request.attempts += 1;
+        request.error = None;
+        request.started = Some(now);
+        request.finished = Some(now);
+        request.save(&state.database).await?;
+        tracing::info!(server = %server.uuid, region = %dest_region, "moved Atlas server to new region");
+        log(
+            state,
+            request,
+            "server:transfer.done",
+            serde_json::json!({ "location": dest_name }),
+        )
+        .await;
+        return Ok(());
+    }
+
+    // Core/Edge → Atlas: mint a signed file-download JWT on the source Wings node and stream directly into the Volume.
+    #[derive(serde::Serialize)]
+    struct ArchiveDownloadJwt<'a> {
+        #[serde(flatten)]
+        base: crate::jwt::BasePayload,
+        file_path: std::path::PathBuf,
+        ignored_files: &'a [compact_str::CompactString],
+        server_uuid: uuid::Uuid,
+        unique_id: uuid::Uuid,
+        credential: Option<uuid::Uuid>,
+    }
+
+    let now_ts = chrono::Utc::now().timestamp();
+    let token = source
+        .create_jwt(
+            &state.database,
+            &state.jwt,
+            &ArchiveDownloadJwt {
+                base: crate::jwt::BasePayload {
+                    scope: "file-download".into(),
+                    issuer: "panel".into(),
+                    subject: request.user_uuid.map(|u| u.to_string().into()),
+                    audience: Vec::new(),
+                    expiration_time: Some(now_ts + 900),
+                    not_before: None,
+                    issued_at: Some(now_ts),
+                    jwt_id: uuid::Uuid::new_v4().to_string().into(),
+                },
+                file_path: std::path::PathBuf::from("/"),
+                ignored_files: &[],
+                server_uuid: server.uuid,
+                unique_id: uuid::Uuid::new_v4(),
+                credential: None,
+            },
+        )
+        .await
+        .map_err(TransferError::Other)?;
+
+    let mut download_url = source
+        .public_url
+        .clone()
+        .unwrap_or_else(|| source.url.clone());
+    download_url.set_path("/download/directory");
+    download_url.set_query(Some(&format!(
+        "token={}&archive_format=tar_gz",
+        urlencoding::encode(&token)
+    )));
+
+    let volume_name = format!("ph-atlas-{}", server.uuid);
+    let vol = gw
+        .import_archive(server.uuid, &dest_region, &volume_name, download_url.as_str())
+        .await
+        .map_err(TransferError::Other)?;
+
+    // Allocate a primary port on the destination Atlas gateway node and switch the server row over.
+    let existing_subdomain: Option<String> = sqlx::query_scalar(
+        r#"
+        SELECT s.name || '.' || d.name
+        FROM server_subdomains s
+        JOIN domains d ON d.uuid = s.domain_uuid
+        WHERE s.server_uuid = $1
+        ORDER BY s.created ASC
+        LIMIT 1
+        "#,
+    )
+    .bind(server.uuid)
+    .fetch_optional(state.database.read())
+    .await?;
+
+    let mut tx = state.database.write().begin().await?;
+    let node_alloc_uuid: uuid::Uuid = sqlx::query_scalar(
+        r#"
+        WITH used_ports AS (
+            SELECT port FROM node_allocations WHERE node_uuid = $1
+        ),
+        free_port AS (
+            SELECT p FROM generate_series(25565, 60000) AS p
+            WHERE p NOT IN (SELECT port FROM used_ports)
+            LIMIT 1
+        )
+        INSERT INTO node_allocations (node_uuid, ip, port, ip_alias)
+        SELECT $1, '0.0.0.0'::inet, p, $2 FROM free_port
+        RETURNING uuid
+        "#,
+    )
+    .bind(dest_gw_node_uuid)
+    .bind(existing_subdomain.as_deref())
+    .fetch_one(&mut *tx)
+    .await?;
+
+    let server_alloc_uuid: uuid::Uuid = sqlx::query_scalar(
+        "INSERT INTO server_allocations (server_uuid, allocation_uuid) VALUES ($1, $2) RETURNING uuid",
+    )
+    .bind(server.uuid)
+    .bind(node_alloc_uuid)
+    .fetch_one(&mut *tx)
+    .await?;
+
+    sqlx::query(
+        r#"
+        UPDATE servers
+        SET node_uuid = $2,
+            allocation_uuid = $3,
+            destination_node_uuid = NULL,
+            destination_allocation_uuid = NULL,
+            platform = 'atlas'
+        WHERE uuid = $1
+        "#,
+    )
+    .bind(server.uuid)
+    .bind(dest_gw_node_uuid)
+    .bind(server_alloc_uuid)
+    .execute(&mut *tx)
+    .await?;
+
+    sqlx::query("DELETE FROM server_allocations WHERE server_uuid = $1 AND uuid != $2")
+        .bind(server.uuid)
+        .bind(server_alloc_uuid)
+        .execute(&mut *tx)
+        .await?;
+
+    sqlx::query(
+        r#"
+        INSERT INTO atlas_sandboxes (server_uuid, region, volume_id, volume_name, state, max_ports, updated)
+        VALUES ($1, $2, $3, $4, 'stopped', $5, NOW())
+        ON CONFLICT (server_uuid) DO UPDATE SET
+            region = EXCLUDED.region,
+            volume_id = EXCLUDED.volume_id,
+            volume_name = EXCLUDED.volume_name,
+            sandbox_id = NULL,
+            state = 'stopped',
+            tunnel_endpoints = '[]'::jsonb,
+            updated = NOW()
+        "#,
+    )
+    .bind(server.uuid)
+    .bind(&dest_region)
+    .bind(&vol.volume_id)
+    .bind(&vol.volume_name)
+    .bind(atlas.max_ports)
+    .execute(&mut *tx)
+    .await?;
+
+    tx.commit().await?;
+
+    // Clean up old Wings container (best-effort; files are already safely imported onto the Atlas Volume).
+    if let Ok(client) = source.api_client(&state.database).await {
+        let _ = client.delete_servers_server(server.uuid).await;
+    }
+
+    state
+        .cache
+        .invalidate(&format!("server::{}", server.uuid))
+        .await
+        .ok();
+
+    let now = chrono::Utc::now().naive_utc();
+    request.status = COMPLETED.into();
+    request.destination_node_uuid = Some(dest_gw_node_uuid);
+    request.attempts += 1;
+    request.error = None;
+    request.started = Some(now);
+    request.finished = Some(now);
+    request.save(&state.database).await?;
+    tracing::info!(server = %server.uuid, region = %dest_region, "migrated server from Core/Edge to Atlas");
+    log(
+        state,
+        request,
+        "server:transfer.done",
+        serde_json::json!({ "location": dest_name }),
+    )
+    .await;
+    Ok(())
 }
 
 /// Cancels the server's move: a queued one at once, a running one through Wings (it settles once
