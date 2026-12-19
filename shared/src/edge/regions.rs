@@ -11,6 +11,16 @@ pub struct EdgeRegionInfo {
     pub sort: i32,
 }
 
+/// Regions that the provider marks deprecated and refuses new resources in.
+pub const DEPRECATED_REGIONS: &[&str] = &[
+    "arn", "cdg", "dfw", "ewr", "gru", "jnb", "lax", "ord", "syd", "yyz",
+];
+
+pub fn is_deprecated(code: &str) -> bool {
+    let code = code.trim().to_ascii_lowercase();
+    DEPRECATED_REGIONS.contains(&code.as_str())
+}
+
 /// Known active regions mapped to clean Edge display names and ISO 3166-1 alpha-2 flags.
 /// Unknown codes returned dynamically by the provider API still sync cleanly with a fallback label.
 pub fn describe(code: &str, api_name: Option<&str>) -> EdgeRegionInfo {

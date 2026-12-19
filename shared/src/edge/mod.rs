@@ -37,6 +37,15 @@ pub async fn sync_locations(state: &crate::State) -> Result<EdgeSyncResult, anyh
     let mut synced_codes = Vec::with_capacity(remote.len());
     for region in &remote {
         let info = regions::describe(&region.code, region.name.as_deref());
+        if regions::is_deprecated(&info.code) {
+            sqlx::query(
+                "UPDATE locations SET enabled = FALSE, public = FALSE WHERE platform = 'edge' AND provider_region = $1",
+            )
+            .bind(&info.code)
+            .execute(state.database.write())
+            .await?;
+            continue;
+        }
         let meta = serde_json::json!({
             "code": info.code,
             "latitude": region.latitude,

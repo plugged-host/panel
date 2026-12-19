@@ -330,6 +330,14 @@ pub async fn run_provision_job(
     let result = execute_provision(state, job_uuid, location_uuid).await;
     if let Err(err) = result {
         let msg = format!("{err:#}");
+        if msg.to_ascii_lowercase().contains("is deprecated") {
+            sqlx::query("UPDATE locations SET enabled = FALSE, public = FALSE WHERE uuid = $1 AND platform = 'edge'")
+                .bind(location_uuid)
+                .execute(state.database.write())
+                .await
+                .ok();
+            tracing::warn!(location = %location_uuid, "auto-disabled deprecated Edge location");
+        }
         update_job(
             &state.database,
             job_uuid,
