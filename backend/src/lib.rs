@@ -90,7 +90,7 @@ pub async fn handle_request(
     let host = state.env.find_host(req.headers(), req.uri(), connect_info);
 
     req.extensions_mut().insert(ip);
-    req.extensions_mut().insert(shared::RequestHost(host));
+    req.extensions_mut().insert(shared::RequestHost(host.clone()));
 
     let limit = state.env.app_request_log_limit;
     let (log, suppressed) = if limit == 0 {
@@ -114,6 +114,106 @@ pub async fn handle_request(
             "http {}",
             req.method().to_string().to_lowercase(),
         );
+    }
+
+    let is_get = req.method() == axum::http::Method::GET;
+    let path = req.uri().path().to_string();
+    let query = req.uri().query().map(str::to_string).unwrap_or_default();
+    let is_cn_ip = req
+        .headers()
+        .get("cf-ipcountry")
+        .and_then(|v| v.to_str().ok())
+        .is_some_and(|v| v.trim().eq_ignore_ascii_case("CN"));
+    let wants_html = req
+        .headers()
+        .get(axum::http::header::ACCEPT)
+        .and_then(|v| v.to_str().ok())
+        .is_some_and(|a| a.contains("text/html"));
+    let is_page = is_get
+        && wants_html
+        && !path.starts_with("/api/")
+        && !path.starts_with("/assets/")
+        && !path.starts_with("/_")
+        && path != "/favicon.ico"
+        && path != "/robots.txt";
+
+    if is_page && query.split('&').any(|part| part == "skip_cn_migrate=1") {
+        let mut res = shared::response::APP_DEBUG
+            .scope(state.env.is_debug(), async {
+                shared::response::ACCEPT_HEADER
+                    .scope(
+                        shared::response::accept_from_headers(req.headers()),
+                        async { next.run(req).await },
+                    )
+                    .await
+            })
+            .await;
+        if let Ok(cookie) = HeaderValue::from_str(
+            "zaleris_cn_skip=1; Path=/; Max-Age=2592000; HttpOnly; SameSite=Lax; Secure",
+        ) {
+            res.headers_mut()
+                .append(axum::http::header::SET_COOKIE, cookie);
+        }
+        return Ok(res);
+    }
+
+    if is_page && is_cn_ip {
+        let has_skip = req
+            .headers()
+            .get_all(axum::http::header::COOKIE)
+            .iter()
+            .filter_map(|v| v.to_str().ok())
+            .flat_map(|s| s.split(';'))
+            .any(|part| part.trim() == "zaleris_cn_skip=1");
+        if !has_skip && let Ok(settings) = state.settings.get().await
+            && let Some(noprofit) = settings.noprofit.config()
+        {
+            let cookie_name = settings.app.session_cookie.clone();
+            let app_url = settings
+                .app
+                .url_for_host(host.as_deref())
+                .trim_end_matches('/')
+                .to_string();
+            drop(settings);
+            let session_val = req
+                .headers()
+                .get_all(axum::http::header::COOKIE)
+                .iter()
+                .filter_map(|v| v.to_str().ok())
+                .flat_map(|s| s.split(';'))
+                .find_map(|part| {
+                    let (k, v) = part.trim().split_once('=')?;
+                    (k.trim() == cookie_name).then(|| v.trim().to_string())
+                });
+            if let Some(session_key) = session_val
+                && session_key.len() == shared::models::user_session::UserSession::COOKIE_LEN
+                && let Ok(Some((user, _))) =
+                    shared::models::user::User::by_session_cached(&state.database, &session_key)
+                        .await
+                && !user.admin
+                && let Ok(Some(link)) =
+                    shared::noprofit::Link::by_user_uuid(&state.database, user.uuid).await
+                && !link.is_cn()
+            {
+                let return_to = if query.is_empty() {
+                    format!("{app_url}{path}?skip_cn_migrate=1")
+                } else {
+                    format!("{app_url}{path}?{query}&skip_cn_migrate=1")
+                };
+                let target = format!(
+                    "{}/migrate-to-china?from=plugged&return_to={}",
+                    noprofit.accounts_url.trim_end_matches('/'),
+                    urlencoding::encode(&return_to)
+                );
+                if let Ok(location) = HeaderValue::from_str(&target) {
+                    return Ok(Response::builder()
+                        .status(StatusCode::FOUND)
+                        .header(axum::http::header::LOCATION, location)
+                        .body(Body::empty())
+                        .unwrap());
+                }
+            }
+        }
     }
 
     Ok(shared::response::APP_DEBUG

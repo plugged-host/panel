@@ -308,6 +308,22 @@ async fn callback_route(
         tracing::warn!(user = %user.uuid, "failed to log user activity: {:#?}", err);
     }
 
+    let is_cn_ip = headers
+        .get("cf-ipcountry")
+        .and_then(|v| v.to_str().ok())
+        .is_some_and(|v| v.trim().eq_ignore_ascii_case("CN"));
+    let has_skip = cookies
+        .get("zaleris_cn_skip")
+        .is_some_and(|c| c.value() == "1");
+    if is_cn_ip && !has_skip && !snapshot.is_cn() && !user.admin {
+        let return_to = format!("{app_url}?skip_cn_migrate=1");
+        return redirect(format!(
+            "{}/migrate-to-china?from=plugged&return_to={}",
+            noprofit.accounts_url.trim_end_matches('/'),
+            urlencoding::encode(&return_to)
+        ));
+    }
+
     redirect(&*app_url)
 }
 
