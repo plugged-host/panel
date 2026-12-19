@@ -646,7 +646,7 @@ async def start_sandbox(server_uuid: str, body: StartBody) -> dict[str, Any]:
     try:
         modal = _import_modal()
         modal_app = await modal.App.lookup.aio("ph-atlas-servers", create_if_missing=True)
-        vol = await modal.Volume.from_name.aio(body.volume_name, create_if_missing=True)
+        vol = await asyncio.to_thread(modal.Volume.from_name, body.volume_name, create_if_missing=True)
 
         chosen_region = await _run_install_if_needed(server_uuid, modal, modal_app, vol, body, env)
 
