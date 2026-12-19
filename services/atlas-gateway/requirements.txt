@@ -1,0 +1,11 @@
+# Private Atlas Gateway (Modal Python SDK Adapter)
+#
+# Runs alongside the panel on the main backend host (loopback/mesh only for /internal/*).
+# Never exposes underlying provider names in responses returned to end users.
+
+fastapi>=0.115.0
+uvicorn[standard]>=0.32.0
+pydantic>=2.9.0
+modal>=0.73.0
+pytest>=8.3.0
+httpx>=0.27.0

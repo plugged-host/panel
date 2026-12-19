@@ -189,6 +189,8 @@ pub struct Server {
     /// (shared/src/dedicated.rs); the plan it was made from, while that plan exists
     pub dedicated: bool,
     pub plan_uuid: Option<uuid::Uuid>,
+    /// plugged.host: Core, Edge, or Atlas platform tier
+    pub platform: crate::platform::Platform,
 
     pub memory: i64,
     pub memory_overhead: i64,
@@ -291,6 +293,10 @@ impl BaseModel for Server {
             (
                 "servers.plan_uuid",
                 compact_str::format_compact!("{prefix}plan_uuid"),
+            ), // plugged.host
+            (
+                "servers.platform",
+                compact_str::format_compact!("{prefix}platform"),
             ), // plugged.host
             (
                 "servers.memory",
@@ -445,6 +451,12 @@ impl BaseModel for Server {
             icon: row.try_get(compact_str::format_compact!("{prefix}icon").as_str())?, // plugged.host
             dedicated: row.try_get(compact_str::format_compact!("{prefix}dedicated").as_str())?, // plugged.host
             plan_uuid: row.try_get(compact_str::format_compact!("{prefix}plan_uuid").as_str())?, // plugged.host
+            platform: crate::platform::Platform::parse(
+                row.try_get::<String, _>(
+                    compact_str::format_compact!("{prefix}platform").as_str(),
+                )?
+                .as_str(),
+            ), // plugged.host
             memory: row.try_get(compact_str::format_compact!("{prefix}memory").as_str())?,
             memory_overhead: row
                 .try_get(compact_str::format_compact!("{prefix}memory_overhead").as_str())?,
@@ -2225,6 +2237,7 @@ impl super::IntoAdminApiObject for Server {
                 limbo_state: self.limbo,      // plugged.host
                 is_dedicated: self.dedicated, // plugged.host
                 plan_uuid: self.plan_uuid,    // plugged.host
+                platform: self.platform,      // plugged.host
                 is_transferring: self.destination_node.is_some(),
                 name: self.name,
                 description: self.description,
@@ -2363,6 +2376,7 @@ impl super::IntoApiObject for Server {
                     .map(|suspension| suspension.into_api_object(help_url)), // plugged.host
                 limbo_state: self.limbo,      // plugged.host
                 is_dedicated: self.dedicated, // plugged.host
+                platform: self.platform,      // plugged.host
                 is_owner: self.owner.uuid == user.uuid,
                 is_transferring: self.destination_node.is_some(),
                 name: self.name,
@@ -3279,6 +3293,7 @@ impl DeletableModel for Server {
         let server_uuid = self.uuid;
         let subdomain_service = crate::subdomains::records::Service::of_egg(&self.egg); // plugged.host
         let icon = self.icon.clone(); // plugged.host
+        let platform = self.platform; // plugged.host
 
         tokio::spawn(async move {
             for db in databases {
@@ -3356,6 +3371,9 @@ impl DeletableModel for Server {
             {
                 Ok(_) => {
                     transaction.commit().await?;
+                    if platform == crate::platform::Platform::Atlas {
+                        let _ = crate::atlas::delete_server(&state, server_uuid).await;
+                    }
                     crate::subdomains::forget(&state, subdomains, subdomain_service); // plugged.host
                     icon::forget(&state, icon); // plugged.host
 
@@ -3547,6 +3565,7 @@ pub struct AdminApiServer {
     /// plugged.host: a paid server on a dedicated plan, and that plan (docs/features/dedicated.md)
     pub is_dedicated: bool,
     pub plan_uuid: Option<uuid::Uuid>,
+    pub platform: crate::platform::Platform,
     pub is_transferring: bool,
 
     pub name: compact_str::CompactString,
@@ -3600,6 +3619,7 @@ pub struct ApiServer {
     pub limbo_state: Option<crate::limbo::LimboState>,
     /// plugged.host: a paid server on a dedicated plan (docs/features/dedicated.md)
     pub is_dedicated: bool,
+    pub platform: crate::platform::Platform,
     pub is_transferring: bool,
     pub permissions: Vec<compact_str::CompactString>,
     pub ignored_files: Vec<compact_str::CompactString>,

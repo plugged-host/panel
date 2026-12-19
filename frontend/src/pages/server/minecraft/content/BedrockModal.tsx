@@ -49,6 +49,17 @@ export default function BedrockModal({ status, label, ...props }: Props) {
         addToast(httpErrorToHuman(error), 'error');
       });
 
+  if (server.platform === 'atlas') {
+    return (
+      <ConfirmationModal title={label} confirm='Close' confirmColor='gray' onConfirmed={props.onClose} {...props}>
+        <Text size='sm'>
+          Bedrock and Geyser require UDP, which is not supported on Atlas locations. Move to or create a server on a
+          Core or Edge location to enable Bedrock support.
+        </Text>
+      </ConfirmationModal>
+    );
+  }
+
   return (
     <ConfirmationModal title={label} confirm={label} confirmColor='gray' onConfirmed={install} {...props}>
       <Stack gap='sm'>

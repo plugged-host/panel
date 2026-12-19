@@ -1,0 +1,86 @@
+#!/bin/bash
+set -euo pipefail
+umask 077
+
+: "${PANEL_URL:?PANEL_URL is required}"
+: "${NODE_DOMAIN:?NODE_DOMAIN is required}"
+: "${ENROLL_CODE:?ENROLL_CODE is required}"
+
+DATA_DIR=/data
+DOCKER_DATA="$DATA_DIR/docker"
+WINGS_DIR="$DATA_DIR/wings"
+CONFIG="$WINGS_DIR/config.yml"
+CERT_DIR="/etc/letsencrypt/live/${NODE_DOMAIN}"
+
+mkdir -p "$DOCKER_DATA" "$WINGS_DIR" "$DATA_DIR/volumes" /etc/calagopus-wings
+
+# Start Docker daemon backed by the persistent volume
+dockerd --data-root "$DOCKER_DATA" --storage-driver=overlay2 >/var/log/dockerd.log 2>&1 &
+for i in $(seq 1 30); do
+  docker info >/dev/null 2>&1 && break
+  sleep 1
+done
+docker info >/dev/null
+
+# Obtain TLS certificate via standalone Certbot (reuses existing cert on reboot)
+if [[ ! -s "$CERT_DIR/fullchain.pem" ]]; then
+  certbot certonly --standalone -n --agree-tos --register-unsafely-without-email \
+    --keep-until-expiring --cert-name "$NODE_DOMAIN" -d "$NODE_DOMAIN"
+fi
+
+# Enroll once with the panel and write Wings config
+if [[ ! -s "$CONFIG" ]]; then
+  printf '{"code":"%s"}' "$ENROLL_CODE" | \
+    curl -fsS -H 'Content-Type: application/json' --data-binary @- \
+      "${PANEL_URL}/api/remote/enroll" | \
+    python3 -c '
+import json, sys, yaml
+e = json.load(sys.stdin)
+cert = "/etc/letsencrypt/live/" + sys.argv[1]
+cfg = {k: e[k] for k in ("uuid", "token_id", "token", "remote", "allowed_origins")}
+cfg["api"] = {
+    "port": e["api_port"],
+    "disable_openapi_docs": True,
+    "public_resources": True,
+    "ssl": {
+        "enabled": True,
+        "cert": cert + "/fullchain.pem",
+        "key": cert + "/privkey.pem",
+    },
+}
+cfg["system"] = {
+    "data": "/data/volumes",
+    "sftp": {"bind_port": e["sftp_port"]},
+}
+yaml.safe_dump(cfg, sys.stdout)
+' "$NODE_DOMAIN" > "${CONFIG}.new"
+  mv "${CONFIG}.new" "$CONFIG"
+fi
+
+# Start Wings and notify panel once reachable
+/usr/local/bin/calagopus-wings --config "$CONFIG" &
+WINGS_PID=$!
+
+(
+  for i in $(seq 1 40); do
+    if python3 -c '
+import sys, yaml
+with open(sys.argv[1]) as f: c = yaml.safe_load(f)
+print("Authorization: Bearer " + c["token_id"] + "." + c["token"])
+' "$CONFIG" | curl -fsS --max-time 10 -H @- -X POST "${PANEL_URL}/api/remote/setup" | grep -Eq '"ready"[[:space:]]*:[[:space:]]*true'; then
+      echo "Edge node ready."
+      break
+    fi
+    sleep 3
+  done
+) &
+
+# Keep renewing certs every 12h in background
+(
+  while true; do
+    sleep 43200
+    certbot renew --quiet --deploy-hook "kill -HUP $WINGS_PID || true" || true
+  done
+) &
+
+wait "$WINGS_PID"

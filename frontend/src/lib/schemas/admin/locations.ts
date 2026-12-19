@@ -13,6 +13,10 @@ export const adminLocationSchema = z.looseObject({
   tier: z.preprocess(nullableString, z.string().min(1).max(32).nullable()),
   sort: z.number().int(),
   public: z.boolean(),
+  platform: z.enum(['core', 'edge', 'atlas']).default('core'),
+  providerRegion: z.preprocess(nullableString, z.string().nullable()).optional(),
+  autoSynced: z.boolean().default(false),
+  enabled: z.boolean().default(true),
   backupConfiguration: z.lazy(() => adminBackupConfigurationSchema).nullable(),
   created: z.string(),
 });
@@ -22,6 +26,10 @@ export const adminLocationUpdateSchema = z.lazy(() =>
     .omit({
       uuid: true,
       backupConfiguration: true,
+      platform: true,
+      providerRegion: true,
+      autoSynced: true,
+      enabled: true,
       created: true,
     })
     .extend({

@@ -4,7 +4,7 @@
 // the dedicated locations and a priced size (PaidBuilder.tsx, docs/features/dedicated.md)
 import { faCircleInfo, faDiceFive, faGamepad } from '@fortawesome/free-solid-svg-icons';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
-import { Loader, Button as MantineButton } from '@mantine/core';
+import { Badge, Loader, Button as MantineButton, Select, Tabs } from '@mantine/core';
 import { useDebouncedValue, useHotkeys } from '@mantine/hooks';
 import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ReactNode, useEffect, useState } from 'react';
@@ -12,7 +12,7 @@ import { Link, useNavigate, useSearchParams } from 'react-router';
 import { z } from 'zod';
 import { httpErrorToHuman } from '@/api/axios.ts';
 import getBalance from '@/api/me/economy/getBalance.ts';
-import createServer from '@/api/server/createServer.ts';
+import createServer, { getPendingEdgeCreate } from '@/api/server/createServer.ts';
 import getDedicatedOptions from '@/api/server/getDedicatedOptions.ts';
 import getServerCreateOptions from '@/api/server/getServerCreateOptions.ts';
 import { AdPageSlot } from '@/elements/ads/AdPlacements.tsx';
@@ -119,29 +119,39 @@ function isAmount(value: Amount): value is number {
   return typeof value === 'number' && Number.isInteger(value) && value >= 1;
 }
 
-/** Free or Paid (dedicated), first on the page while Paid is on sale; Paid is `?paid=1` (docs/features/dedicated.md). */
-function KindPicker({ paid, onPick }: { paid: boolean; onPick: (paid: boolean) => void }) {
+type ServerKind = 'always-online' | 'on-demand' | 'paid';
+
+/** Always Online (Core & Edge), On Demand (Atlas), or Paid (dedicated). */
+function KindPicker({ kind, onPick }: { kind: ServerKind; onPick: (next: ServerKind) => void }) {
   const { t } = useTranslations();
   const offer = usePaidOffer();
-
-  if (!offer.offered) {
-    return null;
-  }
 
   return (
     <TitleCard title={t(`${page}.kind.title`, {})}>
       <div className='theme-choice-grid theme-choice-grid-3'>
-        <Choice radio selected={!paid} onSelect={() => onPick(false)}>
-          <span className='theme-choice-title'>{t(`${page}.kind.free`, {})}</span>
-          <span className='theme-choice-text'>{t(`${page}.kind.freeText`, {})}</span>
+        <Choice radio selected={kind === 'always-online'} onSelect={() => onPick('always-online')}>
+          <span className='theme-choice-title'>Always Online</span>
+          <span className='theme-choice-text'>
+            24/7 Core and auto-scaling Edge locations with full TCP/UDP support.
+          </span>
         </Choice>
-        <Choice radio selected={paid} onSelect={() => onPick(true)}>
-          <span className='theme-choice-title'>{t(`${page}.kind.paid`, { name: offer.name })}</span>
-          <span className='theme-choice-text'>{t('pages.account.dedicated.upsell.card', {})}</span>
-          {offer.from && (
-            <span className='theme-choice-meta'>{t('pages.account.dedicated.upsell.from', { price: offer.from })}</span>
-          )}
+        <Choice radio selected={kind === 'on-demand'} onSelect={() => onPick('on-demand')}>
+          <span className='theme-choice-title'>On Demand</span>
+          <span className='theme-choice-text'>
+            Atlas — best performance, not 24/7. TCP only (3 ports), no Bedrock or Geyser, free first subdomain.
+          </span>
         </Choice>
+        {offer.offered && (
+          <Choice radio selected={kind === 'paid'} onSelect={() => onPick('paid')}>
+            <span className='theme-choice-title'>{t(`${page}.kind.paid`, { name: offer.name })}</span>
+            <span className='theme-choice-text'>{t('pages.account.dedicated.upsell.card', {})}</span>
+            {offer.from && (
+              <span className='theme-choice-meta'>
+                {t('pages.account.dedicated.upsell.from', { price: offer.from })}
+              </span>
+            )}
+          </Choice>
+        )}
       </div>
     </TitleCard>
   );
@@ -261,7 +271,15 @@ function DiscordGateNotice({ gate, kindPicker }: { gate: DiscordGate; kindPicker
   );
 }
 
-function CreateServerForm({ options, kindPicker }: { options: Options; kindPicker: ReactNode }) {
+function CreateServerForm({
+  options,
+  kind,
+  kindPicker,
+}: {
+  options: Options;
+  kind: 'always-online' | 'on-demand';
+  kindPicker: ReactNode;
+}) {
   const { t } = useTranslations();
   const { addToast } = useToast();
   const navigate = useNavigate();
@@ -294,6 +312,41 @@ function CreateServerForm({ options, kindPicker }: { options: Options; kindPicke
   const [variant, setVariant] = useState<string | null>(null);
   const [eula, setEula] = useState(true);
   const [loading, setLoading] = useState(false);
+  const [platformTab, setPlatformTab] = useState<string | null>('all');
+  const [subdomain, setSubdomain] = useState('');
+  const [subdomainDomainUuid, setSubdomainDomainUuid] = useState<string | null>(options.atlasDomains[0]?.uuid ?? null);
+  const [pendingEdge, setPendingEdge] = useState<{
+    pendingUuid: string;
+    message: string;
+    error: string | null;
+  } | null>(null);
+
+  useEffect(() => {
+    if (!pendingEdge || pendingEdge.error) return;
+    const timer = window.setInterval(async () => {
+      try {
+        const status = await getPendingEdgeCreate(pendingEdge.pendingUuid);
+        if (status.state === 'ready' && status.serverUuid) {
+          window.clearInterval(timer);
+          queryClient.invalidateQueries({ queryKey: queryKeys.user.servers.all() });
+          navigate(`/server/${status.serverUuid}`);
+        } else if (status.state === 'failed') {
+          window.clearInterval(timer);
+          setPendingEdge((prev) =>
+            prev
+              ? { ...prev, message: status.message, error: status.error ?? 'Failed to prepare Edge capacity.' }
+              : null,
+          );
+          setLoading(false);
+        } else {
+          setPendingEdge((prev) => (prev ? { ...prev, message: status.message } : null));
+        }
+      } catch {
+        // retry on next interval
+      }
+    }, 3000);
+    return () => window.clearInterval(timer);
+  }, [pendingEdge, navigate, queryClient]);
 
   const { cpu, memory, disk } = amounts;
   const game = options.games.find((option) => option.eggUuid === eggUuid) ?? null;
@@ -316,7 +369,10 @@ function CreateServerForm({ options, kindPicker }: { options: Options; kindPicke
     enabled: !!size,
     placeholderData: keepPreviousData,
   });
-  const locations = (size && sizedOptions.data?.locations) || options.locations;
+  const allLocations = (size && sizedOptions.data?.locations) || options.locations;
+  const locations = allLocations.filter((option) =>
+    kind === 'on-demand' ? option.platform === 'atlas' : option.platform !== 'atlas',
+  );
   const location = locations.find((option) => option.uuid === locationUuid) ?? null;
 
   // the visitor's own ping per location (lib/locationPing.ts); until they pick one themselves, the
@@ -425,11 +481,21 @@ function CreateServerForm({ options, kindPicker }: { options: Options; kindPicke
       disk,
       variant: chosenVariant,
       eula: game.eula && eula,
+      subdomain: location.platform === 'atlas' ? subdomain.trim().toLowerCase() : null,
+      subdomainDomainUuid: location.platform === 'atlas' ? subdomainDomainUuid : null,
     })
-      .then((server) => {
+      .then((result) => {
+        if (result.kind === 'pending') {
+          setPendingEdge({
+            pendingUuid: result.pendingUuid,
+            message: 'Preparing your Edge server…',
+            error: null,
+          });
+          return;
+        }
         queryClient.invalidateQueries({ queryKey: queryKeys.user.servers.all() });
         // a server that waits for its setup opens on it (docs/features/minecraft.md#setup)
-        navigate(`/server/${server.uuidShort}${game.setup ? SETUP_PATH : ''}`);
+        navigate(`/server/${result.server.uuidShort}${game.setup ? SETUP_PATH : ''}`);
       })
       .catch((error) => {
         // the API's reasons are lower case without a full stop; the notification shows a sentence
@@ -480,6 +546,39 @@ function CreateServerForm({ options, kindPicker }: { options: Options; kindPicke
       onChange={(value) => setAmount(resource, value)}
     />
   );
+
+  if (pendingEdge) {
+    return (
+      <AccountContentContainer
+        title='Preparing your Edge server'
+        subtitle='Setting up dedicated capacity in your selected location.'
+      >
+        <TitleCard title='Edge provisioning in progress'>
+          <div className='flex flex-col items-center gap-4 py-8 text-center'>
+            {!pendingEdge.error && <Loader size='lg' />}
+            <Text size='md' fw={600}>
+              {pendingEdge.message}
+            </Text>
+            {pendingEdge.error ? (
+              <>
+                <Text size='sm' c='red'>
+                  {pendingEdge.error}
+                </Text>
+                <Button color='blue' onClick={() => setPendingEdge(null)}>
+                  Back to Create Server
+                </Button>
+              </>
+            ) : (
+              <Text size='sm' c='dimmed'>
+                This only happens when a fresh Edge location starts up for the first time. You will be taken to your
+                server automatically once it is ready.
+              </Text>
+            )}
+          </div>
+        </TitleCard>
+      </AccountContentContainer>
+    );
+  }
 
   return (
     <AccountContentContainer title={t(`${page}.title`, {})} subtitle={t(`${page}.subtitle`, {})}>
@@ -551,16 +650,33 @@ function CreateServerForm({ options, kindPicker }: { options: Options; kindPicke
         )}
 
         <TitleCard title={t(`${page}.location`, {})}>
+          {kind === 'always-online' && (
+            <Tabs value={platformTab} onChange={setPlatformTab} className='mb-4'>
+              <Tabs.List>
+                <Tabs.Tab value='all'>All Always Online</Tabs.Tab>
+                <Tabs.Tab value='core'>Core</Tabs.Tab>
+                <Tabs.Tab value='edge'>Edge</Tabs.Tab>
+              </Tabs.List>
+            </Tabs>
+          )}
+
           {locations.length === 0 ? (
             <Text size='sm' c='dimmed'>
-              {t(`${page}.noLocations`, {})}
+              {kind === 'on-demand'
+                ? 'No On Demand (Atlas) locations are currently available.'
+                : t(`${page}.noLocations`, {})}
             </Text>
           ) : (
             <div className='theme-choice-grid theme-choice-grid-3'>
-              {sortByPing(locations, pings, (option) => option.available).map((option) => {
-                // a location that cannot take the server (full, no room) is dimmed and cannot be
-                // picked; a locked one shows how to open it
-                const disabled = !option.available;
+              {sortByPing(
+                locations.filter((option) =>
+                  kind === 'on-demand' || platformTab === 'all' ? true : option.platform === platformTab,
+                ),
+                pings,
+                (option) => option.available,
+              ).map((option) => {
+                const udpBlocked = option.platform === 'atlas' && !!game?.supportsUdp;
+                const disabled = !option.available || udpBlocked;
 
                 return (
                   <Choice
@@ -582,8 +698,28 @@ function CreateServerForm({ options, kindPicker }: { options: Options; kindPicke
                       ) : undefined
                     }
                   >
-                    <span className='theme-choice-title'>{option.name}</span>
-                    {!option.available && (
+                    <span className='theme-choice-title flex items-center gap-2'>
+                      {option.name}
+                      <Badge
+                        size='xs'
+                        variant='light'
+                        color={option.platform === 'atlas' ? 'violet' : option.platform === 'edge' ? 'cyan' : 'gray'}
+                      >
+                        {option.platform === 'atlas' ? 'Atlas' : option.platform === 'edge' ? 'Edge' : 'Core'}
+                      </Badge>
+                    </span>
+                    {option.platform === 'atlas' && (
+                      <span className='theme-choice-text'>
+                        Best performance, not 24/7 · TCP only (3 ports) · Subdomain required
+                      </span>
+                    )}
+                    {udpBlocked && (
+                      <span className='theme-choice-text'>This game requires UDP — pick Core or Edge instead.</span>
+                    )}
+                    {!udpBlocked && option.platform === 'edge' && option.onDemand && (
+                      <span className='theme-choice-text'>On-demand capacity (auto-scales)</span>
+                    )}
+                    {!udpBlocked && !option.available && (
                       <span className='theme-choice-text'>
                         {option.full ? t(`${page}.full`, {}) : t(`${page}.noCapacity`, {})}
                       </span>
@@ -595,6 +731,32 @@ function CreateServerForm({ options, kindPicker }: { options: Options; kindPicke
             </div>
           )}
         </TitleCard>
+
+        {location?.platform === 'atlas' && (
+          <TitleCard
+            title='Atlas Subdomain (Free)'
+            description='Atlas servers require a subdomain so players stay connected across sessions. Your first subdomain on Atlas is free — no Bedrock or Geyser (UDP unsupported), up to 3 TCP ports.'
+          >
+            <div className='grid grid-cols-1 gap-4 sm:grid-cols-2'>
+              <TextInput
+                label='Subdomain name'
+                placeholder='my-server'
+                required
+                value={subdomain}
+                onChange={(e) => setSubdomain(e.currentTarget.value.toLowerCase().replace(/[^a-z0-9-]/g, ''))}
+                maxLength={63}
+              />
+              <Select
+                label='Domain'
+                required
+                value={subdomainDomainUuid}
+                onChange={setSubdomainDomainUuid}
+                data={options.atlasDomains.map((d) => ({ value: d.uuid, label: d.name }))}
+                placeholder='Select a domain'
+              />
+            </div>
+          </TitleCard>
+        )}
 
         <TitleCard title={t(`${page}.resources`, {})} description={t(`${page}.resourcesDescription`, {})}>
           <div className='flex flex-col gap-6'>
@@ -685,9 +847,22 @@ export default function CreateServer() {
   const { t } = useTranslations();
   const offer = usePaidOffer();
   const [params, setParams] = useSearchParams();
-  const paid = offer.offered && params.get('paid') === '1';
-  const pick = (next: boolean) => setParams(next ? { paid: '1' } : {}, { replace: true });
-  const kindPicker = <KindPicker paid={paid} onPick={pick} />;
+  const kind: ServerKind =
+    offer.offered && params.get('paid') === '1'
+      ? 'paid'
+      : params.get('kind') === 'on-demand'
+        ? 'on-demand'
+        : 'always-online';
+  const pick = (next: ServerKind) => {
+    if (next === 'paid') {
+      setParams({ paid: '1' }, { replace: true });
+    } else if (next === 'on-demand') {
+      setParams({ kind: 'on-demand' }, { replace: true });
+    } else {
+      setParams({}, { replace: true });
+    }
+  };
+  const kindPicker = <KindPicker kind={kind} onPick={pick} />;
 
   const resource = useResource({
     queryKey: queryKeys.user.servers.createOptions(),
@@ -710,11 +885,11 @@ export default function CreateServer() {
           ? t(`${page}.nothingOffered`, {})
           : null;
 
-  if (paid) {
+  if (kind === 'paid') {
     return <PaidCreate kindPicker={kindPicker} />;
   }
   if (options && !blocked && !standing && !discordGate) {
-    return <CreateServerForm options={options} kindPicker={kindPicker} />;
+    return <CreateServerForm options={options} kind={kind} kindPicker={kindPicker} />;
   }
 
   return (

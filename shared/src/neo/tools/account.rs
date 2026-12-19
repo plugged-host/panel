@@ -465,6 +465,8 @@ impl Tool for CreateServerTool {
                 size: None,
                 variant: (!variant.is_empty()).then(|| variant.into()),
                 eula: support::boolean(arguments, "accept_eula", false),
+                subdomain: None,
+                subdomain_domain_uuid: None,
             },
         )
         .await
@@ -561,6 +563,7 @@ fn create_refusal(err: &CreateError, names: &Names) -> String {
         CreateError::NoNode(reason) => format!(
             "No node in that location can take the server right now ({reason}); try another location."
         ),
+        CreateError::AtlasRule(reason) => reason.clone(),
         CreateError::Other(_) => "The server could not be created right now.".into(),
     }
 }

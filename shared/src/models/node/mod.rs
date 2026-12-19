@@ -134,6 +134,13 @@ pub struct Node {
     pub deployment_paused: bool,
     /// Why the panel paused it (`memory`, `cpu`, `unreachable`); `None` when an admin did.
     pub deployment_paused_reason: Option<compact_str::CompactString>,
+    // plugged.host: Core, Edge, or Atlas + DSS lifecycle fields
+    pub platform: crate::platform::Platform,
+    pub provider_ref: Option<serde_json::Value>,
+    pub provision_state: Option<compact_str::CompactString>,
+    pub provision_error: Option<compact_str::CompactString>,
+    pub pause_percent_override: Option<i32>,
+    pub empty_since: Option<chrono::NaiveDateTime>,
 
     pub created: chrono::NaiveDateTime,
 
@@ -224,6 +231,30 @@ impl BaseModel for Node {
                 compact_str::format_compact!("{prefix}deployment_paused_reason"),
             ),
             (
+                "nodes.platform",
+                compact_str::format_compact!("{prefix}platform"),
+            ),
+            (
+                "nodes.provider_ref",
+                compact_str::format_compact!("{prefix}provider_ref"),
+            ),
+            (
+                "nodes.provision_state",
+                compact_str::format_compact!("{prefix}provision_state"),
+            ),
+            (
+                "nodes.provision_error",
+                compact_str::format_compact!("{prefix}provision_error"),
+            ),
+            (
+                "nodes.pause_percent_override",
+                compact_str::format_compact!("{prefix}pause_percent_override"),
+            ),
+            (
+                "nodes.empty_since",
+                compact_str::format_compact!("{prefix}empty_since"),
+            ),
+            (
                 "nodes.created",
                 compact_str::format_compact!("{prefix}created"),
             ),
@@ -285,6 +316,22 @@ impl BaseModel for Node {
             deployment_paused_reason: row.try_get(
                 compact_str::format_compact!("{prefix}deployment_paused_reason").as_str(),
             )?,
+            platform: crate::platform::Platform::parse(
+                row.try_get::<String, _>(
+                    compact_str::format_compact!("{prefix}platform").as_str(),
+                )?
+                .as_str(),
+            ),
+            provider_ref: row
+                .try_get(compact_str::format_compact!("{prefix}provider_ref").as_str())?,
+            provision_state: row
+                .try_get(compact_str::format_compact!("{prefix}provision_state").as_str())?,
+            provision_error: row
+                .try_get(compact_str::format_compact!("{prefix}provision_error").as_str())?,
+            pause_percent_override: row
+                .try_get(compact_str::format_compact!("{prefix}pause_percent_override").as_str())?,
+            empty_since: row
+                .try_get(compact_str::format_compact!("{prefix}empty_since").as_str())?,
             created: row.try_get(compact_str::format_compact!("{prefix}created").as_str())?,
             extension_data: Self::map_extensions(prefix, row)?,
         })
@@ -452,6 +499,8 @@ impl Node {
             AND nodes.deployment_enabled
             AND NOT nodes.maintenance_enabled
             AND NOT nodes.deployment_paused
+            AND (nodes.provision_state IS NULL OR nodes.provision_state = 'ready')
+            AND nodes.role != 'atlas'
             AND (
                 $4 OR (
                     (nodes.memory = 0 OR COALESCE(u.used_memory, 0) + $2 <= nodes.memory)
@@ -1300,6 +1349,12 @@ impl IntoAdminApiObject for Node {
                 memory_type: self.memory_type,             // plugged.host
                 deployment_paused: self.deployment_paused, // plugged.host
                 deployment_paused_reason: self.deployment_paused_reason, // plugged.host
+                platform: self.platform,
+                provider_ref: self.provider_ref,
+                provision_state: self.provision_state,
+                provision_error: self.provision_error,
+                pause_percent_override: self.pause_percent_override,
+                empty_since: self.empty_since.map(|dt| dt.and_utc()),
                 created: self.created.and_utc(),
             },
             api_object,
@@ -1954,6 +2009,12 @@ pub struct AdminApiNode {
     pub deployment_paused: bool,
     /// Why the panel paused it (`memory`, `cpu`, `unreachable`); `None` when an admin did.
     pub deployment_paused_reason: Option<compact_str::CompactString>,
+    pub platform: crate::platform::Platform,
+    pub provider_ref: Option<serde_json::Value>,
+    pub provision_state: Option<compact_str::CompactString>,
+    pub provision_error: Option<compact_str::CompactString>,
+    pub pause_percent_override: Option<i32>,
+    pub empty_since: Option<chrono::DateTime<chrono::Utc>>,
 
     pub created: chrono::DateTime<chrono::Utc>,
 }

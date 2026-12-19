@@ -63,6 +63,8 @@ pub struct ApiGame {
     /// The server's setup asks for its software (Minecraft's, docs/features/minecraft.md#setup),
     /// so the create page does not; the first variant is used until then.
     pub setup: bool,
+    /// plugged.host: whether this game can run on Atlas (TCP-only; UDP games are Core/Edge only).
+    pub supports_udp: bool,
     pub variants: Vec<ApiGameVariant>,
 }
 
@@ -73,6 +75,12 @@ pub struct ApiCreateLocation {
     pub description: Option<compact_str::CompactString>,
     pub flag: Option<compact_str::CompactString>,
     pub tier: Option<compact_str::CompactString>,
+    /// plugged.host: Core, Edge, or Atlas marketing tier.
+    pub platform: crate::platform::Platform,
+    /// plugged.host: platform capabilities (UDP, max ports, subdomain required, always-on, free 1st subdomain).
+    pub capabilities: crate::platform::PlatformCapabilities,
+    /// plugged.host: true when creating on this location may auto-provision a fresh Edge node.
+    pub on_demand: bool,
     /// The player may use the location's tier.
     pub unlocked: bool,
     /// A node there takes new servers now; asked with a size, one with room for it.
@@ -115,6 +123,14 @@ pub struct ApiCreateOptions {
     /// The central service's Discord gate when it keeps the player from creating a free server
     /// (docs/features/anti-alt.md); asked without a size only, `None` without noprofit.space.
     pub discord_gate: Option<crate::anti_alt::DiscordGate>,
+    /// plugged.host: domains players may pick for the mandatory free first subdomain on Atlas.
+    pub atlas_domains: Vec<ApiAtlasDomain>,
+}
+
+#[derive(ToSchema, Serialize)]
+pub struct ApiAtlasDomain {
+    pub uuid: uuid::Uuid,
+    pub name: compact_str::CompactString,
 }
 
 /// What a player picked on the create page.
@@ -128,6 +144,86 @@ pub struct CreateRequest {
     pub size: Option<Resources>,
     pub variant: Option<compact_str::CompactString>,
     pub eula: bool,
+    /// plugged.host: required on Atlas (first subdomain on Atlas is free).
+    pub subdomain: Option<compact_str::CompactString>,
+    pub subdomain_domain_uuid: Option<uuid::Uuid>,
+}
+
+impl CreateRequest {
+    pub fn to_json(&self) -> serde_json::Value {
+        serde_json::json!({
+            "name": self.name,
+            "egg_uuid": self.egg_uuid,
+            "location_uuid": self.location_uuid,
+            "plan_uuid": self.plan_uuid,
+            "cpu": self.size.map(|s| s.cpu),
+            "memory": self.size.map(|s| s.memory),
+            "disk": self.size.map(|s| s.disk),
+            "variant": self.variant,
+            "eula": self.eula,
+            "subdomain": self.subdomain,
+            "subdomain_domain_uuid": self.subdomain_domain_uuid,
+        })
+    }
+
+    pub fn from_json(value: &serde_json::Value) -> Result<Self, anyhow::Error> {
+        let size = match (
+            value.get("cpu").and_then(|v| v.as_i64()),
+            value.get("memory").and_then(|v| v.as_i64()),
+            value.get("disk").and_then(|v| v.as_i64()),
+        ) {
+            (Some(cpu), Some(memory), Some(disk)) => Some(Resources::new(cpu, memory, disk)),
+            _ => None,
+        };
+        Ok(Self {
+            name: value
+                .get("name")
+                .and_then(|v| v.as_str())
+                .ok_or_else(|| anyhow::anyhow!("missing server name"))?
+                .into(),
+            egg_uuid: uuid::Uuid::parse_str(
+                value
+                    .get("egg_uuid")
+                    .and_then(|v| v.as_str())
+                    .ok_or_else(|| anyhow::anyhow!("missing egg_uuid"))?,
+            )?,
+            location_uuid: uuid::Uuid::parse_str(
+                value
+                    .get("location_uuid")
+                    .and_then(|v| v.as_str())
+                    .ok_or_else(|| anyhow::anyhow!("missing location_uuid"))?,
+            )?,
+            plan_uuid: value
+                .get("plan_uuid")
+                .and_then(|v| v.as_str())
+                .and_then(|s| uuid::Uuid::parse_str(s).ok()),
+            size,
+            variant: value
+                .get("variant")
+                .and_then(|v| v.as_str())
+                .map(Into::into),
+            eula: value.get("eula").and_then(|v| v.as_bool()).unwrap_or(false),
+            subdomain: value
+                .get("subdomain")
+                .and_then(|v| v.as_str())
+                .map(Into::into),
+            subdomain_domain_uuid: value
+                .get("subdomain_domain_uuid")
+                .and_then(|v| v.as_str())
+                .and_then(|s| uuid::Uuid::parse_str(s).ok()),
+        })
+    }
+}
+
+/// Result of a player create request: immediate server, or `Pending` when a cold Edge location
+/// is provisioning a fresh node (client receives `202 Accepted` and polls progress).
+pub enum CreateOutcome {
+    Created(Server),
+    Pending {
+        pending_uuid: uuid::Uuid,
+        job_uuid: uuid::Uuid,
+        step: compact_str::CompactString,
+    },
 }
 
 #[derive(Debug)]
@@ -151,6 +247,8 @@ pub enum CreateError {
     Allowance(Refusal),
     /// No node can take it; the reason is the deployment blocker's or the allocation error.
     NoNode(String),
+    /// plugged.host: Atlas validation error (UDP unsupported, subdomain missing/invalid, etc.).
+    AtlasRule(String),
     Other(anyhow::Error),
 }
 
@@ -172,6 +270,7 @@ impl CreateError {
             Self::DiscordGate(gate) => gate.refusal(),
             Self::Allowance(refusal) => refusal.message().into(),
             Self::NoNode(reason) => format!("no node can take the server right now: {reason}"),
+            Self::AtlasRule(reason) => reason.clone(),
             Self::Other(err) => format!("{err:#}"),
         }
     }
@@ -200,6 +299,12 @@ impl From<anyhow::Error> for CreateError {
 
 impl From<crate::database::DatabaseError> for CreateError {
     fn from(err: crate::database::DatabaseError) -> Self {
+        Self::Other(err.into())
+    }
+}
+
+impl From<sqlx::Error> for CreateError {
+    fn from(err: sqlx::Error) -> Self {
         Self::Other(err.into())
     }
 }
@@ -258,6 +363,7 @@ pub async fn options(
             icon: game.icon.clone(),
             eula: egg.features.iter().any(|feature| feature == EULA_FEATURE),
             setup: crate::minecraft::is_minecraft(&egg),
+            supports_udp: crate::atlas::egg_requires_udp(&egg),
             variants: game
                 .variants
                 .iter()
@@ -303,6 +409,8 @@ pub async fn options(
         })
         .collect();
 
+    let atlas_domains = atlas_domains(state).await.unwrap_or_default();
+
     Ok(ApiCreateOptions {
         enabled,
         allowance,
@@ -312,7 +420,37 @@ pub async fn options(
         dedicated_offered: crate::dedicated::offered(state).await,
         standing,
         discord_gate,
+        atlas_domains,
     })
+}
+
+async fn atlas_domains(state: &crate::State) -> Result<Vec<ApiAtlasDomain>, anyhow::Error> {
+    let allowed = state
+        .settings
+        .get_as(|s| s.atlas.subdomain_domain_uuids.clone())
+        .await?;
+    let rows = if allowed.is_empty() {
+        sqlx::query("SELECT uuid, name FROM domains WHERE zone_id IS NOT NULL ORDER BY name")
+            .fetch_all(state.database.read())
+            .await?
+    } else {
+        sqlx::query(
+            "SELECT uuid, name FROM domains WHERE zone_id IS NOT NULL AND uuid = ANY($1) ORDER BY name",
+        )
+        .bind(&allowed)
+        .fetch_all(state.database.read())
+        .await?
+    };
+
+    Ok(rows
+        .into_iter()
+        .filter_map(|r| {
+            Some(ApiAtlasDomain {
+                uuid: r.try_get("uuid").ok()?,
+                name: r.try_get::<String, _>("name").ok()?.into(),
+            })
+        })
+        .collect())
 }
 
 /// How many servers each egg runs.
@@ -361,13 +499,16 @@ pub async fn locations_for(
             GROUP BY node_uuid
         )
         SELECT locations.uuid, locations.name, locations.description, locations.flag, locations.tier,
+            locations.platform,
             COUNT(nodes.uuid) FILTER (
                 WHERE nodes.deployment_enabled AND NOT nodes.maintenance_enabled
                 AND NOT nodes.deployment_paused AND nodes.role = 'game'
+                AND (nodes.provision_state IS NULL OR nodes.provision_state = 'ready')
             ) AS open_nodes,
             COUNT(nodes.uuid) FILTER (
                 WHERE nodes.deployment_enabled AND NOT nodes.maintenance_enabled
                 AND NOT nodes.deployment_paused AND nodes.role = 'game'
+                AND (nodes.provision_state IS NULL OR nodes.provision_state = 'ready')
                 AND (nodes.memory = 0 OR COALESCE(u.used_memory, 0) + $2 <= nodes.memory)
                 AND (nodes.disk = 0 OR COALESCE(u.used_disk, 0) + $3 <= nodes.disk)
             ) AS roomy_nodes,
@@ -381,10 +522,13 @@ pub async fn locations_for(
         LEFT JOIN nodes ON nodes.location_uuid = locations.uuid
         LEFT JOIN server_usage u ON u.node_uuid = nodes.uuid
         LEFT JOIN node_telemetry telemetry ON telemetry.node_uuid = nodes.uuid
-        WHERE locations.public
+        WHERE locations.public AND locations.enabled
         GROUP BY locations.uuid
-        HAVING COUNT(nodes.uuid) FILTER (WHERE nodes.role = 'game') > 0
-        ORDER BY locations.sort, locations.name
+        HAVING locations.platform IN ('edge', 'atlas')
+            OR COUNT(nodes.uuid) FILTER (WHERE nodes.role = 'game') > 0
+        ORDER BY
+            CASE locations.platform WHEN 'core' THEN 0 WHEN 'edge' THEN 1 ELSE 2 END,
+            locations.sort, locations.name
         "#,
     )
     .bind(SUSPENSION_PENALTY)
@@ -393,12 +537,42 @@ pub async fn locations_for(
     .fetch_all(state.database.read())
     .await?;
 
+    let (edge_active, atlas_active) = state
+        .settings
+        .get_as(|s| (s.edge.active(), s.atlas.active()))
+        .await?;
+
     let mut locations = Vec::with_capacity(rows.len());
     for row in rows {
         let tier: Option<compact_str::CompactString> = row
             .try_get::<Option<String>, _>("tier")?
             .filter(|tier| !tier.is_empty())
             .map(Into::into);
+        let platform =
+            crate::platform::Platform::parse(row.try_get::<String, _>("platform")?.as_str());
+        let open_nodes: i64 = row.try_get("open_nodes")?;
+        let roomy_nodes: i64 = row.try_get("roomy_nodes")?;
+        let on_demand = platform == crate::platform::Platform::Edge
+            && edge_active
+            && (if size.is_some() {
+                roomy_nodes
+            } else {
+                open_nodes
+            }) == 0;
+        let available = match platform {
+            crate::platform::Platform::Edge => {
+                edge_active || availability(open_nodes, roomy_nodes, size.is_some())
+            }
+            crate::platform::Platform::Atlas => atlas_active,
+            crate::platform::Platform::Core => {
+                availability(open_nodes, roomy_nodes, size.is_some())
+            }
+        };
+        let full = match platform {
+            crate::platform::Platform::Edge => !edge_active && open_nodes == 0,
+            crate::platform::Platform::Atlas => !atlas_active,
+            crate::platform::Platform::Core => open_nodes == 0,
+        };
 
         locations.push(ApiCreateLocation {
             uuid: row.try_get("uuid")?,
@@ -409,12 +583,11 @@ pub async fn locations_for(
             flag: row.try_get::<Option<String>, _>("flag")?.map(Into::into),
             unlocked: tier_unlocked(state, user, tier.as_deref()).await?,
             tier,
-            available: availability(
-                row.try_get("open_nodes")?,
-                row.try_get("roomy_nodes")?,
-                size.is_some(),
-            ),
-            full: row.try_get::<i64, _>("open_nodes")? == 0,
+            platform,
+            capabilities: platform.capabilities(),
+            on_demand,
+            available,
+            full,
             latency: row.try_get("latency")?,
             probes: probes(row.try_get("probes")?),
         });
@@ -503,6 +676,82 @@ fn pick_named(
         Some(wanted) => Some(named.get(wanted).unwrap_or(wanted).clone()),
         None => named.values().next().cloned(),
     }
+}
+
+/// Creates the server a player picked, or returns `CreateOutcome::Pending` when a cold Edge
+/// location needs a fresh node provisioned first.
+pub async fn create_or_queue(
+    state: &crate::State,
+    user: &User,
+    request: CreateRequest,
+) -> Result<CreateOutcome, CreateError> {
+    let location = Location::by_uuid_optional(&state.database, request.location_uuid)
+        .await?
+        .filter(|l| l.public && l.enabled)
+        .ok_or(CreateError::UnknownLocation)?;
+
+    if location.platform == crate::platform::Platform::Edge {
+        // Check if any ready Edge node currently has room before spinning up a new one
+        let has_ready: i64 = sqlx::query_scalar(
+            r#"
+            SELECT COUNT(*) FROM nodes
+            WHERE location_uuid = $1
+              AND platform = 'edge'
+              AND role = 'game'
+              AND deployment_enabled
+              AND NOT maintenance_enabled
+              AND NOT deployment_paused
+              AND COALESCE(provision_state, 'ready') = 'ready'
+            "#,
+        )
+        .bind(location.uuid)
+        .fetch_one(state.database.read())
+        .await?;
+
+        if has_ready == 0 {
+            if user.suspended || user.frozen {
+                return Err(CreateError::AccountBlocked);
+            }
+            if valid_name(&request.name).is_none() {
+                return Err(CreateError::InvalidName);
+            }
+            let job = crate::edge::enqueue_node_provision(state, location.uuid, Some(user.uuid))
+                .await
+                .map_err(|err| CreateError::NoNode(err.to_string()))?;
+            let pending_uuid: uuid::Uuid = sqlx::query_scalar(
+                r#"
+                INSERT INTO pending_edge_creates (user_uuid, location_uuid, job_uuid, payload, state)
+                VALUES ($1, $2, $3, $4, 'waiting')
+                RETURNING uuid
+                "#,
+            )
+            .bind(user.uuid)
+            .bind(location.uuid)
+            .bind(job.uuid)
+            .bind(request.to_json())
+            .fetch_one(state.database.write())
+            .await?;
+
+            return Ok(CreateOutcome::Pending {
+                pending_uuid,
+                job_uuid: job.uuid,
+                step: job.step.into(),
+            });
+        }
+    }
+
+    Ok(CreateOutcome::Created(create(state, user, request).await?))
+}
+
+/// Fulfills a queued Edge create after its node has become ready.
+pub async fn create_inner_ready(
+    state: &crate::State,
+    user: &User,
+    request: CreateRequest,
+) -> Result<Server, anyhow::Error> {
+    create(state, user, request)
+        .await
+        .map_err(|err| anyhow::anyhow!("{}", err.message()))
 }
 
 /// Creates the server a player picked.
@@ -602,8 +851,39 @@ async fn create_locked(
 
     let location = Location::by_uuid_optional(&state.database, request.location_uuid)
         .await?
-        .filter(|location| location.public)
+        .filter(|location| location.public && location.enabled)
         .ok_or(CreateError::UnknownLocation)?;
+    // plugged.host: Atlas enforces TCP-only (no UDP / Bedrock / Geyser) and mandatory subdomain
+    if location.platform == crate::platform::Platform::Atlas {
+        if crate::atlas::egg_requires_udp(&egg) {
+            return Err(CreateError::AtlasRule(
+                "This game requires UDP, which is not supported on Atlas locations. Choose a Core or Edge location instead.".into(),
+            ));
+        }
+        let require_sub = state
+            .settings
+            .get_as(|s| s.atlas.require_subdomain)
+            .await
+            .unwrap_or(true);
+        if require_sub {
+            let sub = request
+                .subdomain
+                .as_deref()
+                .map(str::trim)
+                .map(str::to_ascii_lowercase)
+                .unwrap_or_default();
+            if !crate::subdomains::records::valid_name(&sub) {
+                return Err(CreateError::AtlasRule(
+                    "Atlas servers require a valid subdomain (2–63 lowercase letters, digits and hyphens).".into(),
+                ));
+            }
+            if request.subdomain_domain_uuid.is_none() {
+                return Err(CreateError::AtlasRule(
+                    "Choose a domain for your Atlas server's subdomain.".into(),
+                ));
+            }
+        }
+    }
     match dedicated {
         // a paid server goes to its locations, whatever their tier
         Some(spec) => {
@@ -761,7 +1041,11 @@ async fn create_locked(
         }
 
         let feature_limits: ApiServerFeatureLimits = serde_json::from_value(serde_json::json!({
-            "allocations": limit_allocations.max(1 + allocation_uuids.len() as i32),
+            "allocations": if location.platform == crate::platform::Platform::Atlas {
+                limit_allocations.clamp(1, crate::platform::ATLAS_MAX_PORTS)
+            } else {
+                limit_allocations.max(1 + allocation_uuids.len() as i32)
+            },
             "databases": limit_databases,
             "backups": limit_backups,
             "schedules": limit_schedules,
@@ -813,8 +1097,43 @@ async fn create_locked(
         }
     };
 
-    // plugged.host: docs/features/dedicated.md
+    // plugged.host: stamp platform tier on the server row and register Atlas volume + free 1st subdomain
     let mut server = server;
+    if location.platform != crate::platform::Platform::Core {
+        sqlx::query("UPDATE servers SET platform = $2 WHERE uuid = $1")
+            .bind(server.uuid)
+            .bind(location.platform.as_str())
+            .execute(state.database.write())
+            .await
+            .map_err(anyhow::Error::from)?;
+        server.platform = location.platform;
+    }
+    if location.platform == crate::platform::Platform::Atlas {
+        let region = location.provider_region.as_deref().unwrap_or("us-east");
+        crate::atlas::register_server(state, server.uuid, region).await?;
+        if let (Some(name), Some(domain_uuid)) = (
+            request
+                .subdomain
+                .as_deref()
+                .map(str::trim)
+                .filter(|s| !s.is_empty()),
+            request.subdomain_domain_uuid,
+        ) {
+            if let Err(err) = crate::subdomains::create(
+                state,
+                &server,
+                crate::subdomains::Create {
+                    name: name.to_ascii_lowercase(),
+                    domain_uuid: Some(domain_uuid),
+                },
+            )
+            .await
+            {
+                tracing::warn!(server = %server.uuid, "initial free Atlas subdomain failed: {}", err.message());
+            }
+        }
+    }
+    // plugged.host: docs/features/dedicated.md
     if let Some(spec) = dedicated {
         sqlx::query("UPDATE servers SET dedicated = TRUE, plan_uuid = $2 WHERE uuid = $1")
             .bind(server.uuid)
@@ -992,6 +1311,7 @@ mod tests {
             icon: None,
             eula: false,
             setup: false,
+            supports_udp: false,
             variants: vec![],
         };
         let mut games = vec![game(1), game(2), game(3), game(4)];

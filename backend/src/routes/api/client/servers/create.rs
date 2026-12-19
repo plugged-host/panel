@@ -104,15 +104,29 @@ pub mod post {
         #[garde(skip)]
         #[serde(default)]
         eula: bool,
+        /// plugged.host: mandatory first subdomain on Atlas (free of token deposit).
+        #[garde(inner(length(chars, min = 2, max = 63)))]
+        #[serde(default)]
+        subdomain: Option<compact_str::CompactString>,
+        #[garde(skip)]
+        #[serde(default)]
+        subdomain_domain_uuid: Option<uuid::Uuid>,
     }
 
     #[derive(ToSchema, Serialize)]
     struct Response {
-        server: shared::models::server::ApiServer,
+        server: Option<shared::models::server::ApiServer>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        pending_uuid: Option<uuid::Uuid>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        job_uuid: Option<uuid::Uuid>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        step: Option<compact_str::CompactString>,
     }
 
     #[utoipa::path(post, path = "/", responses(
         (status = OK, body = inline(Response)),
+        (status = ACCEPTED, body = inline(Response)),
         (status = BAD_REQUEST, body = ApiError),
         (status = FORBIDDEN, body = ApiError),
         (status = CONFLICT, body = ApiError),
@@ -133,7 +147,7 @@ pub mod post {
 
         permissions.has_user_permission("servers.deploy")?;
 
-        let server = match shared::server_creation::create(
+        let server = match shared::server_creation::create_or_queue(
             &state,
             &user,
             CreateRequest {
@@ -149,11 +163,27 @@ pub mod post {
                 },
                 variant: data.variant,
                 eula: data.eula,
+                subdomain: data.subdomain,
+                subdomain_domain_uuid: data.subdomain_domain_uuid,
             },
         )
         .await
         {
-            Ok(server) => server,
+            Ok(shared::server_creation::CreateOutcome::Created(server)) => server,
+            Ok(shared::server_creation::CreateOutcome::Pending {
+                pending_uuid,
+                job_uuid,
+                step,
+            }) => {
+                return ApiResponse::new_serialized(Response {
+                    server: None,
+                    pending_uuid: Some(pending_uuid),
+                    job_uuid: Some(job_uuid),
+                    step: Some(step),
+                })
+                .with_status(StatusCode::ACCEPTED)
+                .ok();
+            }
             Err(shared::server_creation::CreateError::Other(err)) => return Err(err.into()),
             Err(err) => {
                 return ApiResponse::error(err.message())
@@ -182,7 +212,10 @@ pub mod post {
             .await;
 
         ApiResponse::new_serialized(Response {
-            server: server.into_api_object(&state, &user).await?,
+            server: Some(server.into_api_object(&state, &user).await?),
+            pending_uuid: None,
+            job_uuid: None,
+            step: None,
         })
         .ok()
     }
@@ -358,6 +391,8 @@ mod dedicated {
                     size: None,
                     variant: data.variant,
                     eula: data.eula,
+                    subdomain: None,
+                    subdomain_domain_uuid: None,
                 },
                 size,
             )

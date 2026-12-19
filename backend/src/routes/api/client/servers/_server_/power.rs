@@ -68,6 +68,91 @@ mod post {
         }
 
         tokio::spawn(async move {
+            // plugged.host: Atlas servers run as isolated sandboxes backed by persistent Volumes
+            if server.platform == shared::platform::Platform::Atlas {
+                let atlas = state.settings.get_as(|s| s.atlas.clone()).await?;
+                let secret = atlas
+                    .gateway_shared_secret
+                    .as_deref()
+                    .filter(|s| !s.is_empty())
+                    .ok_or_else(|| anyhow::anyhow!("Atlas service is not configured"))?;
+                let gw = shared::atlas::AtlasGatewayClient::new(
+                    &state.client,
+                    &atlas.gateway_url,
+                    secret,
+                );
+                match data.action {
+                    wings_api::ServerPowerAction::Stop | wings_api::ServerPowerAction::Kill => {
+                        gw.stop_sandbox(server.uuid).await?;
+                        sqlx::query(
+                            "UPDATE atlas_sandboxes SET state = 'stopped', sandbox_id = NULL, tunnel_endpoints = '[]'::jsonb, updated = NOW() WHERE server_uuid = $1",
+                        )
+                        .bind(server.uuid)
+                        .execute(state.database.write())
+                        .await?;
+                    }
+                    wings_api::ServerPowerAction::Start | wings_api::ServerPowerAction::Restart => {
+                        let sandbox = shared::atlas::get_sandbox(&state.database, server.uuid)
+                            .await?
+                            .ok_or_else(|| anyhow::anyhow!("Atlas server record missing"))?;
+                        let mut tcp_ports: Vec<i32> = sqlx::query_scalar(
+                            r#"
+                            SELECT na.port
+                            FROM server_allocations sa
+                            JOIN node_allocations na ON na.uuid = sa.allocation_uuid
+                            WHERE sa.server_uuid = $1
+                            ORDER BY (sa.uuid = $2) DESC, na.port ASC
+                            LIMIT $3
+                            "#,
+                        )
+                        .bind(server.uuid)
+                        .bind(server.allocation.as_ref().map(|a| a.uuid))
+                        .bind(atlas.max_ports as i64)
+                        .fetch_all(state.database.read())
+                        .await?;
+                        if tcp_ports.is_empty() {
+                            tcp_ports.push(25565);
+                        }
+                        let env = std::collections::BTreeMap::new();
+                        let started = gw
+                            .start_sandbox(&shared::atlas::client::StartSandboxRequest {
+                                server_uuid: server.uuid,
+                                region: &sandbox.region,
+                                volume_name: &sandbox.volume_name,
+                                image: &server.image,
+                                startup: &server.startup,
+                                cpu_millicores: (server.cpu.max(100) * 10),
+                                memory_mb: server.memory.max(256),
+                                tcp_ports: &tcp_ports,
+                                timeout_seconds: atlas.max_session_minutes * 60,
+                                env: &env,
+                            })
+                            .await?;
+                        shared::atlas::record_tunnels(
+                            &state,
+                            server.uuid,
+                            started.sandbox_id.as_deref(),
+                            started.expires_at,
+                            &started.tunnel_endpoints,
+                        )
+                        .await?;
+                    }
+                }
+
+                activity_logger
+                    .log(
+                        "server:power.action",
+                        serde_json::json!({ "action": data.action }),
+                    )
+                    .await;
+
+                return ApiResponse::new_serialized(Response {
+                    gate: None,
+                    url: None,
+                })
+                .ok();
+            }
+
             server
                 .node
                 .fetch_cached(&state.database)

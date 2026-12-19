@@ -329,6 +329,21 @@ pub async fn target(
     state: &crate::State,
     server: &Server,
 ) -> Result<Option<Target>, anyhow::Error> {
+    // plugged.host: Atlas servers point at their live TCP tunnel endpoint
+    if server.platform == crate::platform::Platform::Atlas {
+        if let Ok(Some(sandbox)) = crate::atlas::get_sandbox(&state.database, server.uuid).await
+            && let Some(primary) = sandbox.tunnel_endpoints.first()
+            && let Some(ip) = resolve(&primary.host).await
+        {
+            return Ok(Some(Target {
+                ip,
+                srv_target: Some(primary.host.clone()),
+                port: Some(primary.port),
+            }));
+        }
+        return Ok(None);
+    }
+
     let node = server.node.fetch_cached(&state.database).await?;
     let node_host = node
         .public_url
@@ -589,8 +604,18 @@ pub async fn overview(
         None
     };
 
+    let atlas_first_free = server.platform == crate::platform::Platform::Atlas
+        && subdomains.is_empty()
+        && state
+            .settings
+            .get_as(|s| s.atlas.first_subdomain_free)
+            .await
+            .unwrap_or(true);
+
     Ok(ApiOverview {
-        next_cost: if tokens_enabled {
+        next_cost: if atlas_first_free {
+            0
+        } else if tokens_enabled {
             subdomains_settings.cost(subdomains.len() as i64)
         } else {
             0
@@ -878,8 +903,18 @@ pub async fn create(
     }
 
     let fqdn = format!("{name}.{domain_name}");
-    // plugged.host: a short name takes at least its own deposit (docs/features/server-upgrades.md)
-    let cost = if context.tokens_enabled {
+    // plugged.host: ONLY Atlas grants the first subdomain free of token deposit (and exempt from
+    // short-name surcharges); 2nd+ Atlas subdomains and all Core/Edge subdomains keep normal tiers.
+    let atlas_first_free = server.platform == crate::platform::Platform::Atlas
+        && existing == 0
+        && state
+            .settings
+            .get_as(|s| s.atlas.first_subdomain_free)
+            .await
+            .unwrap_or(true);
+    let cost = if atlas_first_free {
+        0
+    } else if context.tokens_enabled {
         context
             .settings
             .cost(existing)
@@ -1048,13 +1083,28 @@ pub async fn update(
 }
 
 /// Deletes a subdomain: the row and the refund first, then its records. `None` when it was gone
-/// already.
+/// already. Refuses deleting the last subdomain of an Atlas server.
 pub async fn delete(
     state: &crate::State,
     subdomain: &Subdomain,
     service: Option<Service>,
 ) -> Result<Option<i32>, anyhow::Error> {
     let mut transaction = state.database.write().begin().await?;
+    let platform: String = sqlx::query_scalar("SELECT platform FROM servers WHERE uuid = $1")
+        .bind(subdomain.server_uuid)
+        .fetch_optional(&mut *transaction)
+        .await?
+        .unwrap_or_else(|| "core".into());
+    if crate::platform::Platform::parse(&platform) == crate::platform::Platform::Atlas {
+        let count: i64 =
+            sqlx::query_scalar("SELECT COUNT(*) FROM server_subdomains WHERE server_uuid = $1")
+                .bind(subdomain.server_uuid)
+                .fetch_one(&mut *transaction)
+                .await?;
+        if count <= 1 {
+            anyhow::bail!("Atlas servers require at least one subdomain");
+        }
+    }
     let refunded = remove_row(&mut transaction, subdomain).await?;
     transaction.commit().await?;
 
@@ -1071,6 +1121,59 @@ pub async fn delete(
     }
 
     Ok(refunded)
+}
+
+/// Points an Atlas server's records directly at its newly assigned TCP tunnel endpoint.
+pub async fn follow_atlas(state: &crate::State, server_uuid: uuid::Uuid, host: &str, port: i32) {
+    let res: Result<(), anyhow::Error> = async {
+        let subdomains = Subdomain::all_by_server_uuid(&state.database, server_uuid).await?;
+        if subdomains.is_empty() {
+            return Ok(());
+        }
+        let Some((token, app_name)) = token_and_name(state).await? else {
+            return Ok(());
+        };
+        let Some(server) = Server::by_uuid_optional(&state.database, server_uuid).await? else {
+            return Ok(());
+        };
+        let Some(service) = Service::of_egg(&server.egg) else {
+            return Ok(());
+        };
+        let Some(ip) = resolve(host).await else {
+            tracing::warn!(server = %server_uuid, host, "Atlas tunnel host did not resolve");
+            return Ok(());
+        };
+        let target = Target {
+            ip,
+            srv_target: Some(host.to_string()),
+            port: Some(port),
+        };
+        let cloudflare = Cloudflare::new(&state.client, &token);
+        for mut subdomain in subdomains {
+            if let Err(err) = write_records(
+                state,
+                &cloudflare,
+                &app_name,
+                &mut subdomain,
+                service,
+                &target,
+            )
+            .await
+            {
+                tracing::warn!(
+                    server = %server_uuid,
+                    subdomain = %subdomain.fqdn(),
+                    "failed to update Atlas subdomain: {}",
+                    err.message()
+                );
+            }
+        }
+        Ok(())
+    }
+    .await;
+    if let Err(err) = res {
+        tracing::warn!(server = %server_uuid, "failed to follow Atlas endpoint: {err:#}");
+    }
 }
 
 /// Points a server's records at where it is now, in the background: after a transfer, a

@@ -7,6 +7,7 @@ mod create; // plugged.host
 mod eggs;
 mod groups;
 mod nodes;
+mod pending; // plugged.host: cold Edge provisioning progress
 
 mod get {
     use axum::{extract::Query, http::StatusCode};
@@ -107,6 +108,7 @@ pub fn router(state: &State) -> OpenApiRouter<State> {
         .routes(routes!(get::route))
         .routes(routes!(create::post::route)) // plugged.host
         .nest("/create", create::router(state)) // plugged.host
+        .nest("/pending", pending::router(state)) // plugged.host
         .nest("/groups", groups::router(state))
         .nest("/nodes", nodes::router(state))
         .nest("/eggs", eggs::router(state))

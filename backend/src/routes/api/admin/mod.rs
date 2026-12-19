@@ -44,6 +44,7 @@ mod nodes;
 mod oauth_providers;
 mod partners; // plugged.host
 mod plans; // plugged.host
+mod platforms; // plugged.host: Edge & Atlas management
 mod roles;
 mod rux; // plugged.host
 mod servers;
@@ -98,6 +99,7 @@ pub fn router(state: &State) -> OpenApiRouter<State> {
         .nest("/assets", assets::router(state))
         .nest("/locations", locations::router(state))
         .nest("/plans", plans::router(state)) // plugged.host
+        .nest("/platforms", platforms::router(state)) // plugged.host: Edge & Atlas
         .nest("/ad-banners", ad_banners::router(state)) // plugged.host
         .nest("/servers", servers::router(state))
         .nest("/nodes", nodes::router(state))

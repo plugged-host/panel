@@ -22,11 +22,10 @@ import {
   ShoppingBagIcon,
   StarIcon,
 } from '@/elements/navigation/NavIcons.tsx';
-import ServerSwitcher from '@/elements/navigation/ServerSwitcher.tsx';
 import Sidebar from '@/elements/navigation/Sidebar.tsx';
 import SidebarBalance from '@/elements/navigation/SidebarBalance.tsx'; // plugged.host
 import SidebarNotifications from '@/elements/navigation/SidebarNotifications.tsx'; // plugged.host
-import QuickActionsTrigger from '@/elements/quickActions/QuickActionsTrigger.tsx';
+import TopBar from '@/elements/navigation/TopBar.tsx'; // plugged.host 3.5.0
 import { isAdmin } from '@/lib/auth/permissions.ts';
 import { resolveString } from '@/lib/lazy.ts';
 import { getAccessibleRoutePaths, to } from '@/lib/routes.ts';
@@ -162,7 +161,6 @@ export default function DashboardRouter({ isNormal }: { isNormal: boolean }) {
               <Sidebar.Logo />
               {!user?.suspended && (
                 <>
-                  <QuickActionsTrigger />
                   {/* plugged.host: the notification inbox (docs/features/notifications.md) */}
                   <SidebarNotifications />
                   <div className='mt-2' />
@@ -172,9 +170,8 @@ export default function DashboardRouter({ isNormal }: { isNormal: boolean }) {
           }
           footer={
             <>
-              {/* plugged.host: the usage card and balances */}
+              {/* plugged.host: the usage bars (balances & search moved to TopBar in 3.5.0) */}
               {!user?.suspended && <SidebarBalance />}
-              {!user?.suspended && <ServerSwitcher className='mb-2' />}
               <Sidebar.Footer />
             </>
           }
@@ -303,6 +300,7 @@ export default function DashboardRouter({ isNormal }: { isNormal: boolean }) {
         id='dashboard-root'
         className={isNormal ? 'max-w-[100vw] min-w-0 flex-1 lg:ml-0' : 'flex-1 lg:ml-0 overflow-auto h-full'}
       >
+        {isNormal && !user?.suspended && <TopBar />}
         <Container isNormal={isNormal}>
           {user?.suspended ? (
             <ScreenBlock

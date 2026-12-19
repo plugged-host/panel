@@ -81,6 +81,7 @@ pub struct Installed {
 #[derive(Debug)]
 pub enum BedrockError {
     Unsupported,
+    AtlasUnsupported,
     NoPort,
     Wings(anyhow::Error),
     Content(content::ContentError),
@@ -106,6 +107,10 @@ impl BedrockError {
         match self {
             Self::Unsupported => crate::response::ApiResponse::error(
                 "geyser has no build for this server's software (it runs on paper and its forks, fabric and neoforge)",
+            )
+            .with_status(StatusCode::BAD_REQUEST),
+            Self::AtlasUnsupported => crate::response::ApiResponse::error(
+                "Bedrock and Geyser require UDP, which is not supported on Atlas locations. Choose a Core or Edge location instead.",
             )
             .with_status(StatusCode::BAD_REQUEST),
             Self::NoPort => crate::response::ApiResponse::error(
@@ -358,6 +363,9 @@ pub async fn status(state: &crate::State, server: &Server) -> Result<Bedrock, Be
 /// Installs or updates Geyser and Floodgate, holds a port for Bedrock and restarts a running
 /// server so it loads them.
 pub async fn install(state: &crate::State, server: &Server) -> Result<Installed, BedrockError> {
+    if server.platform == crate::platform::Platform::Atlas {
+        return Err(BedrockError::AtlasUnsupported);
+    }
     let software = super::software(state, server).await?;
     let Some(platform) = platform(software.loader) else {
         return Err(BedrockError::Unsupported);

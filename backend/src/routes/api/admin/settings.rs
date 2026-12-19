@@ -499,6 +499,13 @@ mod put {
         #[schema(inline)]
         #[garde(dive)]
         paid: Option<shared::settings::paid::PayloadPaid>,
+        // plugged.host: Edge and Atlas platform settings
+        #[schema(inline)]
+        #[garde(dive)]
+        edge: Option<shared::settings::edge::PayloadEdge>,
+        #[schema(inline)]
+        #[garde(dive)]
+        atlas: Option<shared::settings::atlas::PayloadAtlas>,
         #[schema(inline)]
         #[garde(dive)]
         updates: Option<PayloadUpdates>,
@@ -1072,6 +1079,13 @@ mod put {
         // plugged.host: subdomains
         if let Some(subdomains) = data.subdomains {
             subdomains.apply(&mut settings.subdomains);
+        }
+        // plugged.host: Edge and Atlas platform settings
+        if let Some(edge) = data.edge {
+            edge.apply(&mut settings.edge);
+        }
+        if let Some(atlas) = data.atlas {
+            atlas.apply(&mut settings.atlas);
         }
         // plugged.host: Discord; a smaller Discord tier is given back by the members' servers
         let discord_tier = |settings: &shared::settings::AppSettings| {

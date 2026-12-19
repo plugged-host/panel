@@ -27,9 +27,11 @@ pub mod abuse; // plugged.host
 pub mod activity;
 pub mod ads; // plugged.host
 pub mod app;
+pub mod atlas; // plugged.host
 pub mod devboxes; // plugged.host
 pub mod discord; // plugged.host
 pub mod economy; // plugged.host
+pub mod edge; // plugged.host
 pub mod games; // plugged.host
 pub mod limbo; // plugged.host
 pub mod metadata;
@@ -488,6 +490,11 @@ pub struct AppSettings {
     // plugged.host: paid servers and their per-unit prices (docs/features/dedicated.md)
     #[schema(inline)]
     pub paid: paid::AppSettingsPaid,
+    // plugged.host: Edge (DSS auto-provisioned nodes) and Atlas (per-server sandboxes)
+    #[schema(inline)]
+    pub edge: edge::AppSettingsEdge,
+    #[schema(inline)]
+    pub atlas: atlas::AppSettingsAtlas,
     #[schema(inline)]
     pub updates: updates::AppSettingsUpdates,
 
@@ -817,6 +824,10 @@ impl SettingsSerializeExt for AppSettings {
             .await?
             .nest("paid", &self.paid) // plugged.host
             .await?
+            .nest("edge", &self.edge) // plugged.host
+            .await?
+            .nest("atlas", &self.atlas) // plugged.host
+            .await?
             .nest("updates", &self.updates)
             .await?;
 
@@ -1134,6 +1145,12 @@ impl SettingsDeserializeExt for AppSettingsDeserializer {
                 .await?,
             subdomains: deserializer // plugged.host
                 .nest("subdomains", &subdomains::AppSettingsSubdomainsDeserializer)
+                .await?,
+            edge: deserializer // plugged.host
+                .nest("edge", &edge::AppSettingsEdgeDeserializer)
+                .await?,
+            atlas: deserializer // plugged.host
+                .nest("atlas", &atlas::AppSettingsAtlasDeserializer)
                 .await?,
             discord: deserializer // plugged.host
                 .nest("discord", &discord::AppSettingsDiscordDeserializer)

@@ -1055,6 +1055,9 @@ fn bedrock_message(err: bedrock::BedrockError) -> String {
         bedrock::BedrockError::Unsupported => {
             "geyser runs on paper and its forks, fabric and neoforge".into()
         }
+        bedrock::BedrockError::AtlasUnsupported => {
+            "bedrock and geyser require UDP, which is not supported on Atlas".into()
+        }
         bedrock::BedrockError::NoPort => "the node has no free port left".into(),
         bedrock::BedrockError::Content(err) => err.message(),
         bedrock::BedrockError::Wings(err) | bedrock::BedrockError::Other(err) => {
