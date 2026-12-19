@@ -101,16 +101,16 @@ pub fn fits_single_node(
     memory_mb: i64,
     disk_mb: i64,
 ) -> Result<(), String> {
-    let max_mem = (edge.node_memory_mb * 9) / 10;
-    let max_disk = ((edge.node_volume_gb as i64 * 1024) * 9) / 10;
+    let max_mem = edge.node_memory_mb;
+    let max_disk = edge.node_volume_gb as i64 * 1024;
     if memory_mb > max_mem {
         return Err(format!(
-            "This server requires {memory_mb} MiB RAM, which exceeds the current Edge node capacity ({max_mem} MiB usable)."
+            "This server requires {memory_mb} MiB RAM, which exceeds the current Edge node memory ({max_mem} MiB)."
         ));
     }
     if disk_mb > max_disk {
         return Err(format!(
-            "This server requires {disk_mb} MiB disk, which exceeds the current Edge node capacity ({max_disk} MiB usable)."
+            "This server requires {disk_mb} MiB disk, which exceeds the current Edge node disk ({max_disk} MiB)."
         ));
     }
     Ok(())

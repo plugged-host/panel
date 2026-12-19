@@ -502,23 +502,25 @@ impl Node {
             AND (nodes.provision_state IS NULL OR nodes.provision_state = 'ready')
             AND nodes.role != 'atlas'
             AND (
-                $4 OR (
+                $4 OR nodes.platform = 'edge' OR (
                     (nodes.memory = 0 OR COALESCE(u.used_memory, 0) + $2 <= nodes.memory)
                     AND (nodes.disk = 0 OR COALESCE(u.used_disk, 0) + $3 <= nodes.disk)
                 )
             )
             ORDER BY
                 (
-                    CASE WHEN nodes.memory = 0 THEN 0 ELSE GREATEST(COALESCE(u.used_memory, 0) + $2 - nodes.memory, 0) END +
-                    CASE WHEN nodes.disk = 0 THEN 0 ELSE GREATEST(COALESCE(u.used_disk, 0) + $3 - nodes.disk, 0) END
+                    CASE WHEN nodes.platform = 'edge' OR nodes.memory = 0 THEN 0 ELSE GREATEST(COALESCE(u.used_memory, 0) + $2 - nodes.memory, 0) END +
+                    CASE WHEN nodes.platform = 'edge' OR nodes.disk = 0 THEN 0 ELSE GREATEST(COALESCE(u.used_disk, 0) + $3 - nodes.disk, 0) END
                 ),
-                GREATEST(
+                CASE WHEN nodes.platform = 'edge' THEN COALESCE({}, 0)::FLOAT / 100.0
+                ELSE GREATEST(
                     CASE WHEN nodes.memory = 0 THEN 0 ELSE (COALESCE(u.used_memory, 0) + $2)::FLOAT / nodes.memory END,
                     CASE WHEN nodes.disk = 0 THEN 0 ELSE (COALESCE(u.used_disk, 0) + $3)::FLOAT / nodes.disk END,
                     COALESCE({}, 0)::FLOAT / 100.0
-                )
+                ) END
             "#,
             Self::columns_sql(None),
+            crate::node_telemetry::PRESSURE_SQL, // plugged.host
             crate::node_telemetry::PRESSURE_SQL, // plugged.host
             crate::node_telemetry::PRESSURE_SQL, // plugged.host
         )))
@@ -548,12 +550,12 @@ impl Node {
             let mut keyed = nodes
                 .into_iter()
                 .map(|(node, used_memory, used_disk, pressure)| {
-                    let memory_free = if node.memory == 0 {
+                    let memory_free = if node.platform == crate::platform::Platform::Edge || node.memory == 0 {
                         1.0
                     } else {
                         1.0 - (used_memory + limits.memory) as f64 / node.memory as f64
                     };
-                    let disk_free = if node.disk == 0 {
+                    let disk_free = if node.platform == crate::platform::Platform::Edge || node.disk == 0 {
                         1.0
                     } else {
                         1.0 - (used_disk + limits.disk) as f64 / node.disk as f64

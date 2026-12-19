@@ -1027,7 +1027,18 @@ pub async fn create(
 
     let Some(target) = target else {
         // Atlas server has no public tunnel endpoint until its first boot; `follow_atlas` writes
-        // the DNS records automatically once the container starts.
+        // the DNS records automatically once the container starts. Still stamp ip_alias so the
+        // console Address shows the subdomain right away instead of 0.0.0.0:port.
+        if let Some(allocation) = server.allocation.as_ref() {
+            sqlx::query(
+                "UPDATE node_allocations SET ip_alias = $2 WHERE uuid = (SELECT allocation_uuid FROM server_allocations WHERE uuid = $1)",
+            )
+            .bind(allocation.uuid)
+            .bind(subdomain.fqdn())
+            .execute(state.database.write())
+            .await
+            .ok();
+        }
         return Ok(subdomain);
     };
     let token = domain_token(state, domain_uuid)
@@ -1203,6 +1214,16 @@ pub async fn follow_atlas(state: &crate::State, server_uuid: uuid::Uuid, host: &
             port: Some(port),
         };
         for mut subdomain in subdomains {
+            if let Some(allocation) = server.allocation.as_ref() {
+                sqlx::query(
+                    "UPDATE node_allocations SET ip_alias = $2 WHERE uuid = (SELECT allocation_uuid FROM server_allocations WHERE uuid = $1)",
+                )
+                .bind(allocation.uuid)
+                .bind(subdomain.fqdn())
+                .execute(state.database.write())
+                .await
+                .ok();
+            }
             let Some(token) = domain_token(state, subdomain.domain_uuid).await? else {
                 continue;
             };
