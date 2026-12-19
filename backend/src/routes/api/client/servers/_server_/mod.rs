@@ -19,6 +19,7 @@ use utoipa_axum::{router::OpenApiRouter, routes};
 mod activity;
 mod allocations;
 mod announcements;
+mod atlas_endpoint; // plugged.host
 mod backups;
 mod chat; // plugged.host
 mod command;
@@ -215,6 +216,7 @@ pub fn router(state: &State) -> OpenApiRouter<State> {
         .nest("/activity", activity::router(state))
         .nest("/chat", chat::router(state)) // plugged.host
         .nest("/announcements", announcements::router(state))
+        .nest("/atlas-endpoint", atlas_endpoint::router(state)) // plugged.host
         .nest("/resources", resources::router(state))
         .nest("/logs", logs::router(state))
         .nest("/fivem", fivem::router(state)) // plugged.host

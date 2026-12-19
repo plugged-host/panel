@@ -705,6 +705,7 @@ async fn write_records(
     let detail = records::server_detail(subdomain.server_uuid);
     let ip_type = if target.ip.is_ipv6() { "AAAA" } else { "A" };
 
+    let ttl = if target.srv_target.is_some() { 60 } else { 1 };
     let mut wanted: Vec<(&'static str, String, &'static str, serde_json::Value)> = vec![(
         "a",
         fqdn.clone(),
@@ -713,7 +714,7 @@ async fn write_records(
             "type": ip_type,
             "name": fqdn,
             "content": target.ip.to_string(),
-            "ttl": 1,
+            "ttl": ttl,
             "proxied": false,
             "comment": records::comment(app_name, &detail),
         }),
@@ -731,7 +732,7 @@ async fn write_records(
                 serde_json::json!({
                     "type": "SRV",
                     "name": name,
-                    "ttl": 1,
+                    "ttl": ttl,
                     "comment": records::comment(
                         app_name,
                         &format!("{} SRV - {detail}", spec.prefix),
@@ -1237,6 +1238,11 @@ pub async fn follow_atlas(state: &crate::State, server_uuid: uuid::Uuid, host: &
                 &target,
             )
             .await
+            {
+                tracing::warn!(server = %server_uuid, fqdn = %subdomain.fqdn(), "failed to update Atlas DNS records: {err}");
+            } else {
+                tracing::info!(server = %server_uuid, fqdn = %subdomain.fqdn(), host, port, "updated Atlas SRV record");
+            }
             {
                 tracing::warn!(
                     server = %server_uuid,

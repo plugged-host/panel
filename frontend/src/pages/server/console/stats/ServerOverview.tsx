@@ -1,6 +1,10 @@
 // plugged.host: the console's stat blocks as the Pelican panel has them (its ServerOverview widget): Name, Status, Address, CPU, Memory and Disk on a line each, over the terminal; replaces upstream's ServerDetails there
+import { useState } from 'react';
+import { axiosInstance } from '@/api/axios.ts';
+import Button from '@/elements/buttons/Button.tsx';
 import CopyOnClick from '@/elements/CopyOnClick.tsx';
 import ExtensionSlot from '@/elements/ExtensionSlot.tsx';
+import { Modal, ModalFooter } from '@/elements/modals/Modal.tsx';
 import RedactedText from '@/elements/typography/RedactedText.tsx';
 import { formatAllocation } from '@/lib/domain/server.ts';
 import { serverCondition } from '@/lib/domain/serverCondition.ts';
@@ -19,11 +23,13 @@ function OverviewBlock({
   value,
   copy,
   redact = false,
+  action,
 }: {
   label: string;
   value: string;
   copy?: string;
   redact?: boolean;
+  action?: React.ReactNode;
 }) {
   const row = (
     <>
@@ -34,13 +40,16 @@ function OverviewBlock({
 
   return (
     <div className='theme-console-stat'>
-      {copy ? (
-        <CopyOnClick content={copy} className='theme-console-stat-row'>
-          {row}
-        </CopyOnClick>
-      ) : (
-        <span className='theme-console-stat-row'>{row}</span>
-      )}
+      <div className='flex items-center gap-2 min-w-0'>
+        {copy ? (
+          <CopyOnClick content={copy} className='theme-console-stat-row flex-1 min-w-0'>
+            {row}
+          </CopyOnClick>
+        ) : (
+          <span className='theme-console-stat-row flex-1 min-w-0'>{row}</span>
+        )}
+        {action}
+      </div>
     </div>
   );
 }
@@ -51,6 +60,27 @@ export default function ServerOverview() {
   const stats = useServerStore((state) => state.stats);
   const state = useServerStore((state) => state.state);
   const statsPending = useServerStatsPending();
+  const [connectOpen, setConnectOpen] = useState(false);
+  const [connectLoading, setConnectLoading] = useState(false);
+  const [directEndpoint, setDirectEndpoint] = useState<string | null>(null);
+  const [directError, setDirectError] = useState<string | null>(null);
+
+  const openConnect = async () => {
+    setConnectOpen(true);
+    setConnectLoading(true);
+    setDirectError(null);
+    try {
+      const { data } = await axiosInstance.get<{ state: string; endpoint: string | null }>(
+        `/api/client/servers/${server.uuid}/atlas-endpoint`,
+      );
+      setDirectEndpoint(data.endpoint);
+    } catch {
+      setDirectEndpoint(null);
+      setDirectError('Could not load the live direct address right now.');
+    } finally {
+      setConnectLoading(false);
+    }
+  };
 
   // an installing server's container runs, so its usage counts (as upstream's ServerDetails has it)
   const offline = !statsPending && state === 'offline' && server.status !== 'installing';
@@ -65,7 +95,8 @@ export default function ServerOverview() {
         ? t(`${p}.statusUptime`, { state: condition.label, uptime: formatUptimeShort(uptime) })
         : condition.label;
 
-  const atlasSubdomain = server.platform === 'atlas' && !!server.allocation?.ipAlias;
+  const isAtlas = server.platform === 'atlas';
+  const atlasSubdomain = isAtlas && !!server.allocation?.ipAlias;
   const address = server.allocation
     ? formatAllocation(server.allocation, server.egg.separatePort || atlasSubdomain)
     : null;
@@ -96,6 +127,13 @@ export default function ServerOverview() {
           value={address ?? t('common.none', {})}
           copy={address ?? undefined}
           redact={!!address}
+          action={
+            isAtlas ? (
+              <Button size='compact-xs' variant='light' onClick={openConnect} className='shrink-0'>
+                Connect
+              </Button>
+            ) : undefined
+          }
         />
         {server.egg.separatePort && !atlasSubdomain && server.allocation && (
           <OverviewBlock
@@ -115,6 +153,49 @@ export default function ServerOverview() {
           name='console-stat-card'
         />
       </div>
+      {isAtlas && (
+        <Modal opened={connectOpen} onClose={() => setConnectOpen(false)} title='Connect'>
+          <div className='space-y-4'>
+            {atlasSubdomain && address && (
+              <div className='space-y-1'>
+                <div className='text-xs font-medium text-neutral-400'>Subdomain</div>
+                <CopyOnClick
+                  content={address}
+                  className='block rounded-lg bg-neutral-900 px-3 py-2 font-mono text-sm text-white'
+                >
+                  {address}
+                </CopyOnClick>
+              </div>
+            )}
+            <div className='space-y-1'>
+              <div className='text-xs font-medium text-neutral-400'>Direct address</div>
+              {connectLoading ? (
+                <div className='rounded-lg bg-neutral-900 px-3 py-2 text-sm text-neutral-400'>Loading…</div>
+              ) : directEndpoint ? (
+                <CopyOnClick
+                  content={directEndpoint}
+                  className='block rounded-lg bg-neutral-900 px-3 py-2 font-mono text-sm text-white'
+                >
+                  {directEndpoint}
+                </CopyOnClick>
+              ) : (
+                <div className='rounded-lg bg-neutral-900 px-3 py-2 text-sm text-neutral-400'>
+                  {directError ?? 'Server is offline — start it to get a live direct address.'}
+                </div>
+              )}
+            </div>
+            <p className='text-xs text-neutral-400'>
+              After a restart the direct port changes. Your subdomain updates automatically within about 60 seconds; use
+              the direct address if you need to join right away.
+            </p>
+          </div>
+          <ModalFooter>
+            <Button variant='default' onClick={() => setConnectOpen(false)}>
+              Close
+            </Button>
+          </ModalFooter>
+        </Modal>
+      )}
     </div>
   );
 }
