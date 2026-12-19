@@ -1707,6 +1707,14 @@ async fn start_attempt(
     // plugged.host: when transferring to an Edge location with no ready node that fits,
     // enqueue a fresh Edge node automatically and keep the transfer queued until it is ready.
     if dest_platform == crate::platform::Platform::Edge {
+        let edge = state.settings.get_as(|s| s.edge.clone()).await?;
+        if let Err(msg) = crate::edge::provisioner::fits_single_node(
+            &edge,
+            server.memory + server.memory_overhead,
+            server.disk,
+        ) {
+            return Err(TransferError::NoNode(msg));
+        }
         match crate::edge::enqueue_node_provision(state, location_uuid, request.user_uuid).await {
             Ok(job) => {
                 tracing::info!(

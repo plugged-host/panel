@@ -1,8 +1,9 @@
 // plugged.host: Admin › Settings › Hosting › Atlas (per-server sandbox + volume settings)
 import { faRotate } from '@fortawesome/free-solid-svg-icons';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
-import { NumberInput, PasswordInput, Switch, TextInput } from '@mantine/core';
+import { MultiSelect, NumberInput, PasswordInput, Switch, TextInput } from '@mantine/core';
 import { useEffect, useState } from 'react';
+import getDomains from '@/api/admin/domains/getDomains.ts';
 import { syncAtlasRegions } from '@/api/admin/platforms.ts';
 import { axiosInstance, httpErrorToHuman } from '@/api/axios.ts';
 import Button from '@/elements/buttons/Button.tsx';
@@ -23,6 +24,8 @@ interface AtlasFormState {
   max_session_minutes: number;
   require_subdomain: boolean;
   first_subdomain_free: boolean;
+  subdomain_domain_uuids: string[];
+  default_tier: string;
   last_synced_at: string | null;
 }
 
@@ -37,12 +40,18 @@ const defaults: AtlasFormState = {
   max_session_minutes: 1430,
   require_subdomain: true,
   first_subdomain_free: true,
+  subdomain_domain_uuids: [],
+  default_tier: '',
   last_synced_at: null,
 };
 
 export default function AtlasContainer() {
   const { addToast } = useToast();
   const [form, setForm] = useState<AtlasFormState>(defaults);
+  const [domains, setDomains] = useState<{ value: string; label: string }[]>([]);
+  const [tokenIdSaved, setTokenIdSaved] = useState(false);
+  const [tokenSecretSaved, setTokenSecretSaved] = useState(false);
+  const [gatewaySecretSaved, setGatewaySecretSaved] = useState(false);
   const [saving, setSaving] = useState(false);
   const [syncing, setSyncing] = useState(false);
 
@@ -52,6 +61,9 @@ export default function AtlasContainer() {
       .then(({ data }) => {
         const atlas = data?.settings?.atlas as Record<string, unknown> | undefined;
         if (!atlas) return;
+        setTokenIdSaved(Boolean(atlas.token_id));
+        setTokenSecretSaved(Boolean(atlas.token_secret));
+        setGatewaySecretSaved(Boolean(atlas.gateway_shared_secret));
         setForm({
           enabled: Boolean(atlas.enabled),
           token_id: '',
@@ -63,8 +75,26 @@ export default function AtlasContainer() {
           max_session_minutes: Number(atlas.max_session_minutes ?? 1430),
           require_subdomain: atlas.require_subdomain !== false,
           first_subdomain_free: atlas.first_subdomain_free !== false,
+          subdomain_domain_uuids: Array.isArray(atlas.subdomain_domain_uuids)
+            ? atlas.subdomain_domain_uuids.map(String)
+            : [],
+          default_tier: String(atlas.default_tier ?? ''),
           last_synced_at: (atlas.last_synced_at as string | null) ?? null,
         });
+      })
+      .catch((err) => {
+        addToast(httpErrorToHuman(err), 'error');
+      });
+    getDomains()
+      .then((res) => {
+        setDomains(
+          res.domains
+            .filter((d) => d.allowSubdomains)
+            .map((d) => ({
+              value: d.uuid,
+              label: d.synced ? d.name : `${d.name} (unlinked)`,
+            })),
+        );
       })
       .catch((err) => {
         addToast(httpErrorToHuman(err), 'error');
@@ -86,9 +116,14 @@ export default function AtlasContainer() {
           max_session_minutes: form.max_session_minutes,
           require_subdomain: form.require_subdomain,
           first_subdomain_free: form.first_subdomain_free,
+          subdomain_domain_uuids: form.subdomain_domain_uuids,
+          default_tier: form.default_tier.trim() || null,
         },
       });
       addToast('Atlas settings saved.', 'success');
+      if (form.token_id.trim()) setTokenIdSaved(true);
+      if (form.token_secret.trim()) setTokenSecretSaved(true);
+      if (form.gateway_shared_secret.trim()) setGatewaySecretSaved(true);
       setForm((prev) => ({
         ...prev,
         token_id: '',
@@ -146,13 +181,13 @@ export default function AtlasContainer() {
         <div className='grid grid-cols-1 gap-4 sm:grid-cols-2'>
           <PasswordInput
             label='Provider Token ID'
-            placeholder='Leave blank to keep stored token ID'
+            placeholder={tokenIdSaved ? 'Saved — leave blank to keep' : 'Enter token ID'}
             value={form.token_id}
             onChange={(e) => setForm({ ...form, token_id: e.currentTarget.value })}
           />
           <PasswordInput
             label='Provider Token Secret'
-            placeholder='Leave blank to keep stored token secret'
+            placeholder={tokenSecretSaved ? 'Saved — leave blank to keep' : 'Enter token secret'}
             value={form.token_secret}
             onChange={(e) => setForm({ ...form, token_secret: e.currentTarget.value })}
           />
@@ -169,7 +204,7 @@ export default function AtlasContainer() {
           />
           <PasswordInput
             label='Gateway Shared Secret'
-            placeholder='Leave blank to keep stored secret'
+            placeholder={gatewaySecretSaved ? 'Saved — leave blank to keep' : 'Enter shared secret'}
             value={form.gateway_shared_secret}
             onChange={(e) => setForm({ ...form, gateway_shared_secret: e.currentTarget.value })}
           />
@@ -186,6 +221,23 @@ export default function AtlasContainer() {
             max={1435}
             value={form.max_session_minutes}
             onChange={(v) => setForm({ ...form, max_session_minutes: Number(v) || 1430 })}
+          />
+          <TextInput
+            label='Default Location Tier'
+            placeholder='Free (leave blank for all plans)'
+            description='Applied to newly synced Atlas locations (e.g. plus, premium). Leave blank for free.'
+            value={form.default_tier}
+            onChange={(e) => setForm({ ...form, default_tier: e.currentTarget.value })}
+          />
+          <MultiSelect
+            label='Allowed Subdomain Domains'
+            placeholder='All allowed domains (leave empty for all)'
+            description='Restrict Atlas subdomains to selected Admin › Domains entries that allow subdomains.'
+            clearable
+            searchable
+            data={domains}
+            value={form.subdomain_domain_uuids}
+            onChange={(value) => setForm({ ...form, subdomain_domain_uuids: value })}
           />
         </div>
 

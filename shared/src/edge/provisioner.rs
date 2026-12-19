@@ -94,6 +94,28 @@ pub async fn list_jobs(
         .collect()
 }
 
+/// Checks whether a single Edge node of the configured size can host a server with the given
+/// memory/disk limits (prevents infinite provisioning loops for oversized servers or transfers).
+pub fn fits_single_node(
+    edge: &crate::settings::edge::AppSettingsEdge,
+    memory_mb: i64,
+    disk_mb: i64,
+) -> Result<(), String> {
+    let max_mem = (edge.node_memory_mb * 9) / 10;
+    let max_disk = ((edge.node_volume_gb as i64 * 1024) * 9) / 10;
+    if memory_mb > max_mem {
+        return Err(format!(
+            "This server requires {memory_mb} MiB RAM, which exceeds the current Edge node capacity ({max_mem} MiB usable)."
+        ));
+    }
+    if disk_mb > max_disk {
+        return Err(format!(
+            "This server requires {disk_mb} MiB disk, which exceeds the current Edge node capacity ({max_disk} MiB usable)."
+        ));
+    }
+    Ok(())
+}
+
 /// Coalesces concurrent provisioning requests for `location_uuid`: returns an existing
 /// `queued`/`running` job if one is already active, otherwise creates a new one.
 pub async fn enqueue_node_provision(
@@ -335,6 +357,112 @@ pub async fn run_provision_job(
     Ok(())
 }
 
+fn country_prefix(flag: Option<&str>, region: &str) -> String {
+    let valid_cc = |s: &str| {
+        let lower = s.trim().to_ascii_lowercase();
+        (lower.len() == 2 && lower.chars().all(|c| c.is_ascii_alphabetic()) && lower != "un")
+            .then_some(lower)
+    };
+    if let Some(f) = flag.and_then(valid_cc) {
+        return f;
+    }
+    let described = super::regions::describe(region, None);
+    if let Some(f) = valid_cc(&described.flag) {
+        return f;
+    }
+    let fallback: String = region
+        .trim()
+        .to_ascii_lowercase()
+        .chars()
+        .filter(|c| c.is_ascii_alphabetic())
+        .take(2)
+        .collect();
+    if fallback.len() == 2 {
+        fallback
+    } else {
+        "edge".into()
+    }
+}
+
+fn collect_used_indices(
+    names: impl IntoIterator<Item = String>,
+    prefix: &str,
+    domain_name: &str,
+) -> std::collections::BTreeSet<u32> {
+    let suffix = format!(".{}", domain_name.trim().to_ascii_lowercase());
+    let mut used = std::collections::BTreeSet::new();
+    for raw in names {
+        let lower = raw.trim().to_ascii_lowercase();
+        let label = lower.strip_suffix(&suffix).unwrap_or(&lower);
+        if let Some(rest) = label.strip_prefix(prefix)
+            && !rest.is_empty()
+            && rest.chars().all(|c| c.is_ascii_digit())
+            && let Ok(n) = rest.parse::<u32>()
+            && n > 0
+        {
+            used.insert(n);
+        }
+    }
+    used
+}
+
+fn next_free_index(used: &std::collections::BTreeSet<u32>, start: u32) -> u32 {
+    let mut candidate = start.max(1);
+    while used.contains(&candidate) {
+        candidate += 1;
+    }
+    candidate
+}
+
+async fn allocate_node_name(
+    state: &crate::State,
+    cf: &Cloudflare<'_>,
+    zone_id: &str,
+    domain_name: &str,
+    prefix: &str,
+) -> Result<(String, String), anyhow::Error> {
+    let rows = sqlx::query(
+        r#"
+        SELECT name, sftp_host, provider_ref->>'fqdn' AS fqdn
+        FROM nodes
+        "#,
+    )
+    .fetch_all(state.database.write())
+    .await?;
+
+    let mut names = Vec::with_capacity(rows.len() * 3);
+    for row in rows {
+        if let Ok(name) = row.try_get::<String, _>("name") {
+            names.push(name);
+        }
+        if let Ok(Some(host)) = row.try_get::<Option<String>, _>("sftp_host") {
+            names.push(host);
+        }
+        if let Ok(Some(fqdn)) = row.try_get::<Option<String>, _>("fqdn") {
+            names.push(fqdn);
+        }
+    }
+
+    let mut used = collect_used_indices(names, prefix, domain_name);
+    let mut candidate = next_free_index(&used, 1);
+
+    for _ in 0..200 {
+        let node_name = format!("{prefix}{candidate}");
+        let fqdn = format!("{node_name}.{domain_name}");
+        let existing = cf
+            .records(zone_id, &fqdn, None)
+            .await
+            .map_err(|err| anyhow::anyhow!("DNS lookup failed while naming Edge node: {err}"))?;
+        if existing.is_empty() {
+            return Ok((node_name, fqdn));
+        }
+        used.insert(candidate);
+        candidate = next_free_index(&used, candidate + 1);
+    }
+
+    anyhow::bail!("could not allocate a free {prefix}<n>.{domain_name} hostname for Edge node")
+}
+
 async fn execute_provision(
     state: &crate::State,
     job_uuid: uuid::Uuid,
@@ -373,7 +501,7 @@ async fn execute_provision(
         })?;
 
     let loc_row =
-        sqlx::query("SELECT name, platform, provider_region FROM locations WHERE uuid = $1")
+        sqlx::query("SELECT name, platform, provider_region, flag FROM locations WHERE uuid = $1")
             .bind(location_uuid)
             .fetch_one(state.database.read())
             .await?;
@@ -384,15 +512,18 @@ async fn execute_provision(
     let region: String = loc_row
         .try_get::<Option<String>, _>("provider_region")?
         .ok_or_else(|| anyhow::anyhow!("Edge location is missing provider region"))?;
-
-    let short_id = &job_uuid.simple().to_string()[..8];
-    let app_name = format!("{}-{}-{}", edge.app_prefix, region, short_id);
-    let fqdn = format!("{app_name}.{domain_name}");
-    let node_name = format!("edge-{region}-{short_id}");
+    let flag: Option<String> = loc_row.try_get("flag").ok().flatten();
 
     let http = reqwest::Client::new();
     let provider = EdgeProviderClient::new(&http, token);
     let cf = Cloudflare::new(&http, &cf_token);
+
+    let prefix = country_prefix(flag.as_deref(), &region);
+    let (node_name, fqdn) = allocate_node_name(state, &cf, &zone_id, &domain_name, &prefix).await?;
+
+    // Keep provider app name globally unique across the cloud account.
+    let short_id = &job_uuid.simple().to_string()[..8];
+    let app_name = format!("{}-{}-{}", edge.app_prefix, region, short_id);
 
     let mut pref = EdgeProviderRef {
         app: app_name.clone(),
@@ -917,4 +1048,44 @@ pub async fn reconcile(state: &crate::State) -> Result<(), anyhow::Error> {
     }
 
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn country_prefix_uses_flag_or_region_fallback() {
+        assert_eq!(country_prefix(Some("sg"), "sin"), "sg");
+        assert_eq!(country_prefix(Some("US"), "iad"), "us");
+        assert_eq!(country_prefix(Some("un"), "zzz"), "zz");
+        assert_eq!(country_prefix(None, "fra"), "de");
+        assert_eq!(country_prefix(None, "sin"), "sg");
+        assert_eq!(country_prefix(None, "iad"), "us");
+    }
+
+    #[test]
+    fn next_free_index_skips_core_and_fqdn_collisions() {
+        let used = collect_used_indices(
+            vec![
+                "fr1".into(),
+                "fr2".into(),
+                "fr3.plugged.host".into(),
+                "FR4".into(),
+                "pl1".into(),
+                "sg1".into(),
+                "edge-sin-6705285c".into(),
+            ],
+            "fr",
+            "plugged.host",
+        );
+        assert_eq!(next_free_index(&used, 1), 5);
+
+        let sg_used = collect_used_indices(
+            vec!["sg1.plugged.host".into(), "sg3".into()],
+            "sg",
+            "plugged.host",
+        );
+        assert_eq!(next_free_index(&sg_used, 1), 2);
+    }
 }

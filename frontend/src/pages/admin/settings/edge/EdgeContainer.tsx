@@ -258,6 +258,13 @@ export default function EdgeContainer() {
             value={form.idle_reap_minutes}
             onChange={(v) => setForm({ ...form, idle_reap_minutes: Number(v) || 0 })}
           />
+          <TextInput
+            label='Default Location Tier'
+            placeholder='Free (leave blank for all plans)'
+            description='Applied to newly synced Edge locations (e.g. plus, premium). Leave blank for free.'
+            value={form.default_tier}
+            onChange={(e) => setForm({ ...form, default_tier: e.currentTarget.value })}
+          />
         </div>
 
         <Group>

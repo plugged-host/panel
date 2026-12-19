@@ -715,6 +715,22 @@ pub async fn create_or_queue(
             if valid_name(&request.name).is_none() {
                 return Err(CreateError::InvalidName);
             }
+            let (req_mem, req_disk) = match request.plan_uuid {
+                Some(plan_uuid) => {
+                    if let Some(plan) = Plan::by_uuid_optional(&state.database, plan_uuid).await? {
+                        (plan.memory, plan.disk)
+                    } else {
+                        return Err(CreateError::UnknownPlan);
+                    }
+                }
+                None => match request.size {
+                    Some(size) => (size.memory, size.disk),
+                    None => (0, 0),
+                },
+            };
+            let edge = state.settings.get_as(|s| s.edge.clone()).await?;
+            crate::edge::provisioner::fits_single_node(&edge, req_mem, req_disk)
+                .map_err(CreateError::NoNode)?;
             let job = crate::edge::enqueue_node_provision(state, location.uuid, Some(user.uuid))
                 .await
                 .map_err(|err| CreateError::NoNode(err.to_string()))?;
