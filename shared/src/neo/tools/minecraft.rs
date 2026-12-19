@@ -1072,6 +1072,11 @@ impl Tool for InstallGeyserTool {
                     "Geyser is not available for this server software (it works on paper and its forks, fabric and neoforge).",
                 ));
             }
+            Err(BedrockError::AtlasUnsupported) => {
+                return Err(ToolError::invalid(
+                    "Bedrock and Geyser require UDP, which is not supported on Atlas locations.",
+                ));
+            }
             Err(BedrockError::NoPort) => {
                 return Err(ToolError::invalid(
                     "This server's node has no free port left for Bedrock.",

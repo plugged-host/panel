@@ -35,6 +35,7 @@ export const serverCreateGameSchema = z.object({
   icon: z.string().nullable(),
   eula: z.boolean(),
   setup: z.boolean(),
+  supportsUdp: z.boolean().default(false),
   variants: z.array(z.object({ value: z.string(), label: z.string() })),
 });
 
@@ -44,6 +45,25 @@ export const serverCreateLocationSchema = z.object({
   description: z.string().nullable(),
   flag: z.string().nullable(),
   tier: z.string().nullable(),
+  platform: z.enum(['core', 'edge', 'atlas']).default('core'),
+  capabilities: z
+    .object({
+      supportsUdp: z.boolean().default(true),
+      maxPorts: z.number().nullable().default(null),
+      requiresSubdomain: z.boolean().default(false),
+      alwaysOn: z.boolean().default(true),
+      autoProvision: z.boolean().default(false),
+      firstSubdomainFree: z.boolean().default(false),
+    })
+    .default({
+      supportsUdp: true,
+      maxPorts: null,
+      requiresSubdomain: false,
+      alwaysOn: true,
+      autoProvision: false,
+      firstSubdomainFree: false,
+    }),
+  onDemand: z.boolean().default(false),
   unlocked: z.boolean(),
   available: z.boolean(),
   full: z.boolean(),
@@ -122,6 +142,7 @@ export const serverCreateOptionsSchema = z.object({
   standing: accountStandingSchema.nullable().catch(null),
   // the central service's Discord gate when it keeps the player from a free server (docs/features/anti-alt.md)
   discordGate: serverCreateDiscordGateSchema.nullable().catch(null),
+  atlasDomains: z.array(z.object({ uuid: z.string(), name: z.string() })).default([]),
 });
 
 // A plan, or the player's own CPU, memory and disk (a plan only fills them in on the page).
@@ -135,6 +156,8 @@ export const serverCreateSchema = z.object({
   disk: z.number().int().min(1),
   variant: z.string().nullable(),
   eula: z.boolean(),
+  subdomain: z.string().nullable().optional(),
+  subdomainDomainUuid: z.string().nullable().optional(),
 });
 
 export type ServerCreateSize = { cpu: number; memory: number; disk: number };

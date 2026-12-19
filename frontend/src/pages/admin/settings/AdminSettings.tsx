@@ -8,6 +8,7 @@ import {
   faCircleQuestion, // plugged.host
   faCircleUp,
   faClockRotateLeft, // plugged.host
+  faCloud, // plugged.host
   faCode, // plugged.host
   faCoins, // plugged.host
   faComments, // plugged.host
@@ -60,10 +61,12 @@ import AbuseContainer from './abuse/AbuseContainer.tsx';
 import ActivityContainer from './activity/ActivityContainer.tsx';
 import AdsContainer from './ads/AdsContainer.tsx'; // plugged.host
 import ApplicationContainer from './application/ApplicationContainer.tsx';
+import AtlasContainer from './atlas/AtlasContainer.tsx'; // plugged.host
 import CaptchaContainer from './captcha/CaptchaContainer.tsx';
 import DevboxesContainer from './devboxes/DevboxesContainer.tsx'; // plugged.host
 import DiscordContainer from './discord/DiscordContainer.tsx'; // plugged.host
 import EconomyContainer from './economy/EconomyContainer.tsx'; // plugged.host
+import EdgeContainer from './edge/EdgeContainer.tsx'; // plugged.host
 import EmailContainer from './email/EmailContainer.tsx';
 import FivemContainer from './fivem/FivemContainer.tsx'; // plugged.host
 import GamesContainer from './games/GamesContainer.tsx'; // plugged.host
@@ -273,6 +276,18 @@ export const settingsGroups: SettingsGroup[] = [
         icon: faScaleBalanced,
         path: '/placement',
         element: <PlacementContainer />,
+      },
+      {
+        name: 'Edge',
+        icon: faCloud,
+        path: '/edge',
+        element: <EdgeContainer />,
+      },
+      {
+        name: 'Atlas',
+        icon: faLayerGroup,
+        path: '/atlas',
+        element: <AtlasContainer />,
       },
       {
         name: t('pages.admin.settings.tabs.queue.title', {}),

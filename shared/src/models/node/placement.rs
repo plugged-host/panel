@@ -15,6 +15,7 @@ pub const ROLES: &[&str] = &[
     "internal",
     crate::limbo::NODE_ROLE,
     crate::dedicated::NODE_ROLE,
+    crate::platform::ATLAS_NODE_ROLE,
 ];
 
 pub const MAX_TAGS: usize = 32;
@@ -119,6 +120,22 @@ pub struct PauseReading<'a> {
     pub pressure: Option<f32>,
     pub disk_used: Option<i64>,
     pub disk_total: Option<i64>,
+    /// plugged.host: per-node override for the pause line (Edge nodes use 90%).
+    pub pause_percent_override: Option<i32>,
+}
+
+/// The line in percent: lower on a small node unless `override_percent` pins it (Edge uses 90%).
+pub fn pause_line_with_override(
+    settings: &AppSettingsPlacement,
+    memory_total: Option<i64>,
+    threads: Option<i32>,
+    override_percent: Option<i32>,
+) -> f32 {
+    if let Some(percent) = override_percent.filter(|p| (1..=100).contains(p)) {
+        return percent as f32;
+    }
+
+    pause_line(settings, memory_total, threads)
 }
 
 /// The line in percent: lower on a small node. Unknown sizes count as big.
@@ -177,19 +194,29 @@ pub fn decide(settings: &AppSettingsPlacement, reading: &PauseReading) -> PauseD
         };
     }
 
-    let line = pause_line(settings, reading.memory_total, reading.threads);
+    let line = pause_line_with_override(
+        settings,
+        reading.memory_total,
+        reading.threads,
+        reading.pause_percent_override,
+    );
     let memory = match (reading.memory_used, reading.memory_total) {
         (Some(used), Some(total)) if total > 0 => Some(used as f32 * 100.0 / total as f32),
         _ => None,
     };
+    let disk_line = reading
+        .pause_percent_override
+        .filter(|p| (1..=100).contains(p))
+        .unwrap_or(settings.disk_percent);
 
     let over = if load && memory.is_some_and(|memory| memory > line) {
         Some(PAUSED_FOR_MEMORY)
     } else if load && reading.cpu_percent.is_some_and(|cpu| cpu > line) {
         Some(PAUSED_FOR_CPU)
     } else if disk
+        && disk_line > 0
         && disk_percent(reading.disk_used, reading.disk_total)
-            .is_some_and(|used| used > settings.disk_percent as f32)
+            .is_some_and(|used| used > disk_line as f32)
     {
         Some(PAUSED_FOR_DISK)
     } else {
@@ -215,6 +242,7 @@ pub async fn pause_overloaded(state: &crate::State) -> Result<(), anyhow::Error>
     let rows = sqlx::query(
         r#"
         SELECT nodes.uuid, nodes.name, nodes.deployment_paused, nodes.deployment_paused_reason,
+            nodes.pause_percent_override,
             COALESCE(telemetry.sampled > NOW() - INTERVAL '3 minutes', FALSE) AS fresh,
             COALESCE(telemetry.reachable, FALSE) AS reachable,
             COALESCE(telemetry.consecutive_failures, 0) AS consecutive_failures,
@@ -222,6 +250,8 @@ pub async fn pause_overloaded(state: &crate::State) -> Result<(), anyhow::Error>
             telemetry.cpu_threads, telemetry.pressure, telemetry.disk_used, telemetry.disk_total
         FROM nodes
         LEFT JOIN node_telemetry telemetry ON telemetry.node_uuid = nodes.uuid
+        WHERE nodes.platform != 'atlas'
+          AND (nodes.provision_state IS NULL OR nodes.provision_state = 'ready')
         "#,
     )
     .fetch_all(state.database.write())
@@ -245,6 +275,7 @@ pub async fn pause_overloaded(state: &crate::State) -> Result<(), anyhow::Error>
             pressure: row.try_get("pressure")?,
             disk_used: row.try_get("disk_used")?,
             disk_total: row.try_get("disk_total")?,
+            pause_percent_override: row.try_get("pause_percent_override")?,
         };
 
         let changed = match decide(&settings, &reading) {
@@ -332,7 +363,27 @@ mod tests {
             pressure: Some(20.0),
             disk_used: Some(40),
             disk_total: Some(100),
+            pause_percent_override: None,
         }
+    }
+
+    #[test]
+    fn edge_node_uses_90_percent_override() {
+        let settings = AppSettingsPlacement::default();
+        let mut r = reading(false, None);
+        r.cpu_percent = Some(87.0);
+        r.disk_used = Some(88);
+        r.disk_total = Some(100);
+        r.pause_percent_override = Some(crate::platform::EDGE_PAUSE_PERCENT);
+
+        assert_eq!(decide(&settings, &r), PauseDecision::Keep);
+
+        r.cpu_percent = Some(91.0);
+        assert_eq!(decide(&settings, &r), PauseDecision::Pause(PAUSED_FOR_CPU));
+
+        r.cpu_percent = Some(20.0);
+        r.disk_used = Some(92);
+        assert_eq!(decide(&settings, &r), PauseDecision::Pause(PAUSED_FOR_DISK));
     }
 
     #[test]

@@ -974,6 +974,22 @@ pub async fn define_background_tasks(
             async |state| shared::devboxes::reconcile::run(&state).await,
         )
         .await;
+    // plugged.host: Edge DSS maintenance + proactive 90% scale-out & optional idle reap
+    background_task_builder
+        .add_cron_task(
+            "reconcile_edge",
+            croner::Cron::from_str("20 * * * * *").unwrap(),
+            async |state| shared::edge::reconcile(&state).await,
+        )
+        .await;
+    // plugged.host: Atlas clean stop before 24h session limit (volumes preserved)
+    background_task_builder
+        .add_cron_task(
+            "reconcile_atlas",
+            croner::Cron::from_str("55 * * * * *").unwrap(),
+            async |state| shared::atlas::stop_expired(&state).await,
+        )
+        .await;
     // plugged.host: the in-game ad (shared::ads)
     background_task_builder
         .add_cron_task(

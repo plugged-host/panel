@@ -34,7 +34,7 @@ export const adminNodeSchema = z.looseObject({
   memory: z.number().min(0),
   disk: z.number().min(0),
   // plugged.host: shared/src/models/node/placement.rs
-  role: z.enum(['game', 'internal', 'limbo', 'dedicated']),
+  role: z.enum(['game', 'internal', 'limbo', 'dedicated', 'atlas']),
   tags: z.array(z.string().min(1).max(64)).max(32),
   srvTarget: z.preprocess(nullableString, hostnameSchema.nullable()),
   // the hardware the public status page names
@@ -43,6 +43,12 @@ export const adminNodeSchema = z.looseObject({
   deploymentPaused: z.boolean(),
   // why the panel paused it (memory, cpu, unreachable, disk); null when an admin did
   deploymentPausedReason: z.enum(['memory', 'cpu', 'unreachable', 'disk']).nullable().optional(),
+  platform: z.enum(['core', 'edge', 'atlas']).default('core'),
+  providerRef: z.record(z.string(), z.unknown()).nullable().optional(),
+  provisionState: z.string().nullable().optional(),
+  provisionError: z.string().nullable().optional(),
+  pausePercentOverride: z.number().int().nullable().optional(),
+  emptySince: z.coerce.date().nullable().optional(),
   created: z.coerce.date(),
 });
 
@@ -148,6 +154,12 @@ export const adminNodeUpdateSchema = z.lazy(() =>
       location: true,
       backupConfiguration: true,
       deploymentPausedReason: true, // plugged.host: the panel's own
+      platform: true,
+      providerRef: true,
+      provisionState: true,
+      provisionError: true,
+      pausePercentOverride: true,
+      emptySince: true,
       created: true,
     })
     .extend({

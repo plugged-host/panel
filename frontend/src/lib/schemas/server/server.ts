@@ -80,6 +80,7 @@ export const serverSchema = z.looseObject({
   suspension: serverSuspensionSchema.nullable(), // plugged.host
   limboState: serverLimboStateSchema.nullable().default(null), // plugged.host
   isDedicated: z.boolean().default(false), // plugged.host: a paid server on a dedicated plan
+  platform: z.enum(['core', 'edge', 'atlas']).default('core'), // plugged.host: Core, Edge, or Atlas
   isOwner: z.boolean(),
   isTransferring: z.boolean(),
   permissions: z.array(z.string()),

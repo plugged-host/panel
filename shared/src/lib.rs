@@ -24,6 +24,7 @@ pub mod allocations; // plugged.host
 pub mod allowance; // plugged.host
 pub mod allowance_cuts; // plugged.host
 pub mod anti_alt; // plugged.host
+pub mod atlas; // plugged.host: Atlas (per-server sandboxes + volumes)
 pub mod backup_notifications; // plugged.host
 pub mod badges; // plugged.host
 pub mod cache;
@@ -41,6 +42,7 @@ pub mod devboxes; // plugged.host
 pub mod discord; // plugged.host
 pub mod earn; // plugged.host
 pub mod economy; // plugged.host
+pub mod edge; // plugged.host: Edge (DSS auto-provisioned nodes)
 pub mod env;
 pub mod events;
 pub mod extensions;
@@ -69,6 +71,7 @@ pub mod panel_access; // plugged.host
 pub mod partners; // plugged.host
 pub mod payload;
 pub mod permissions;
+pub mod platform; // plugged.host: Core, Edge, Atlas tiers
 pub mod prelude;
 pub mod pricing; // plugged.host
 pub mod promos; // plugged.host

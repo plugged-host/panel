@@ -25,6 +25,12 @@ pub struct Location {
     pub tier: Option<compact_str::CompactString>,
     pub sort: i32,
     pub public: bool,
+    // plugged.host: Core, Edge, or Atlas platform tier + auto-sync metadata
+    pub platform: crate::platform::Platform,
+    pub provider_region: Option<compact_str::CompactString>,
+    pub provider_meta: serde_json::Value,
+    pub auto_synced: bool,
+    pub enabled: bool,
 
     pub created: chrono::NaiveDateTime,
 
@@ -84,6 +90,26 @@ impl BaseModel for Location {
                 compact_str::format_compact!("{prefix}public"),
             ),
             (
+                "locations.platform",
+                compact_str::format_compact!("{prefix}platform"),
+            ),
+            (
+                "locations.provider_region",
+                compact_str::format_compact!("{prefix}provider_region"),
+            ),
+            (
+                "locations.provider_meta",
+                compact_str::format_compact!("{prefix}provider_meta"),
+            ),
+            (
+                "locations.auto_synced",
+                compact_str::format_compact!("{prefix}auto_synced"),
+            ),
+            (
+                "locations.enabled",
+                compact_str::format_compact!("{prefix}enabled"),
+            ),
+            (
                 "locations.created",
                 compact_str::format_compact!("{prefix}created"),
             ),
@@ -108,6 +134,19 @@ impl BaseModel for Location {
             tier: row.try_get(compact_str::format_compact!("{prefix}tier").as_str())?, // plugged.host
             sort: row.try_get(compact_str::format_compact!("{prefix}sort").as_str())?, // plugged.host
             public: row.try_get(compact_str::format_compact!("{prefix}public").as_str())?, // plugged.host
+            platform: crate::platform::Platform::parse(
+                row.try_get::<String, _>(
+                    compact_str::format_compact!("{prefix}platform").as_str(),
+                )?
+                .as_str(),
+            ),
+            provider_region: row
+                .try_get(compact_str::format_compact!("{prefix}provider_region").as_str())?,
+            provider_meta: row
+                .try_get(compact_str::format_compact!("{prefix}provider_meta").as_str())?,
+            auto_synced: row
+                .try_get(compact_str::format_compact!("{prefix}auto_synced").as_str())?,
+            enabled: row.try_get(compact_str::format_compact!("{prefix}enabled").as_str())?,
             created: row.try_get(compact_str::format_compact!("{prefix}created").as_str())?,
             extension_data: Self::map_extensions(prefix, row)?,
         })
@@ -206,6 +245,10 @@ impl IntoAdminApiObject for Location {
                 tier: self.tier,     // plugged.host
                 sort: self.sort,     // plugged.host
                 public: self.public, // plugged.host
+                platform: self.platform,
+                provider_region: self.provider_region,
+                auto_synced: self.auto_synced,
+                enabled: self.enabled,
                 created: self.created.and_utc(),
             },
             api_object,
@@ -387,6 +430,8 @@ pub struct UpdateLocationOptions {
     pub sort: Option<i32>,
     #[garde(skip)]
     pub public: Option<bool>,
+    #[garde(skip)]
+    pub enabled: Option<bool>,
 }
 
 #[async_trait::async_trait]
@@ -447,6 +492,7 @@ impl UpdatableModel for Location {
             .set("tier", options.tier.as_ref()) // plugged.host
             .set("sort", options.sort) // plugged.host
             .set("public", options.public) // plugged.host
+            .set("enabled", options.enabled) // plugged.host
             .where_eq("uuid", self.uuid);
 
         query_builder.execute(&mut **transaction).await?;
@@ -472,6 +518,9 @@ impl UpdatableModel for Location {
         }
         if let Some(public) = options.public {
             self.public = public;
+        }
+        if let Some(enabled) = options.enabled {
+            self.enabled = enabled;
         }
 
         self.run_after_update_handlers(state, transaction).await?;
@@ -613,6 +662,10 @@ pub struct AdminApiLocation {
     pub tier: Option<compact_str::CompactString>,
     pub sort: i32,
     pub public: bool,
+    pub platform: crate::platform::Platform,
+    pub provider_region: Option<compact_str::CompactString>,
+    pub auto_synced: bool,
+    pub enabled: bool,
 
     pub created: chrono::DateTime<chrono::Utc>,
 }
