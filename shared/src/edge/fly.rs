@@ -23,6 +23,7 @@ pub struct ProviderRegion {
 pub struct IpAssignment {
     #[serde(default)]
     pub id: String,
+    #[serde(alias = "ip")]
     pub address: String,
     #[serde(default, rename = "type")]
     pub kind: String,
@@ -197,7 +198,9 @@ impl<'a> EdgeProviderClient<'a> {
             let text = response.text().await.unwrap_or_default();
             anyhow::bail!("Edge dedicated IPv4 allocation failed ({status}): {text}");
         }
-        Ok(response.json().await?)
+        let text = response.text().await.unwrap_or_default();
+        serde_json::from_str(&text)
+            .map_err(|err| anyhow::anyhow!("Edge IPv4 response decode failed ({err}): {text}"))
     }
 
     pub async fn create_volume(
@@ -226,7 +229,9 @@ impl<'a> EdgeProviderClient<'a> {
             let text = response.text().await.unwrap_or_default();
             anyhow::bail!("Edge volume creation failed ({status}): {text}");
         }
-        Ok(response.json().await?)
+        let text = response.text().await.unwrap_or_default();
+        serde_json::from_str(&text)
+            .map_err(|err| anyhow::anyhow!("Edge IPv4 response decode failed ({err}): {text}"))
     }
 
     pub async fn create_machine(
@@ -260,6 +265,8 @@ impl<'a> EdgeProviderClient<'a> {
             let text = response.text().await.unwrap_or_default();
             anyhow::bail!("Edge machine creation failed ({status}): {text}");
         }
-        Ok(response.json().await?)
+        let text = response.text().await.unwrap_or_default();
+        serde_json::from_str(&text)
+            .map_err(|err| anyhow::anyhow!("Edge IPv4 response decode failed ({err}): {text}"))
     }
 }
