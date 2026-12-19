@@ -1,10 +1,10 @@
 // plugged.host: Admin › Settings › Hosting › Edge (DSS credentials, specs, and auto-sync)
 import { faRotate } from '@fortawesome/free-solid-svg-icons';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
-import { NumberInput, PasswordInput, Switch, TextInput } from '@mantine/core';
+import { NumberInput, PasswordInput, Select, Switch, TextInput } from '@mantine/core';
 import { useEffect, useState } from 'react';
+import getDomains from '@/api/admin/domains/getDomains.ts';
 import { syncEdgeRegions } from '@/api/admin/platforms.ts';
-import getSettings from '@/api/admin/settings/getSettings.ts';
 import { axiosInstance, httpErrorToHuman } from '@/api/axios.ts';
 import Button from '@/elements/buttons/Button.tsx';
 import AdminSubContentContainer from '@/elements/containers/AdminSubContentContainer.tsx';
@@ -54,14 +54,18 @@ const defaults: EdgeFormState = {
 export default function EdgeContainer() {
   const { addToast } = useToast();
   const [form, setForm] = useState<EdgeFormState>(defaults);
+  const [domains, setDomains] = useState<{ value: string; label: string }[]>([]);
+  const [tokenSaved, setTokenSaved] = useState(false);
   const [saving, setSaving] = useState(false);
   const [syncing, setSyncing] = useState(false);
 
   useEffect(() => {
-    getSettings()
-      .then((s) => {
-        const edge = (s as Record<string, unknown>).edge as Record<string, unknown> | undefined;
+    axiosInstance
+      .get('/api/admin/settings')
+      .then(({ data }) => {
+        const edge = data?.settings?.edge as Record<string, unknown> | undefined;
         if (!edge) return;
+        setTokenSaved(Boolean(edge.api_token));
         setForm({
           enabled: Boolean(edge.enabled),
           api_token: '',
@@ -80,6 +84,18 @@ export default function EdgeContainer() {
           default_tier: String(edge.default_tier ?? ''),
           last_synced_at: (edge.last_synced_at as string | null) ?? null,
         });
+      })
+      .catch((err) => {
+        addToast(httpErrorToHuman(err), 'error');
+      });
+    getDomains()
+      .then((res) => {
+        setDomains(
+          res.domains.map((d) => ({
+            value: d.uuid,
+            label: d.synced ? d.name : `${d.name} (unlinked)`,
+          })),
+        );
       })
       .catch((err) => {
         addToast(httpErrorToHuman(err), 'error');
@@ -109,6 +125,9 @@ export default function EdgeContainer() {
         },
       });
       addToast('Edge settings saved.', 'success');
+      if (form.api_token.trim()) {
+        setTokenSaved(true);
+      }
       setForm((prev) => ({ ...prev, api_token: '' }));
     } catch (err) {
       addToast(httpErrorToHuman(err), 'error');
@@ -160,7 +179,7 @@ export default function EdgeContainer() {
         <div className='grid grid-cols-1 gap-4 sm:grid-cols-2'>
           <PasswordInput
             label='Provider API Token'
-            placeholder='Leave blank to keep stored token'
+            placeholder={tokenSaved ? 'Saved — leave blank to keep' : 'Enter org deploy token'}
             value={form.api_token}
             onChange={(e) => setForm({ ...form, api_token: e.currentTarget.value })}
           />
@@ -174,11 +193,14 @@ export default function EdgeContainer() {
             value={form.app_prefix}
             onChange={(e) => setForm({ ...form, app_prefix: e.currentTarget.value })}
           />
-          <TextInput
-            label='Node DNS Domain UUID (Admin › Domains)'
-            placeholder='UUID of Cloudflare-linked domain'
-            value={form.node_domain_uuid}
-            onChange={(e) => setForm({ ...form, node_domain_uuid: e.currentTarget.value })}
+          <Select
+            label='Node DNS Domain'
+            placeholder='Select a domain'
+            clearable
+            searchable
+            data={domains}
+            value={form.node_domain_uuid || null}
+            onChange={(value) => setForm({ ...form, node_domain_uuid: value ?? '' })}
           />
           <TextInput
             label='Edge Node OCI Image'

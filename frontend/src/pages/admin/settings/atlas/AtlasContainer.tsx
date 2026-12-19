@@ -4,7 +4,6 @@ import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { NumberInput, PasswordInput, Switch, TextInput } from '@mantine/core';
 import { useEffect, useState } from 'react';
 import { syncAtlasRegions } from '@/api/admin/platforms.ts';
-import getSettings from '@/api/admin/settings/getSettings.ts';
 import { axiosInstance, httpErrorToHuman } from '@/api/axios.ts';
 import Button from '@/elements/buttons/Button.tsx';
 import AdminSubContentContainer from '@/elements/containers/AdminSubContentContainer.tsx';
@@ -48,9 +47,10 @@ export default function AtlasContainer() {
   const [syncing, setSyncing] = useState(false);
 
   useEffect(() => {
-    getSettings()
-      .then((s) => {
-        const atlas = (s as Record<string, unknown>).atlas as Record<string, unknown> | undefined;
+    axiosInstance
+      .get('/api/admin/settings')
+      .then(({ data }) => {
+        const atlas = data?.settings?.atlas as Record<string, unknown> | undefined;
         if (!atlas) return;
         setForm({
           enabled: Boolean(atlas.enabled),
