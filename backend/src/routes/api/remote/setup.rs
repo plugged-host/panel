@@ -38,7 +38,7 @@ pub async fn finish(state: GetState, node: GetNode) -> ApiResponseResult {
     }
     let updated = sqlx::query(
         "UPDATE nodes SET memory = $1, disk = $2, deployment_enabled = TRUE
-         WHERE uuid = $3 AND token_id = $4 AND url = $5 AND role = 'game'
+         WHERE uuid = $3 AND token_id = $4 AND TRIM(TRAILING '/' FROM url) = TRIM(TRAILING '/' FROM $5) AND role = 'game'
          AND NOT deployment_enabled AND NOT maintenance_enabled
          AND NOT EXISTS (SELECT 1 FROM servers WHERE node_uuid = $3)
          AND EXISTS (SELECT 1 FROM node_allocations WHERE node_uuid = $3)",

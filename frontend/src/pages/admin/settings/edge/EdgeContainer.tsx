@@ -213,6 +213,15 @@ export default function EdgeContainer() {
             value={form.port_ranges}
             onChange={(e) => setForm({ ...form, port_ranges: e.currentTarget.value })}
           />
+          <Select
+            label='CPU Class'
+            data={[
+              { value: 'performance', label: 'Performance (16c / 128 GB)' },
+              { value: 'shared', label: 'Shared (up to 8c / 16 GB)' },
+            ]}
+            value={form.node_cpu_kind}
+            onChange={(value) => setForm({ ...form, node_cpu_kind: value ?? 'performance' })}
+          />
           <NumberInput
             label='Memory per Node (MiB)'
             value={form.node_memory_mb}

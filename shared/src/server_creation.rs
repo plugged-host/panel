@@ -938,6 +938,115 @@ async fn create_locked(
         )
     };
 
+    // plugged.host: Atlas locations use their internal virtual gateway node (no Wings placement/allocations)
+    if location.platform == crate::platform::Platform::Atlas {
+        let gw_node_uuid: uuid::Uuid = sqlx::query_scalar(
+            "SELECT uuid FROM nodes WHERE location_uuid = $1 AND platform = 'atlas' LIMIT 1",
+        )
+        .bind(location.uuid)
+        .fetch_optional(state.database.read())
+        .await?
+        .ok_or_else(|| CreateError::NoNode("Atlas gateway node is missing for this location".into()))?;
+
+        // Reserve a local TCP allocation port on the Atlas gateway node (1 primary port; players may add up to 3 total)
+        let alloc_uuid: uuid::Uuid = sqlx::query_scalar(
+            r#"
+            WITH used_ports AS (
+                SELECT port FROM node_allocations WHERE node_uuid = $1
+            ),
+            free_port AS (
+                SELECT p FROM generate_series(25565, 60000) AS p
+                WHERE p NOT IN (SELECT port FROM used_ports)
+                LIMIT 1
+            )
+            INSERT INTO node_allocations (node_uuid, ip, port)
+            SELECT $1, '0.0.0.0'::inet, p FROM free_port
+            RETURNING uuid
+            "#,
+        )
+        .bind(gw_node_uuid)
+        .fetch_one(state.database.write())
+        .await?;
+
+        let feature_limits: ApiServerFeatureLimits = serde_json::from_value(serde_json::json!({
+            "allocations": limit_allocations.clamp(1, crate::platform::ATLAS_MAX_PORTS),
+            "databases": limit_databases,
+            "backups": limit_backups,
+            "schedules": limit_schedules,
+        }))?;
+
+        let mut server_variables = HashMap::new();
+        if let (Some(variable), Some(variant)) = (&game.variable, variant)
+            && let Some(v) = variables.iter().find(|v| v.env_variable == *variable)
+        {
+            server_variables.insert(v.uuid, variant.value.clone());
+        }
+
+        let mut server = Server::create(
+            state,
+            CreateServerOptions {
+                node_uuid: gw_node_uuid,
+                owner_uuid: user.uuid,
+                egg_uuid: egg.uuid,
+                backup_configuration_uuid: None,
+                allocation_uuid: Some(alloc_uuid),
+                allocation_uuids: Vec::new(),
+                start_on_completion: false,
+                skip_installer: true,
+                external_id: None,
+                name: request.name.trim().into(),
+                description: None,
+                limits,
+                pinned_cpus: Vec::new(),
+                startup: startup.clone(),
+                image: image.clone(),
+                labels: Default::default(),
+                timezone: None,
+                trash: None,
+                hugepages_passthrough_enabled: false,
+                kvm_passthrough_enabled: false,
+                feature_limits,
+                variables: server_variables,
+            },
+        )
+        .await?;
+
+        sqlx::query("UPDATE servers SET platform = 'atlas' WHERE uuid = $1")
+            .bind(server.uuid)
+            .execute(state.database.write())
+            .await
+            .map_err(anyhow::Error::from)?;
+        server.platform = crate::platform::Platform::Atlas;
+
+        let region = location.provider_region.as_deref().unwrap_or("us-east");
+        crate::atlas::register_server(state, server.uuid, region).await?;
+
+        if let (Some(name), Some(domain_uuid)) = (
+            request.subdomain.as_deref().map(str::trim).filter(|s| !s.is_empty()),
+            request.subdomain_domain_uuid,
+        ) && let Err(err) = crate::subdomains::create(
+            state,
+            &server,
+            crate::subdomains::Create {
+                name: name.to_ascii_lowercase(),
+                domain_uuid: Some(domain_uuid),
+            },
+        )
+        .await
+        {
+            tracing::warn!(server = %server.uuid, "initial free Atlas subdomain failed: {}", err.message());
+        }
+
+        if request.eula {
+            state
+                .cache
+                .set(&eula_marker(server.uuid), EULA_MARKER_SECONDS, &true)
+                .await
+                .ok();
+        }
+        return Ok(server);
+    }
+
     // only nodes for players' servers, the same weighting as an admin deploy's defaults
     let nodes = Node::by_location_uuids_most_eligible(
         &state.database,

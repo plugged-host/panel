@@ -2735,6 +2735,11 @@ impl CreatableModel for Server {
 
                     transaction.commit().await?;
 
+                    // plugged.host: Atlas servers run on isolated sandboxes + Volumes (no Wings post_servers)
+                    if node.platform == crate::platform::Platform::Atlas {
+                        return Ok(result);
+                    }
+
                     if let Err(err) = node
                         .api_client(&state.database)
                         .await?

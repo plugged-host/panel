@@ -627,14 +627,12 @@ async fn execute_provision(
     {
         Ok(m) => m,
         Err(err) => {
-            sqlx::query(
-                "UPDATE nodes SET provision_state = 'failed', provision_error = $2 WHERE uuid = $1",
-            )
-            .bind(node.uuid)
-            .bind(format!("{err:#}"))
-            .execute(state.database.write())
-            .await
-            .ok();
+            sqlx::query("DELETE FROM nodes WHERE uuid = $1 AND platform = 'edge' AND NOT EXISTS (SELECT 1 FROM servers WHERE node_uuid = $1)")
+                .bind(node.uuid)
+                .execute(state.database.write())
+                .await
+                .ok();
+            Node::invalidate_cached(&state.database, node.uuid).await;
             cleanup(http.clone(), token.into(), cf_token.clone(), pref).await;
             return Err(err);
         }
@@ -674,13 +672,13 @@ async fn execute_provision(
     }
 
     if !ready {
-        sqlx::query(
-            "UPDATE nodes SET provision_state = 'failed', provision_error = 'node did not finish setup in time' WHERE uuid = $1",
-        )
-        .bind(node.uuid)
-        .execute(state.database.write())
-        .await
-        .ok();
+        sqlx::query("DELETE FROM nodes WHERE uuid = $1 AND platform = 'edge' AND NOT EXISTS (SELECT 1 FROM servers WHERE node_uuid = $1)")
+            .bind(node.uuid)
+            .execute(state.database.write())
+            .await
+            .ok();
+        Node::invalidate_cached(&state.database, node.uuid).await;
+        cleanup(http.clone(), token.into(), cf_token.clone(), pref).await;
         anyhow::bail!("Edge node did not finish enrollment in time");
     }
 

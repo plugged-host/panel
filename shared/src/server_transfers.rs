@@ -1604,6 +1604,24 @@ async fn start_attempt(
         .ok_or(TransferError::NotMoving)?;
     let source = server.node.fetch_cached(&state.database).await?;
     let location_uuid = request.location_uuid.unwrap_or(source.location.uuid);
+    // plugged.host: Atlas blocks UDP games; Edge auto-spawns a fresh node when none can take it
+    let dest_platform: crate::platform::Platform = sqlx::query_scalar::<_, String>(
+        "SELECT platform FROM locations WHERE uuid = $1",
+    )
+    .bind(location_uuid)
+    .fetch_optional(state.database.read())
+    .await
+    .ok()
+    .flatten()
+    .map(|p| crate::platform::Platform::parse(&p))
+    .unwrap_or(crate::platform::Platform::Core);
+    if dest_platform == crate::platform::Platform::Atlas
+        && crate::atlas::egg_requires_udp(&server.egg)
+    {
+        return Err(TransferError::NoNode(
+            "This game requires UDP, which is not supported on Atlas locations. Choose a Core or Edge location instead.".into(),
+        ));
+    }
     // players' servers go to game nodes; an admin's move stays among nodes of the source's role
     // plugged.host: a limbo restore leaves a limbo node for a game node
     let role = if request.origin == ORIGIN_USER || request.origin == ORIGIN_LIMBO {
@@ -1684,6 +1702,32 @@ async fn start_attempt(
         .await;
 
         return Ok(());
+    }
+
+    // plugged.host: when transferring to an Edge location with no ready node that fits,
+    // enqueue a fresh Edge node automatically and keep the transfer queued until it is ready.
+    if dest_platform == crate::platform::Platform::Edge {
+        match crate::edge::enqueue_node_provision(state, location_uuid, request.user_uuid).await {
+            Ok(job) => {
+                tracing::info!(
+                    server = %server.uuid,
+                    location = %location_uuid,
+                    job = %job.uuid,
+                    "transfer queued while Edge node provisions"
+                );
+                request.status = QUEUED.into();
+                request.error = Some("Preparing Edge capacity in this location…".into());
+                request.save(&state.database).await?;
+                return Ok(());
+            }
+            Err(err) => {
+                tracing::warn!(
+                    server = %server.uuid,
+                    location = %location_uuid,
+                    "Edge auto-provision for transfer failed: {err:#}"
+                );
+            }
+        }
     }
 
     let reason = match Node::find_deployment_blocker(

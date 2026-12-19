@@ -371,7 +371,8 @@ async fn sync_components(
         SELECT 'node', nodes.uuid, nodes.name, nodes.role = 'game',
             (SELECT COALESCE(MAX(sort), 0) FROM status_components) + ROW_NUMBER() OVER (ORDER BY nodes.created)
         FROM nodes
-        WHERE NOT EXISTS (SELECT 1 FROM status_components WHERE status_components.node_uuid = nodes.uuid)
+        WHERE (nodes.platform = 'core' OR (nodes.platform = 'edge' AND nodes.provision_state = 'ready'))
+          AND NOT EXISTS (SELECT 1 FROM status_components WHERE status_components.node_uuid = nodes.uuid)
         "#,
     )
     .execute(database.write())
