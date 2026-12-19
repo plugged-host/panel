@@ -1239,16 +1239,19 @@ pub async fn follow_atlas(state: &crate::State, server_uuid: uuid::Uuid, host: &
             )
             .await
             {
-                tracing::warn!(server = %server_uuid, fqdn = %subdomain.fqdn(), "failed to update Atlas DNS records: {err}");
-            } else {
-                tracing::info!(server = %server_uuid, fqdn = %subdomain.fqdn(), host, port, "updated Atlas SRV record");
-            }
-            {
                 tracing::warn!(
                     server = %server_uuid,
                     subdomain = %subdomain.fqdn(),
                     "failed to update Atlas subdomain: {}",
                     err.message()
+                );
+            } else {
+                tracing::info!(
+                    server = %server_uuid,
+                    subdomain = %subdomain.fqdn(),
+                    host,
+                    port,
+                    "updated Atlas SRV record"
                 );
             }
         }
