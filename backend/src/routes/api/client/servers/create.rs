@@ -224,7 +224,12 @@ mod dedicated {
         ) -> ApiResponseResult {
             permissions.has_user_permission("servers.read")?;
 
-            let (pricing, self_service) = {
+            let is_cn = shared::noprofit::Link::by_user_uuid(&state.database, user.uuid)
+                .await?
+                .is_some_and(|link| link.is_cn());
+            let (pricing, self_service) = if is_cn {
+                (None, false)
+            } else {
                 let settings = state.settings.get().await?;
                 (
                     settings.paid.enabled.then(|| settings.paid.pricing()),
@@ -307,6 +312,14 @@ mod dedicated {
             activity_logger: GetUserActivityLogger,
             shared::Payload(data): shared::Payload<Payload>,
         ) -> ApiResponseResult {
+            if shared::noprofit::Link::by_user_uuid(&state.database, user.uuid)
+                .await?
+                .is_some_and(|link| link.is_cn())
+            {
+                return ApiResponse::error("Paid plans are not available for this account region.")
+                    .with_status(StatusCode::FORBIDDEN)
+                    .ok();
+            }
             if let Err(errors) = shared::utils::validate_data(&data) {
                 return ApiResponse::new_serialized(ApiError::new_strings_value(errors))
                     .with_status(StatusCode::BAD_REQUEST)

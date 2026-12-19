@@ -88,6 +88,15 @@ mod post {
         activity_logger: GetServerActivityLogger,
         shared::Payload(data): shared::Payload<Payload>,
     ) -> ApiResponseResult {
+        // Paid billing is disabled for China (.cv) accounts.
+        if shared::noprofit::Link::by_user_uuid(&state.database, user.uuid)
+            .await?
+            .is_some_and(|link| link.is_cn())
+        {
+            return ApiResponse::error("Paid plans are not available for this account region.")
+                .with_status(StatusCode::FORBIDDEN)
+                .ok();
+        }
         // it is the owner's money
         if server.owner.uuid != user.uuid {
             return ApiResponse::error("only the server's owner can change what it is paid with")
@@ -182,6 +191,15 @@ mod pay {
         server: GetServer,
         activity_logger: GetServerActivityLogger,
     ) -> ApiResponseResult {
+        // Paid billing is disabled for China (.cv) accounts.
+        if shared::noprofit::Link::by_user_uuid(&state.database, user.uuid)
+            .await?
+            .is_some_and(|link| link.is_cn())
+        {
+            return ApiResponse::error("Paid plans are not available for this account region.")
+                .with_status(StatusCode::FORBIDDEN)
+                .ok();
+        }
         // it is the owner's money
         if server.owner.uuid != user.uuid {
             return ApiResponse::error("only the server's owner can change what it is paid with")

@@ -15,6 +15,7 @@ mod get {
     #[derive(ToSchema, Serialize)]
     struct ResponseAccount {
         account_id: i64,
+        region: String,
         username: String,
         ultra: bool,
         is_admin: bool,
@@ -49,20 +50,29 @@ mod get {
 
         let account = shared::noprofit::Link::by_user_uuid(&state.database, user.uuid)
             .await?
-            .map(|link| ResponseAccount {
-                account_id: link.account_id,
-                username: link.username,
-                ultra: link.ultra,
-                is_admin: link.is_admin,
-                credits: link.credits,
-                funds: link.funds,
-                plan: link.plan,
-                discord: link.discord,
-                synced: link.synced,
+            .map(|link| {
+                let is_cn = link.is_cn();
+                ResponseAccount {
+                    account_id: link.account_id,
+                    region: link.region,
+                    username: link.username,
+                    ultra: if is_cn { false } else { link.ultra },
+                    is_admin: link.is_admin,
+                    credits: link.credits,
+                    funds: if is_cn { 0 } else { link.funds },
+                    plan: link.plan,
+                    discord: if is_cn { None } else { link.discord },
+                    synced: link.synced,
+                }
             });
 
+        let accounts_url = match &account {
+            Some(a) if a.region.eq_ignore_ascii_case("cn") => noprofit.accounts_cn_url.as_str(),
+            _ => noprofit.accounts_url.as_str(),
+        };
+
         ApiResponse::new_serialized(Response {
-            accounts_url: Some(noprofit.accounts_url.as_str()),
+            accounts_url: Some(accounts_url),
             account,
         })
         .ok()
