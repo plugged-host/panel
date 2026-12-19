@@ -14,13 +14,17 @@ import datetime as dt
 import hashlib
 import hmac
 import io
+import ipaddress
 import json
 import mimetypes
 import os
 import posixpath
 import re
+import socket
 import tarfile
 import time
+import urllib.parse
+import zipfile
 from collections import deque
 from pathlib import Path
 from typing import Any
@@ -796,6 +800,130 @@ async def wings_system_stats(request: Request) -> Response:
     )
 
 
+@app.get("/api/system")
+async def wings_system_info(request: Request) -> Response:
+    return _wings_resp(
+        request,
+        {
+            "architecture": "x86_64",
+            "cpu_count": 0,
+            "kernel_version": "atlas",
+            "os": "linux",
+            "version": "atlas-gateway",
+            "bandwidth": {"enabled": False, "ready": False, "reason": None},
+        },
+    )
+
+
+@app.get("/api/system/overview")
+async def wings_system_overview(request: Request) -> Response:
+    total = len(state.meta)
+    online = sum(
+        1
+        for m in state.meta.values()
+        if str(m.get("state", "offline")) in ("starting", "running", "stopping")
+    )
+    return _wings_resp(
+        request,
+        {
+            "version": "atlas-gateway",
+            "local_time": dt.datetime.now(dt.timezone.utc).isoformat(),
+            "container_type": "none",
+            "cpu": {
+                "name": "Atlas",
+                "brand": "Atlas",
+                "vendor_id": "atlas",
+                "frequency_mhz": 0,
+                "cpu_count": 0,
+            },
+            "memory": {
+                "total_bytes": 0,
+                "free_bytes": 0,
+                "used_bytes": 0,
+                "used_bytes_process": 0,
+            },
+            "servers": {
+                "total": total,
+                "online": online,
+                "offline": max(0, total - online),
+            },
+            "architecture": "x86_64",
+            "kernel_version": "atlas",
+            "upgrade": None,
+        },
+    )
+
+
+@app.get("/api/system/ips")
+async def wings_system_ips(request: Request) -> Response:
+    return _wings_resp(request, {"ips": []})
+
+
+@app.get("/api/system/load")
+async def wings_system_load(request: Request) -> Response:
+    return _wings_resp(request, {"load": [0.0, 0.0, 0.0], "cpus": 0, "cpu_percent": 0.0})
+
+
+@app.get("/api/public/resources")
+async def wings_public_resources(request: Request) -> Response:
+    return _wings_resp(request, {"disk": {"total": 0, "used": 0}})
+
+
+@app.get("/api/system/processes")
+async def wings_system_processes(request: Request) -> Response:
+    return _wings_resp(
+        request,
+        {
+            "host": {"load": [0.0, 0.0, 0.0], "cpus": 0, "cpu_percent": 0.0},
+            "containers": [],
+            "host_processes": [],
+            "span": 60.0,
+        },
+    )
+
+
+@app.post("/api/system/orphans")
+async def wings_system_orphans(request: Request) -> Response:
+    return _wings_resp(request, {"was_loaded": False})
+
+
+@app.post("/api/deauthorize-user")
+@app.post("/api/permissions/invalidate")
+@app.post("/api/update")
+async def wings_global_noop(request: Request) -> Response:
+    return _wings_resp(request, {})
+
+
+@app.get("/api/servers/{server_uuid}/processes")
+async def wings_server_processes(request: Request, server_uuid: str) -> Response:
+    return _wings_resp(request, {"container": None, "span": 60.0})
+
+
+@app.post("/api/servers/{server_uuid}/ws/broadcast")
+async def wings_server_ws_broadcast(request: Request, server_uuid: str) -> Response:
+    body = await _read_wings_body(request)
+    message = body.get("message")
+    if isinstance(message, dict):
+        payload = json.dumps(message)
+        for ws in list(state.sockets.get(server_uuid) or ()):
+            try:
+                await ws.send_text(payload)
+            except Exception:
+                pass
+    return _wings_resp(request, {})
+
+
+@app.post("/api/servers/{server_uuid}/ws/deny")
+@app.post("/api/servers/{server_uuid}/ws/permissions")
+async def wings_server_ws_noop(request: Request, server_uuid: str) -> Response:
+    return _wings_resp(request, {})
+
+
+@app.get("/api/servers/{server_uuid}/version")
+async def wings_server_version(request: Request, server_uuid: str) -> Response:
+    raise HTTPException(status_code=404, detail="Version hash is unavailable for this server")
+
+
 @app.get("/api/servers/utilization")
 async def wings_servers_utilization(request: Request) -> Response:
     data = {uuid: _resource_usage(uuid) for uuid in state.meta}
@@ -938,7 +1066,7 @@ async def wings_files_write(
         await asyncio.to_thread(_upload)
     except Exception as exc:
         raise HTTPException(status_code=500, detail=f"Could not write file: {type(exc).__name__}: {exc}") from exc
-    return _wings_resp(request, {})
+    return _wings_resp(request, {"revision_id": None})
 
 
 @app.post("/api/servers/{server_uuid}/files/create-directory")
@@ -996,17 +1124,117 @@ async def wings_files_revisions(request: Request, server_uuid: str) -> Response:
 
 @app.post("/api/servers/{server_uuid}/files/ignore-matches")
 async def wings_files_ignore_matches(request: Request, server_uuid: str) -> Response:
-    return _wings_resp(request, {"matches": []})
+    body = await _read_wings_body(request)
+    patterns = body.get("patterns") or []
+    return _wings_resp(request, {"counts": [0 for _ in patterns]})
 
 
 @app.get("/api/servers/{server_uuid}/files/directory-sizes")
-async def wings_files_dir_sizes(request: Request, server_uuid: str) -> Response:
-    return _wings_resp(request, {"sizes": []})
+async def wings_files_dir_sizes(
+    request: Request,
+    server_uuid: str,
+    directory: str = Query(default="/"),
+    depth: int = Query(default=2, ge=0, le=10),
+) -> Response:
+    root = _safe_vol_path(directory)
+    vol = await asyncio.to_thread(_get_volume, server_uuid)
+
+    def _compute() -> dict[str, Any]:
+        max_entries = 2000
+        truncated = False
+        try:
+            raw_entries = list(vol.listdir(root, recursive=True))
+        except Exception:
+            raw_entries = []
+        if len(raw_entries) > max_entries:
+            raw_entries = raw_entries[:max_entries]
+            truncated = True
+
+        root_rel = root.strip("/")
+        files_size = 0
+        total_size = 0
+        child_totals: dict[str, int] = {}
+
+        for e in raw_entries:
+            if int(getattr(e, "type", 1)) != 1:
+                continue
+            p = str(getattr(e, "path", "")).strip("/")
+            if posixpath.basename(p) == ".atlas_installed":
+                continue
+            size = int(getattr(e, "size", 0) or 0)
+            total_size += size
+            sub = p[len(root_rel) :].lstrip("/") if root_rel and p.startswith(root_rel) else p
+            if "/" not in sub:
+                files_size += size
+            else:
+                top = sub.split("/", 1)[0]
+                child_totals[top] = child_totals.get(top, 0) + size
+
+        children = []
+        if depth > 0:
+            for name, sz in sorted(child_totals.items(), key=lambda kv: -kv[1]):
+                children.append(
+                    {
+                        "name": name,
+                        "size": sz,
+                        "size_physical": sz,
+                        "files_size": sz,
+                        "inaccessible_size": 0,
+                        "other_size": 0,
+                        "other_count": 0,
+                        "truncated": False,
+                        "children": [],
+                    }
+                )
+        return {
+            "name": posixpath.basename(root_rel) or "/",
+            "size": total_size,
+            "size_physical": total_size,
+            "files_size": files_size,
+            "inaccessible_size": 0,
+            "other_size": 0,
+            "other_count": 0,
+            "truncated": truncated,
+            "children": children,
+        }
+
+    return _wings_resp(request, await asyncio.to_thread(_compute))
 
 
+@app.post("/api/servers/{server_uuid}/files/chmod")
 @app.put("/api/servers/{server_uuid}/files/chmod")
 async def wings_files_chmod(request: Request, server_uuid: str) -> Response:
-    return _wings_resp(request, {})
+    body = await _read_wings_body(request)
+    files = body.get("files") or []
+    return _wings_resp(request, {"updated": len(files)})
+
+
+def _assert_safe_pull_url(url: str) -> None:
+    parsed = urllib.parse.urlparse(url)
+    if parsed.scheme not in ("http", "https"):
+        raise HTTPException(status_code=400, detail="Only http and https URLs are allowed")
+    host = parsed.hostname
+    if not host:
+        raise HTTPException(status_code=400, detail="Invalid download URL")
+    try:
+        infos = socket.getaddrinfo(host, None)
+    except Exception as exc:
+        raise HTTPException(status_code=400, detail="Could not resolve download host") from exc
+    for info in infos:
+        ip_str = info[4][0]
+        try:
+            ip = ipaddress.ip_address(ip_str)
+        except ValueError:
+            continue
+        if (
+            ip.is_private
+            or ip.is_loopback
+            or ip.is_link_local
+            or ip.is_multicast
+            or ip.is_reserved
+            or ip.is_unspecified
+        ):
+            raise HTTPException(status_code=400, detail="Download URL resolves to a blocked address")
 
 
 @app.get("/api/servers/{server_uuid}/files/pull")
@@ -1024,13 +1252,14 @@ async def wings_files_pull(request: Request, server_uuid: str) -> Response:
     file_name = body.get("file_name")
     if not url:
         raise HTTPException(status_code=400, detail="Download URL is required")
+    await asyncio.to_thread(_assert_safe_pull_url, url)
 
     def _download() -> dict[str, Any]:
         req = urllib.request.Request(url, headers={"User-Agent": "plugged-host-atlas/1.0"})
         with urllib.request.urlopen(req, timeout=120) as resp:
-            data = resp.read()
+            data = resp.read(256 * 1024 * 1024)
             fname = str(file_name).strip() if file_name else posixpath.basename(url.split("?")[0]) or "download.bin"
-            return {"name": fname, "data": data}
+            return {"name": posixpath.basename(fname), "data": data}
 
     try:
         dl = await asyncio.to_thread(_download)
@@ -1042,7 +1271,7 @@ async def wings_files_pull(request: Request, server_uuid: str) -> Response:
                 batch.put_file(io.BytesIO(dl["data"]), target)
 
         await asyncio.to_thread(_upload)
-        return _wings_resp(request, {"identifier": target})
+        return _wings_resp(request, {})
     except HTTPException:
         raise
     except Exception as exc:
@@ -1131,14 +1360,38 @@ async def wings_files_copy(request: Request, server_uuid: str) -> Response:
     src = _safe_vol_path(str(body.get("path", "/"))).lstrip("/")
     name = body.get("name")
     parent = posixpath.dirname(src)
-    dst_name = str(name).strip() if name else f"copy-{posixpath.basename(src)}"
+    dst_name = posixpath.basename(str(name).strip()) if name else f"copy-{posixpath.basename(src)}"
     dst = posixpath.normpath(posixpath.join(parent, dst_name)).lstrip("/")
     vol = await asyncio.to_thread(_get_volume, server_uuid)
     try:
         await asyncio.to_thread(vol.copy_files, [src], dst)
+        parent_dir = "/" + posixpath.dirname(dst).strip("/")
+        raw_entries = await asyncio.to_thread(vol.listdir, parent_dir)
+        for e in raw_entries:
+            if posixpath.basename(str(getattr(e, "path", "")).rstrip("/")) == dst_name:
+                return _wings_resp(request, _file_entry_to_wings(e))
     except Exception as exc:
         raise HTTPException(status_code=500, detail=f"Could not copy file: {exc}") from exc
-    return _wings_resp(request, {})
+    now_ts = dt.datetime.now(dt.timezone.utc).isoformat()
+    return _wings_resp(
+        request,
+        {
+            "name": dst_name,
+            "mode": "-rw-r--r--",
+            "mode_bits": "0644",
+            "size": 0,
+            "size_physical": 0,
+            "editable": False,
+            "inner_editable": False,
+            "directory": False,
+            "file": True,
+            "symlink": False,
+            "virtual": False,
+            "mime": mimetypes.guess_type(dst_name)[0] or "application/octet-stream",
+            "created": now_ts,
+            "modified": now_ts,
+        },
+    )
 
 
 @app.post("/api/servers/{server_uuid}/files/copy-many")
@@ -1147,6 +1400,7 @@ async def wings_files_copy_many(request: Request, server_uuid: str) -> Response:
     root = str(body.get("root", "/"))
     files = body.get("files") or []
     vol = await asyncio.to_thread(_get_volume, server_uuid)
+    copied = 0
     for item in files:
         if not isinstance(item, dict):
             continue
@@ -1154,6 +1408,179 @@ async def wings_files_copy_many(request: Request, server_uuid: str) -> Response:
         dst = _safe_vol_path(root, str(item.get("to", ""))).lstrip("/")
         if src and dst:
             await asyncio.to_thread(vol.copy_files, [src], dst)
+            copied += 1
+    return _wings_resp(request, {"copied": copied, "skipped": []})
+
+
+@app.post("/api/servers/{server_uuid}/files/compress")
+async def wings_files_compress(request: Request, server_uuid: str) -> Response:
+    body = await _read_wings_body(request)
+    root = str(body.get("root", "/"))
+    files = [str(f) for f in (body.get("files") or []) if f]
+    fmt = str(body.get("format", "tar_gz")).lower()
+    raw_name = body.get("name")
+    ext_map = {
+        "tar": ".tar",
+        "tar_gz": ".tar.gz",
+        "tar_bz2": ".tar.bz2",
+        "tar_xz": ".tar.xz",
+        "zip": ".zip",
+    }
+    ext = ext_map.get(fmt, ".tar.gz")
+    if fmt not in ext_map:
+        fmt = "tar_gz"
+    stamp = dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H-%M-%SZ")
+    archive_name = posixpath.basename(str(raw_name).strip()) if raw_name else f"archive-{stamp}{ext}"
+    if not archive_name.endswith(ext):
+        archive_name = f"{archive_name}{ext}"
+    dest = _safe_vol_path(root, archive_name).lstrip("/")
+    root_clean = _safe_vol_path(root).strip("/")
+    vol = await asyncio.to_thread(_get_volume, server_uuid)
+
+    def _collect_and_pack() -> int:
+        to_pack: list[tuple[str, str, int]] = []
+        for f in files:
+            target = _safe_vol_path(root, f)
+            rel_base = target.lstrip("/")
+            try:
+                entries = list(vol.listdir(target, recursive=True))
+            except Exception:
+                entries = []
+            if not entries:
+                arcname = rel_base[len(root_clean) :].lstrip("/") if root_clean and rel_base.startswith(root_clean) else posixpath.basename(rel_base)
+                to_pack.append((rel_base, arcname or posixpath.basename(rel_base), 0))
+            else:
+                for e in entries:
+                    if int(getattr(e, "type", 1)) != 1:
+                        continue
+                    p = str(getattr(e, "path", "")).lstrip("/")
+                    if posixpath.basename(p) == ".atlas_installed":
+                        continue
+                    arcname = p[len(root_clean) :].lstrip("/") if root_clean and p.startswith(root_clean) else p
+                    to_pack.append((p, arcname or posixpath.basename(p), int(getattr(e, "mtime", 0) or 0)))
+
+        out = io.BytesIO()
+        if fmt == "zip":
+            with zipfile.ZipFile(out, mode="w", compression=zipfile.ZIP_DEFLATED) as zf:
+                for vol_path, arcname, _mtime in to_pack:
+                    buf = io.BytesIO()
+                    try:
+                        vol.read_file_into_fileobj(vol_path, buf)
+                    except Exception:
+                        continue
+                    zf.writestr(arcname, buf.getvalue())
+        else:
+            mode_map = {"tar": "w", "tar_gz": "w:gz", "tar_bz2": "w:bz2", "tar_xz": "w:xz"}
+            with tarfile.open(fileobj=out, mode=mode_map[fmt]) as tf:
+                for vol_path, arcname, mtime in to_pack:
+                    buf = io.BytesIO()
+                    try:
+                        vol.read_file_into_fileobj(vol_path, buf)
+                    except Exception:
+                        continue
+                    data = buf.getvalue()
+                    info = tarfile.TarInfo(name=arcname)
+                    info.size = len(data)
+                    info.mtime = mtime
+                    tf.addfile(info, io.BytesIO(data))
+
+        payload = out.getvalue()
+        with vol.batch_upload(force=True) as batch:
+            batch.put_file(io.BytesIO(payload), dest)
+        return len(payload)
+
+    try:
+        size = await asyncio.to_thread(_collect_and_pack)
+    except HTTPException:
+        raise
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=f"Could not create archive: {type(exc).__name__}: {exc}") from exc
+
+    now_ts = dt.datetime.now(dt.timezone.utc).isoformat()
+    return _wings_resp(
+        request,
+        {
+            "name": archive_name,
+            "mode": "-rw-r--r--",
+            "mode_bits": "0644",
+            "size": size,
+            "size_physical": size,
+            "editable": False,
+            "inner_editable": False,
+            "directory": False,
+            "file": True,
+            "symlink": False,
+            "virtual": False,
+            "mime": mimetypes.guess_type(archive_name)[0] or "application/octet-stream",
+            "created": now_ts,
+            "modified": now_ts,
+        },
+    )
+
+
+@app.post("/api/servers/{server_uuid}/files/decompress")
+async def wings_files_decompress(request: Request, server_uuid: str) -> Response:
+    body = await _read_wings_body(request)
+    root = str(body.get("root", "/"))
+    fname = str(body.get("file", "")).strip()
+    if not fname:
+        raise HTTPException(status_code=400, detail="Archive file is required")
+    target = _safe_vol_path(root, fname).lstrip("/")
+    vol = await asyncio.to_thread(_get_volume, server_uuid)
+
+    def _extract() -> None:
+        buf = io.BytesIO()
+        vol.read_file_into_fileobj(target, buf)
+        raw = buf.getvalue()
+        max_total = 512 * 1024 * 1024
+        total_out = 0
+        extracted: list[tuple[str, bytes]] = []
+        lower = fname.lower()
+        if lower.endswith(".zip"):
+            with zipfile.ZipFile(io.BytesIO(raw), mode="r") as zf:
+                for info in zf.infolist():
+                    if info.is_dir():
+                        continue
+                    member = info.filename.lstrip("/")
+                    if not member or ".." in member.split("/"):
+                        continue
+                    data = zf.read(info.filename)
+                    total_out += len(data)
+                    if total_out > max_total:
+                        raise HTTPException(status_code=413, detail="Archive exceeds maximum extracted size")
+                    dest = _safe_vol_path(root, member).lstrip("/")
+                    extracted.append((dest, data))
+        elif any(lower.endswith(s) for s in (".tar", ".tar.gz", ".tgz", ".tar.bz2", ".tbz2", ".tar.xz", ".txz")):
+            with tarfile.open(fileobj=io.BytesIO(raw), mode="r:*") as tf:
+                for m in tf.getmembers():
+                    if not m.isfile():
+                        continue
+                    member = m.name.lstrip("/")
+                    if not member or ".." in member.split("/"):
+                        continue
+                    fobj = tf.extractfile(m)
+                    if fobj is None:
+                        continue
+                    data = fobj.read()
+                    total_out += len(data)
+                    if total_out > max_total:
+                        raise HTTPException(status_code=413, detail="Archive exceeds maximum extracted size")
+                    dest = _safe_vol_path(root, member).lstrip("/")
+                    extracted.append((dest, data))
+        else:
+            raise HTTPException(status_code=400, detail="Unsupported archive format")
+
+        if extracted:
+            with vol.batch_upload(force=True) as batch:
+                for dest, data in extracted:
+                    batch.put_file(io.BytesIO(data), dest)
+
+    try:
+        await asyncio.to_thread(_extract)
+    except HTTPException:
+        raise
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=f"Could not extract archive: {type(exc).__name__}: {exc}") from exc
     return _wings_resp(request, {})
 
 
@@ -1200,11 +1627,19 @@ async def wings_files_largest_dirs(
 
 
 @app.post("/api/servers/{server_uuid}/files/trash")
+async def wings_files_trash_add(request: Request, server_uuid: str) -> Response:
+    return _wings_resp(request, {"entries": [], "skipped": []})
+
+
 @app.delete("/api/servers/{server_uuid}/files/trash")
 @app.post("/api/servers/{server_uuid}/files/trash/purge")
+async def wings_files_trash_delete(request: Request, server_uuid: str) -> Response:
+    return _wings_resp(request, {"deleted": 0})
+
+
 @app.post("/api/servers/{server_uuid}/files/trash/restore")
-async def wings_files_trash_ops(request: Request, server_uuid: str) -> Response:
-    return _wings_resp(request, {"deleted": 0, "restored": 0, "purged": 0})
+async def wings_files_trash_restore(request: Request, server_uuid: str) -> Response:
+    return _wings_resp(request, {"restored": []})
 
 
 @app.get("/api/servers/{server_uuid}/logs")
