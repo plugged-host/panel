@@ -471,6 +471,79 @@ async def ensure_volume(server_uuid: str) -> dict[str, str]:
     return {"volume_id": str(volume_id), "volume_name": volume_name}
 
 
+_REGION_FALLBACKS: dict[str, list[str | None]] = {
+    "sa": ["us-south", "us", None],
+    "mx": ["us-south", "us", None],
+    "ca": ["us-east", "us", None],
+    "us-east": ["us", None],
+    "us-central": ["us", None],
+    "us-south": ["us", None],
+    "us-west": ["us", None],
+    "uk": ["eu-west", "eu", None],
+    "eu-west": ["eu", None],
+    "eu-north": ["eu", None],
+    "eu-south": ["eu", None],
+    "me": ["eu", None],
+    "af": ["eu", None],
+    "ap-south": ["ap", None],
+    "ap-southeast": ["ap", None],
+    "jp": ["ap", None],
+    "kr": ["ap", None],
+    "au": ["ap", None],
+    "us": [None],
+    "eu": [None],
+    "ap": [None],
+}
+
+
+async def _create_sandbox_with_fallback(
+    server_uuid: str,
+    modal: Any,
+    requested_region: str,
+    *args: Any,
+    per_attempt_timeout: float = 10.0,
+    **kwargs: Any,
+) -> tuple[Any, str | None]:
+    candidates: list[str | None] = [requested_region] + list(_REGION_FALLBACKS.get(requested_region, [None]))
+    seen: set[str | None] = set()
+    ordered: list[str | None] = []
+    for c in candidates:
+        if c not in seen:
+            seen.add(c)
+            ordered.append(c)
+
+    last_exc: Exception | None = None
+    for idx, region in enumerate(ordered):
+        create_kwargs = dict(kwargs)
+        if region is not None:
+            create_kwargs["region"] = [region]
+        else:
+            create_kwargs.pop("region", None)
+        try:
+            if idx > 0:
+                label = region or "nearest available region"
+                await _emit_log(server_uuid, f"[Atlas] Primary region busy, switching to {label}...")
+            sb = await asyncio.wait_for(
+                modal.Sandbox.create.aio(*args, **create_kwargs),
+                timeout=per_attempt_timeout,
+            )
+            return sb, region
+        except (TimeoutError, asyncio.TimeoutError) as exc:
+            last_exc = exc
+            print(f"[atlas-gateway] Sandbox.create timed out in region={region!r} for {server_uuid}", flush=True)
+            continue
+        except Exception as exc:
+            last_exc = exc
+            msg = str(exc).lower()
+            if idx < len(ordered) - 1 and any(k in msg for k in ("region", "capacity", "unavailable", "no worker", "not supported", "timeout")):
+                print(f"[atlas-gateway] Sandbox.create failed in region={region!r} for {server_uuid}: {exc!r}", flush=True)
+                continue
+            raise
+    if last_exc is not None:
+        raise last_exc
+    raise RuntimeError("No region candidates available")
+
+
 async def _run_install_if_needed(
     server_uuid: str,
     modal: Any,
@@ -478,14 +551,14 @@ async def _run_install_if_needed(
     vol: Any,
     body: StartBody,
     env: dict[str, str],
-) -> None:
+) -> str | None:
     if not body.install_script or not body.install_image:
-        return
+        return body.region
     # Fast check: see if marker file already exists on the persistent volume
     try:
         entries = await asyncio.to_thread(vol.listdir, "/")
         if any(getattr(e, "path", "").lstrip("/") == ".atlas_installed" for e in entries):
-            return
+            return body.region
     except Exception:
         pass
 
@@ -497,30 +570,34 @@ async def _run_install_if_needed(
     install_cmd = (
         "mkdir -p /mnt/server && cd /mnt/server && "
         f"{entry} - <<'__ATLAS_INSTALL__'\n{body.install_script}\n__ATLAS_INSTALL__\n"
-        "touch /mnt/server/.atlas_installed"
+        "_atlas_rc=$?\n"
+        "if [ \"$_atlas_rc\" -ne 0 ]; then exit \"$_atlas_rc\"; fi\n"
+        "touch /mnt/server/.atlas_installed\n"
     )
-    inst_sb = await asyncio.to_thread(
-        modal.Sandbox.create,
+    inst_sb, chosen_region = await _create_sandbox_with_fallback(
+        server_uuid,
+        modal,
+        body.region,
         "sh",
         "-lc",
         install_cmd,
         app=modal_app,
         image=install_img,
-        region=[body.region],
         cpu=max(0.5, body.cpu_millicores / 1000.0),
         memory=max(512, body.memory_mb),
         timeout=600,
         volumes={"/mnt/server": vol},
         env=install_env,
     )
-    await asyncio.to_thread(inst_sb.wait)
+    out_task = asyncio.create_task(_stream_pipe(server_uuid, inst_sb.stdout))
+    err_task = asyncio.create_task(_stream_pipe(server_uuid, inst_sb.stderr))
+    try:
+        await inst_sb.wait.aio()
+    finally:
+        await asyncio.gather(out_task, err_task, return_exceptions=True)
+
     if inst_sb.returncode != 0:
-        err_tail = ""
-        try:
-            err_tail = str(inst_sb.stderr.read())[-600:]
-        except Exception:
-            pass
-        await _emit_log(server_uuid, f"[Atlas] Install failed (code {inst_sb.returncode}): {err_tail}")
+        await _emit_log(server_uuid, f"[Atlas] Install failed (exit code {inst_sb.returncode}).")
         raise HTTPException(
             status_code=500,
             detail=f"Atlas server install failed (exit code {inst_sb.returncode}).",
@@ -528,6 +605,7 @@ async def _run_install_if_needed(
     # Modal Sandboxes automatically commit mounted Volumes when the container exits cleanly.
     await _broadcast(server_uuid, "install completed", [])
     await _emit_log(server_uuid, "[Atlas] Install complete. Starting server...")
+    return chosen_region
 
 
 @app.post("/internal/sandboxes/{server_uuid}/start", dependencies=[Depends(require_secret)])
@@ -567,10 +645,10 @@ async def start_sandbox(server_uuid: str, body: StartBody) -> dict[str, Any]:
 
     try:
         modal = _import_modal()
-        modal_app = await asyncio.to_thread(modal.App.lookup, "ph-atlas-servers", create_if_missing=True)
-        vol = await asyncio.to_thread(modal.Volume.from_name, body.volume_name, create_if_missing=True)
+        modal_app = await modal.App.lookup.aio("ph-atlas-servers", create_if_missing=True)
+        vol = await modal.Volume.from_name.aio(body.volume_name, create_if_missing=True)
 
-        await _run_install_if_needed(server_uuid, modal, modal_app, vol, body, env)
+        chosen_region = await _run_install_if_needed(server_uuid, modal, modal_app, vol, body, env)
 
         image = modal.Image.from_registry(body.image)
         expanded = _expand_startup(body.startup, env)
@@ -587,14 +665,15 @@ async def start_sandbox(server_uuid: str, body: StartBody) -> dict[str, Any]:
         )
 
         cpu_cores = max(0.25, body.cpu_millicores / 1000.0)
-        sb = await asyncio.to_thread(
-            modal.Sandbox.create,
+        sb, _ = await _create_sandbox_with_fallback(
+            server_uuid,
+            modal,
+            chosen_region or body.region,
             "sh",
             "-lc",
             boot_cmd,
             app=modal_app,
             image=image,
-            region=[body.region],
             cpu=cpu_cores,
             memory=body.memory_mb,
             timeout=body.timeout_seconds,
@@ -603,7 +682,7 @@ async def start_sandbox(server_uuid: str, body: StartBody) -> dict[str, Any]:
             env=env,
         )
 
-        tunnels = await asyncio.to_thread(sb.tunnels)
+        tunnels = await sb.tunnels.aio()
         endpoints: list[dict[str, Any]] = []
         for internal_port in body.tcp_ports:
             t = tunnels.get(internal_port)
