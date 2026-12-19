@@ -21,6 +21,8 @@ pub struct AppSettingsNoprofit {
     pub enabled: bool,
     /// noprofit.space's accounts app, without a trailing slash.
     pub accounts_url: compact_str::CompactString,
+    /// China region accounts app (`https://accounts.zaleris.cv`), without a trailing slash.
+    pub accounts_cn_url: compact_str::CompactString,
     /// The sign-in client noprofit.space knows this panel as.
     pub sso_client: compact_str::CompactString,
     /// The audience of the sign-in tokens, `{sso_client}:sso` when not set.
@@ -106,6 +108,7 @@ impl SettingsSerializeExt for AppSettingsNoprofit {
         let mut serializer = serializer
             .write_raw_setting("enabled", self.enabled.to_compact_string())
             .write_raw_setting("accounts_url", &*self.accounts_url)
+            .write_raw_setting("accounts_cn_url", &*self.accounts_cn_url)
             .write_raw_setting("sso_client", &*self.sso_client)
             .write_raw_setting(
                 "sso_audience",
@@ -176,6 +179,9 @@ impl SettingsDeserializeExt for AppSettingsNoprofitDeserializer {
         let accounts_url = deserializer
             .take_raw_setting("accounts_url")
             .or_else(|| env_string("NOPROFIT_ACCOUNTS_URL"));
+        let accounts_cn_url = deserializer
+            .take_raw_setting("accounts_cn_url")
+            .or_else(|| env_string("NOPROFIT_ACCOUNTS_CN_URL"));
 
         Ok(Box::new(AppSettingsNoprofit {
             enabled: deserializer
@@ -183,6 +189,7 @@ impl SettingsDeserializeExt for AppSettingsNoprofitDeserializer {
                 .map(|s| s == "true")
                 .unwrap_or_else(|| accounts_url.is_some() && sso_secret.is_some()),
             accounts_url: accounts_url.unwrap_or_else(|| "https://accounts.noprofit.space".into()),
+            accounts_cn_url: accounts_cn_url.unwrap_or_else(|| "https://accounts.zaleris.cv".into()),
             sso_client: deserializer
                 .take_raw_setting("sso_client")
                 .or_else(|| env_string("NOPROFIT_SSO_CLIENT"))

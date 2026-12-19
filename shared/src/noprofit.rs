@@ -45,6 +45,8 @@ pub const PULL_BATCH: usize = 500;
 pub struct Config {
     /// `https://accounts.noprofit.space`, without a trailing slash.
     pub accounts_url: String,
+    /// `https://accounts.zaleris.cv`, without a trailing slash.
+    pub accounts_cn_url: String,
     /// The sign-in client noprofit.space knows this panel as.
     pub client: String,
     /// The tokens' audience, `{client}:sso` unless the settings say otherwise.
@@ -82,6 +84,11 @@ impl Config {
 
         Some(Self {
             accounts_url: accounts_url.to_string(),
+            accounts_cn_url: settings
+                .accounts_cn_url
+                .trim()
+                .trim_end_matches('/')
+                .to_string(),
             client: client.to_string(),
             audience: settings
                 .sso_audience
@@ -149,9 +156,18 @@ impl Config {
 
     /// Where the browser goes to sign in: noprofit.space's `/sso` for this client.
     pub fn sso_url(&self, return_to: &str, state: &str) -> String {
+        self.sso_url_for(return_to, state, false)
+    }
+
+    /// Choose `.cv` for mainland China callers without the global escape cookie.
+    pub fn sso_url_for(&self, return_to: &str, state: &str, use_cn: bool) -> String {
+        let base = if use_cn && !self.accounts_cn_url.is_empty() {
+            &self.accounts_cn_url
+        } else {
+            &self.accounts_url
+        };
         format!(
-            "{}/sso?client={}&return_to={}&state={}",
-            self.accounts_url,
+            "{base}/sso?client={}&return_to={}&state={}",
             urlencoding::encode(&self.client),
             urlencoding::encode(return_to),
             urlencoding::encode(state),
@@ -1041,6 +1057,12 @@ pub struct SsoClaims {
 pub struct Snapshot {
     #[serde(default)]
     pub account_id: i64,
+    /// `"global"` or `"cn"` (defaults to `"global"` for older snapshots).
+    #[serde(default)]
+    pub region: Option<String>,
+    /// Optional preferred UI locale (`"zh"` for `.cv` accounts).
+    #[serde(default)]
+    pub locale: Option<String>,
     /// The account's username on noprofit.space: the only identity the panel matches on.
     #[serde(default)]
     pub username: String,
@@ -1076,6 +1098,20 @@ pub struct Snapshot {
     /// `{id, username, avatar}` when a Discord account is linked.
     #[serde(default)]
     pub discord: Option<serde_json::Value>,
+}
+
+impl Snapshot {
+    #[inline]
+    pub fn is_cn(&self) -> bool {
+        self.region
+            .as_deref()
+            .is_some_and(|r| r.eq_ignore_ascii_case("cn"))
+    }
+
+    #[inline]
+    pub fn region_str(&self) -> &'static str {
+        if self.is_cn() { "cn" } else { "global" }
+    }
 }
 
 /// What an account's servers here use, sent with every pull: noprofit.space counts it in the pool
@@ -1119,6 +1155,7 @@ impl Usage {
 pub struct Link {
     pub user_uuid: uuid::Uuid,
     pub account_id: i64,
+    pub region: String,
     pub username: String,
     pub ultra: bool,
     pub is_admin: bool,
@@ -1135,9 +1172,13 @@ pub struct Link {
     pub created: chrono::NaiveDateTime,
 }
 
-const LINK_COLUMNS: &str = "user_uuid, account_id, username, ultra, is_admin, avatar, credits, funds, tier, plan, discord, deleted, synced, created";
+const LINK_COLUMNS: &str = "user_uuid, account_id, region, username, ultra, is_admin, avatar, credits, funds, tier, plan, discord, deleted, synced, created";
 
 impl Link {
+    #[inline]
+    pub fn is_cn(&self) -> bool {
+        self.region.eq_ignore_ascii_case("cn")
+    }
     pub async fn by_user_uuid(
         database: &crate::database::Database,
         user_uuid: uuid::Uuid,
@@ -1196,10 +1237,11 @@ impl Link {
         let old_plan: Option<serde_json::Value> = sqlx::query_scalar(
             "WITH old AS (SELECT plan FROM user_noprofit_accounts WHERE user_uuid = $1)
             INSERT INTO user_noprofit_accounts
-                (user_uuid, account_id, username, ultra, is_admin, avatar, credits, plan, discord, funds, tier, deleted, synced)
-            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, NULL, NOW())
+                (user_uuid, account_id, region, username, ultra, is_admin, avatar, credits, plan, discord, funds, tier, deleted, synced)
+            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, NULL, NOW())
             ON CONFLICT (user_uuid) DO UPDATE SET
                 account_id = EXCLUDED.account_id,
+                region = EXCLUDED.region,
                 username = EXCLUDED.username,
                 ultra = EXCLUDED.ultra,
                 is_admin = EXCLUDED.is_admin,
@@ -1215,14 +1257,15 @@ impl Link {
         )
         .bind(user_uuid)
         .bind(snapshot.account_id)
+        .bind(snapshot.region_str())
         .bind(&snapshot.username)
-        .bind(snapshot.ultra)
+        .bind(if snapshot.is_cn() { false } else { snapshot.ultra })
         .bind(snapshot.is_admin)
-        .bind(&snapshot.avatar)
+        .bind(if snapshot.is_cn() { &None } else { &snapshot.avatar })
         .bind(snapshot.credits)
         .bind(&snapshot.plan)
-        .bind(&snapshot.discord)
-        .bind(snapshot.funds)
+        .bind(if snapshot.is_cn() { &None } else { &snapshot.discord })
+        .bind(if snapshot.is_cn() { 0 } else { snapshot.funds })
         .bind(snapshot.tier.as_ref().filter(|tier| tier.is_object()))
         .fetch_one(database.write())
         .await?;
@@ -1458,6 +1501,11 @@ pub async fn apply_snapshot(
         changed = true;
     }
 
+    if snapshot.is_cn() && user.language != "zh" {
+        options.language = Some("zh".into());
+        changed = true;
+    }
+
     if changed && let Err(err) = user.update(state, options).await {
         tracing::warn!(user = %user.uuid, "failed to bring a user in step with Zaleris: {err:#?}");
     }
@@ -1465,6 +1513,7 @@ pub async fn apply_snapshot(
     let avatar_changed = previous.as_ref().map(|link| &link.avatar) != Some(&snapshot.avatar);
 
     if avatar_changed
+        && !snapshot.is_cn()
         && !user.frozen
         && let Some(source_url) = snapshot.avatar.clone()
     {
@@ -2180,6 +2229,7 @@ mod tests {
     fn config() -> Config {
         Config {
             accounts_url: "https://accounts.noprofit.space".into(),
+            accounts_cn_url: "https://accounts.zaleris.cv".into(),
             client: "plugged-host-calagopus".into(),
             audience: "plugged-host-calagopus:sso".into(),
             callback_url: None,

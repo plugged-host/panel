@@ -76,6 +76,7 @@ async fn redirect_route(
     state: GetState,
     ip: shared::GetIp,
     request_host: shared::GetRequestHost,
+    headers: HeaderMap,
     cookies: Cookies,
 ) -> ApiResponseResult {
     let settings = state.settings.get().await?;
@@ -115,7 +116,14 @@ async fn redirect_route(
             .build(),
     );
 
-    redirect(noprofit.sso_url(&callback, &sso_state))
+    let use_cn = headers
+        .get("cf-ipcountry")
+        .and_then(|v| v.to_str().ok())
+        .is_some_and(|v| v.trim().eq_ignore_ascii_case("CN"))
+        && cookies.get("zaleris_region").map(|c| c.value().to_string()).as_deref()
+            != Some("global");
+
+    redirect(noprofit.sso_url_for(&callback, &sso_state, use_cn))
 }
 
 #[derive(Deserialize)]
@@ -155,7 +163,11 @@ async fn resolve_user(
     }
 
     let (name_first, name_last) = shared::noprofit::split_name(display_name);
-    let language = state.settings.get_as(|s| s.app.language.clone()).await?;
+    let language = if snapshot.is_cn() {
+        "zh".into()
+    } else {
+        state.settings.get_as(|s| s.app.language.clone()).await?
+    };
     let username = shared::noprofit::unique_username(&state.database, &snapshot.username).await?;
     let external_id = compact_str::format_compact!("noprofit:{}", snapshot.account_id);
 
