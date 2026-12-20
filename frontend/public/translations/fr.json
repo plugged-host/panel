@@ -1010,7 +1010,12 @@
         "alert": {
           "impersonating": "Vous usurpez un utilisateur. Vos actions peuvent affecter le compte de la personne usurpée. Pour quitter le mode usurpation, cliquez sur le bouton \"Arrêter l'usurpation\" dans le coin bas gauche."
         },
-        "connectedTo": "Connecté à {name}"
+        "connectedTo": "Connecté à {name}",
+        "announcement": {
+          "readMore": "Lire la suite",
+          "dismiss": "Masquer",
+          "viewThread": "Voir le fil"
+        }
       },
       "sidebar": {
         "button": {
@@ -3809,6 +3814,17 @@
             "posted": "Comment posted.",
             "imagesAdded": "Images added."
           }
+        },
+        "announcements": {
+          "title": "Annonces",
+          "empty": "Aucune annonce pour l'instant.",
+          "ended": "Terminé",
+          "showBanner": "Afficher la bannière",
+          "replies": "{count} réponses",
+          "staff": "Équipe",
+          "noReplies": "Aucune réponse pour l'instant.",
+          "replyPlaceholder": "Écrire une réponse…",
+          "postReply": "Répondre"
         }
       },
       "admin": {

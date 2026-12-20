@@ -1,5 +1,12 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { z } from 'zod';
+import {
+  type AnnouncementImage,
+  deleteAdminAnnouncementImage,
+  getAdminAnnouncementImages,
+  uploadAdminAnnouncementImages,
+} from '@/api/announcements.ts';
+import { httpErrorToHuman } from '@/api/axios.ts';
 import createAnnouncement from '@/api/admin/announcements/createAnnouncement.ts';
 import deleteAnnouncement from '@/api/admin/announcements/deleteAnnouncement.ts';
 import updateAnnouncement from '@/api/admin/announcements/updateAnnouncement.ts';
@@ -24,6 +31,7 @@ import { useSearchableResource } from '@/plugins/resource/useSearchableResource.
 import { useGroupedEggOptions } from '@/plugins/useGroupedEggOptions.ts';
 import { useAdminCan } from '@/plugins/usePermissions.ts';
 import { useTranslations } from '@/providers/TranslationProvider.tsx';
+import { useToast } from '@/providers/ToastProvider.tsx';
 import { useGlobalStore } from '@/stores/global.ts';
 import {
   announcementEmptyFormValues,
@@ -41,6 +49,36 @@ export default function AnnouncementCreateOrUpdate({
 }) {
   const languages = useGlobalStore((state) => state.languages);
   const { t, tReact } = useTranslations();
+  const { addToast } = useToast();
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const [images, setImages] = useState<AnnouncementImage[]>([]);
+  const [uploadingImages, setUploadingImages] = useState(false);
+
+  useEffect(() => {
+    if (!contextAnnouncement) return;
+    getAdminAnnouncementImages(contextAnnouncement.uuid)
+      .then(setImages)
+      .catch((err) => addToast(httpErrorToHuman(err), 'error'));
+  }, [contextAnnouncement?.uuid, addToast]);
+
+  const handleUploadImages = (files: FileList | null) => {
+    if (!contextAnnouncement || !files || files.length === 0) return;
+    setUploadingImages(true);
+    uploadAdminAnnouncementImages(contextAnnouncement.uuid, Array.from(files))
+      .then((uploaded) => setImages((prev) => [...prev, ...uploaded]))
+      .catch((err) => addToast(httpErrorToHuman(err), 'error'))
+      .finally(() => {
+        setUploadingImages(false);
+        if (fileInputRef.current) fileInputRef.current.value = '';
+      });
+  };
+
+  const handleDeleteImage = (imageUuid: string) => {
+    if (!contextAnnouncement) return;
+    deleteAdminAnnouncementImage(contextAnnouncement.uuid, imageUuid)
+      .then(() => setImages((prev) => prev.filter((img) => img.uuid !== imageUuid)))
+      .catch((err) => addToast(httpErrorToHuman(err), 'error'));
+  };
 
   const canReadLocations = useAdminCan('locations.read');
   const canReadNodes = useAdminCan('nodes.read');
@@ -163,6 +201,60 @@ export default function AnnouncementCreateOrUpdate({
           )}
         </Group>
       </form>
+
+      {contextAnnouncement && (
+        <div className='mt-8 pt-6 border-t border-(--mantine-color-default-border) flex flex-col gap-3'>
+          <div className='flex flex-wrap items-center justify-between gap-2'>
+            <div>
+              <h3 className='text-base font-semibold text-(--theme-text) m-0'>Images</h3>
+              <p className='text-xs text-(--mantine-color-dimmed) m-0'>
+                Up to 6 PNG, JPEG, GIF, or WebP images (max 8 MB each).
+              </p>
+            </div>
+            <AdminCan action='announcements.update'>
+              <input
+                ref={fileInputRef}
+                type='file'
+                accept='image/png,image/jpeg,image/gif,image/webp'
+                multiple
+                hidden
+                onChange={(e) => handleUploadImages(e.currentTarget.files)}
+              />
+              <Button
+                variant='default'
+                size='xs'
+                loading={uploadingImages}
+                disabled={images.length >= 6}
+                onClick={() => fileInputRef.current?.click()}
+              >
+                Upload image
+              </Button>
+            </AdminCan>
+          </div>
+          {images.length > 0 && (
+            <div className='grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3'>
+              {images.map((img) => (
+                <div
+                  key={img.uuid}
+                  className='rounded-lg border border-(--mantine-color-default-border) overflow-hidden bg-(--theme-raise-1) flex flex-col'
+                >
+                  <a href={img.url} target='_blank' rel='noreferrer'>
+                    <img src={img.url} alt={img.filename} className='w-full h-36 object-cover' />
+                  </a>
+                  <div className='px-2.5 py-2 flex items-center justify-between gap-2'>
+                    <span className='text-xs truncate text-(--theme-text-nav)'>{img.filename}</span>
+                    <AdminCan action='announcements.update'>
+                      <Button size='xs' color='red' variant='subtle' onClick={() => handleDeleteImage(img.uuid)}>
+                        {t('common.button.delete', {})}
+                      </Button>
+                    </AdminCan>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
     </AdminContentContainer>
   );
 }

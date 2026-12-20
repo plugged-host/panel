@@ -3,6 +3,7 @@ import { ReactNode, startTransition, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { AuthImpersonateEvent, AuthLogoutEvent } from 'shared';
 import { z } from 'zod';
+import { getDismissedAnnouncements } from '@/api/announcements.ts'; // plugged.host
 import { getImpersonatedUser, httpErrorToHuman, setImpersonatedUser } from '@/api/axios.ts';
 import getMe from '@/api/me/getMe.ts';
 import logout from '@/api/me/logout.ts';
@@ -12,6 +13,7 @@ import { clearFileDrafts } from '@/lib/files/fileDrafts.ts';
 import { fullUserSchema } from '@/lib/schemas/user.ts';
 import { flushUserSettings, loadUserSettings, unloadUserSettings } from '@/lib/userSettings.ts';
 import { AuthContext } from '@/providers/contexts/authContext.ts';
+import { useGlobalStore } from '@/stores/global.ts';
 import { useUserStore } from '@/stores/user.ts';
 import { useToast } from './ToastProvider.tsx';
 import { useTranslations } from './TranslationProvider.tsx';
@@ -27,6 +29,7 @@ const AuthProvider = ({ children }: { children: ReactNode }) => {
   const clearIdentityData = () => {
     queryClient.clear();
     useUserStore.getState().reset();
+    useGlobalStore.getState().setDismissedAnnouncementUuids([]);
     clearFileDrafts();
   };
 
@@ -48,6 +51,9 @@ const AuthProvider = ({ children }: { children: ReactNode }) => {
         setLanguage(user.language);
       });
       loadUserSettings(user.uuid);
+      getDismissedAnnouncements()
+        .then((uuids) => useGlobalStore.getState().setDismissedAnnouncementUuids(uuids))
+        .catch(() => {});
     }
   }, [user, setLanguage]);
 
@@ -98,6 +104,7 @@ const AuthProvider = ({ children }: { children: ReactNode }) => {
       }
       queryClient.clear();
       useUserStore.getState().reset();
+      useGlobalStore.getState().setDismissedAnnouncementUuids([]);
       unloadUserSettings();
       setUser(null);
     };

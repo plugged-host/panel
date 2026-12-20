@@ -96,6 +96,7 @@ export function useAnnouncementFormFields({
         label: t('common.form.content', {}),
         required: true,
         colSpan: 'full',
+        rows: 8,
         translationsName: 'contentTranslations',
         languages,
       },

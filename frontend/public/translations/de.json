@@ -1010,7 +1010,12 @@
         "alert": {
           "impersonating": "Du impersonierst derzeit einen Benutzer. Bitte beachte, dass deine Aktionen das Konto des impersonierten Benutzers beeinflussen können. Um den Impersonation-Modus zu beenden, klicke unten links auf die Schaltfläche \"Impersonierung beenden\"."
         },
-        "connectedTo": "Verbunden mit {name}"
+        "connectedTo": "Verbunden mit {name}",
+        "announcement": {
+          "readMore": "Mehr lesen",
+          "dismiss": "Ausblenden",
+          "viewThread": "Thread ansehen"
+        }
       },
       "sidebar": {
         "button": {
@@ -3808,6 +3813,17 @@
         },
         "activity": {
           "title": "Aktivität"
+        },
+        "announcements": {
+          "title": "Ankündigungen",
+          "empty": "Noch keine Ankündigungen.",
+          "ended": "Beendet",
+          "showBanner": "Banner anzeigen",
+          "replies": "{count} Antworten",
+          "staff": "Team",
+          "noReplies": "Noch keine Antworten.",
+          "replyPlaceholder": "Antwort schreiben…",
+          "postReply": "Antworten"
         }
       },
       "admin": {
@@ -5776,7 +5792,8 @@
               "info": "Info",
               "success": "Erfolg",
               "warning": "Warnung",
-              "error": "Fehler"
+              "error": "Fehler",
+              "message": "Lange Nachricht"
             }
           }
         },

@@ -1010,6 +1010,11 @@
         "alert": {
           "impersonating": "You are currently impersonating a user. Please be aware that your actions may affect the impersonated user's account. To exit impersonation mode, click the \"Stop Impersonating\" button in the bottom left corner."
         },
+        "announcement": {
+          "readMore": "Read more",
+          "dismiss": "Dismiss",
+          "viewThread": "View thread"
+        },
         "connectedTo": "Connected to {name}"
       },
       "sidebar": {
@@ -3745,6 +3750,17 @@
             "created": "Ticket opened."
           }
         },
+        "announcements": {
+          "title": "Announcements",
+          "empty": "No announcements yet.",
+          "ended": "Ended",
+          "showBanner": "Show banner",
+          "replies": "{count} replies",
+          "staff": "Staff",
+          "noReplies": "No replies yet.",
+          "replyPlaceholder": "Write a reply…",
+          "postReply": "Reply"
+        },
         "suggestions": {
           "title": "Suggestions",
           "subtitle": "Ideas for the panel. Vote for the ones you want.",
@@ -5770,7 +5786,8 @@
               "info": "Info",
               "success": "Success",
               "warning": "Warning",
-              "error": "Error"
+              "error": "Error",
+              "message": "Long message"
             }
           }
         },

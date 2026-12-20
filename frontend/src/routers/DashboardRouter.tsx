@@ -18,6 +18,7 @@ import {
   HomeIcon,
   LifebuoyIcon,
   LightBulbIcon,
+  MegaphoneIcon,
   ShieldCheckIcon,
   ShoppingBagIcon,
   StarIcon,
@@ -47,7 +48,7 @@ import { useGlobalStore } from '@/stores/global.ts';
 // others fold under Account.
 const MAIN_PATHS = ['/dedicated', '/store', '/membership', '/tokens', '/backups'];
 // plugged.host v3.1: the secondary rows live under one More disclosure.
-const MORE_PATHS = ['/support', '/suggestions', '/panel-access', '/discord', '/partners'];
+const MORE_PATHS = ['/announcements', '/support', '/suggestions', '/panel-access', '/discord', '/partners'];
 
 /// The shared Heroicon set, the same SVGs the switched.cloud sidebar renders.
 function mainIcon(path: string) {
@@ -211,9 +212,17 @@ export default function DashboardRouter({ isNormal }: { isNormal: boolean }) {
                       <Sidebar.Link
                         key={route.path}
                         to={to(route.path, '/account')}
-                        icon={route.path === '/support' || route.path === '/suggestions' ? undefined : route.icon}
+                        icon={
+                          route.path === '/announcements' ||
+                          route.path === '/support' ||
+                          route.path === '/suggestions'
+                            ? undefined
+                            : route.icon
+                        }
                         iconElement={
-                          route.path === '/support' ? (
+                          route.path === '/announcements' ? (
+                            <MegaphoneIcon />
+                          ) : route.path === '/support' ? (
                             <LifebuoyIcon />
                           ) : route.path === '/suggestions' ? (
                             <LightBulbIcon />

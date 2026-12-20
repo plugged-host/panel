@@ -1010,7 +1010,12 @@
         "alert": {
           "impersonating": "Anda sedang menyamar sebagai pengguna lain. Perlu diingat bahwa tindakan Anda dapat memengaruhi akun pengguna tersebut. Untuk keluar dari mode penyamaran, klik tombol \"Berhenti Menyamar\" di pojok kiri bawah."
         },
-        "connectedTo": "Terhubung ke {name}"
+        "connectedTo": "Terhubung ke {name}",
+        "announcement": {
+          "readMore": "Baca selengkapnya",
+          "dismiss": "Abaikan",
+          "viewThread": "Lihat utas"
+        }
       },
       "sidebar": {
         "button": {
@@ -3809,6 +3814,17 @@
             "posted": "Comment posted.",
             "imagesAdded": "Images added."
           }
+        },
+        "announcements": {
+          "title": "Pengumuman",
+          "empty": "Belum ada pengumuman.",
+          "ended": "Berakhir",
+          "showBanner": "Tampilkan banner",
+          "replies": "{count} balasan",
+          "staff": "Staf",
+          "noReplies": "Belum ada balasan.",
+          "replyPlaceholder": "Tulis balasan…",
+          "postReply": "Balas"
         }
       },
       "server": {

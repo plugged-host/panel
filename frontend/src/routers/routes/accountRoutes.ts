@@ -2,6 +2,7 @@ import { faDiscord } from '@fortawesome/free-brands-svg-icons'; // plugged.host
 import {
   faBoxArchive, // plugged.host
   faBriefcase,
+  faBullhorn, // plugged.host
   faCircleQuestion, // plugged.host
   faClipboard,
   faCloud,
@@ -29,6 +30,7 @@ import { useUserStore } from '@/stores/user.ts'; // plugged.host
 // every page it can lead to.
 const DashboardAccount = lazy(() => import('@/pages/dashboard/account/DashboardAccount.tsx'));
 const DashboardActivity = lazy(() => import('@/pages/dashboard/activity/DashboardActivity.tsx'));
+const DashboardAnnouncements = lazy(() => import('@/pages/dashboard/announcements/DashboardAnnouncements.tsx')); // plugged.host
 const DashboardApiKeys = lazy(() => import('@/pages/dashboard/api-keys/DashboardApiKeys.tsx'));
 const DashboardApiKeysCreate = lazy(() => import('@/pages/dashboard/api-keys/DashboardApiKeysCreate.tsx'));
 const DashboardApiKeysUpdate = lazy(() => import('@/pages/dashboard/api-keys/DashboardApiKeysUpdate.tsx'));
@@ -180,6 +182,13 @@ const routes: RouteDefinition[] = [
     path: '/partners',
     element: DashboardPartners,
     filter: () => !!useGlobalStore.getState().settings.partners?.enabled,
+  },
+  // plugged.host: announcements history, reactions, replies (mirrors switched.cloud)
+  {
+    name: () => getTranslations().t('pages.account.announcements.title', {}),
+    icon: faBullhorn,
+    path: '/announcements',
+    element: DashboardAnnouncements,
   },
   // plugged.host: support tickets (docs/features/tickets.md)
   {

@@ -803,6 +803,11 @@ const baseTranslations = defineTranslations({
           impersonating:
             'You are currently impersonating a user. Please be aware that your actions may affect the impersonated user\'s account. To exit impersonation mode, click the "Stop Impersonating" button in the bottom left corner.',
         },
+        announcement: {
+          readMore: 'Read more',
+          dismiss: 'Dismiss',
+          viewThread: 'View thread',
+        },
         connectedTo: 'Connected to {name}',
       },
       sidebar: {
@@ -3686,6 +3691,18 @@ const baseTranslations = defineTranslations({
             created: 'Ticket opened.',
           },
         },
+        // plugged.host: Account › Announcements (history, reactions, replies)
+        announcements: {
+          title: 'Announcements',
+          empty: 'No announcements yet.',
+          ended: 'Ended',
+          showBanner: 'Show banner',
+          replies: '{count} replies',
+          staff: 'Staff',
+          noReplies: 'No replies yet.',
+          replyPlaceholder: 'Write a reply…',
+          postReply: 'Reply',
+        },
         // plugged.host: Account › Suggestions, the ideas board (docs/features/suggestions.md)
         suggestions: {
           title: 'Suggestions',
@@ -6013,6 +6030,7 @@ const baseTranslations = defineTranslations({
               success: 'Success',
               warning: 'Warning',
               error: 'Error',
+              message: 'Long message',
             },
           },
         },

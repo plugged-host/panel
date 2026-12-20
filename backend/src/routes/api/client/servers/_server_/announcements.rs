@@ -35,14 +35,14 @@ mod get {
             )
             .await?;
 
-        ApiResponse::new_serialized(Response {
-            announcements: announcements
-                .into_iter()
-                .map(|announcement| announcement.into_api_object(&state, ()))
-                .try_collect_async_vec()
-                .await?,
-        })
-        .ok()
+        let mut announcements = announcements
+            .into_iter()
+            .map(|announcement| announcement.into_api_object(&state, ()))
+            .try_collect_async_vec()
+            .await?;
+        Announcement::attach_images(&state, &mut announcements).await?;
+
+        ApiResponse::new_serialized(Response { announcements }).ok()
     }
 }
 

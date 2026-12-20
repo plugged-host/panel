@@ -20,6 +20,7 @@ pub enum AnnouncementType {
     Success,
     Warning,
     Error,
+    Message,
 }
 
 pub fn validate_title_translations(
@@ -63,9 +64,9 @@ pub fn validate_content_translations(
                 lang
             )));
         }
-        if translation.is_empty() || translation.len() > 2048 {
+        if translation.is_empty() || translation.len() > 16384 {
             return Err(garde::Error::new(format!(
-                "translation for language '{}' must be between 1 and 2048 characters",
+                "translation for language '{}' must be between 1 and 16384 characters",
                 lang
             )));
         }
@@ -454,6 +455,7 @@ impl IntoApiObject for Announcement {
                 title_translations: self.title_translations,
                 content: self.content,
                 content_translations: self.content_translations,
+                images: Vec::new(),
             },
             api_object,
             state
@@ -525,8 +527,8 @@ pub struct CreateAnnouncementOptions {
     pub title: compact_str::CompactString,
     #[garde(custom(validate_title_translations))]
     pub title_translations: BTreeMap<compact_str::CompactString, compact_str::CompactString>,
-    #[garde(length(chars, min = 1, max = 2048))]
-    #[schema(min_length = 1, max_length = 2048)]
+    #[garde(length(chars, min = 1, max = 16384))]
+    #[schema(min_length = 1, max_length = 16384)]
     pub content: compact_str::CompactString,
     #[garde(custom(validate_content_translations))]
     pub content_translations: BTreeMap<compact_str::CompactString, compact_str::CompactString>,
@@ -627,8 +629,8 @@ pub struct UpdateAnnouncementOptions {
     #[garde(inner(custom(validate_title_translations)))]
     pub title_translations:
         Option<BTreeMap<compact_str::CompactString, compact_str::CompactString>>,
-    #[garde(length(chars, min = 1, max = 2048))]
-    #[schema(min_length = 1, max_length = 2048)]
+    #[garde(length(chars, min = 1, max = 16384))]
+    #[schema(min_length = 1, max_length = 16384)]
     pub content: Option<compact_str::CompactString>,
     #[garde(inner(custom(validate_content_translations)))]
     pub content_translations:
@@ -919,4 +921,441 @@ pub struct ApiAnnouncement {
     pub title_translations: BTreeMap<compact_str::CompactString, compact_str::CompactString>,
     pub content: compact_str::CompactString,
     pub content_translations: BTreeMap<compact_str::CompactString, compact_str::CompactString>,
+    #[serde(default)]
+    pub images: Vec<ApiAnnouncementImage>,
+}
+
+pub const ANNOUNCEMENT_REACTIONS: &[&str] = &["thumbs_up", "heart", "party", "rocket", "eyes", "sad"];
+
+#[derive(ToSchema, Serialize, Deserialize, Clone)]
+pub struct ApiAnnouncementImage {
+    pub uuid: uuid::Uuid,
+    pub url: String,
+    pub filename: String,
+    pub content_type: String,
+    pub size: i64,
+}
+
+#[derive(ToSchema, Serialize, Deserialize, Clone)]
+pub struct ApiAnnouncementReaction {
+    pub emoji: String,
+    pub count: i64,
+    pub reacted: bool,
+}
+
+#[derive(ToSchema, Serialize, Deserialize, Clone)]
+pub struct ApiAnnouncementReply {
+    pub uuid: uuid::Uuid,
+    pub username: String,
+    pub is_staff: bool,
+    pub body: String,
+    pub created: chrono::DateTime<chrono::Utc>,
+    pub can_delete: bool,
+}
+
+#[derive(ToSchema, Serialize, Clone)]
+pub struct ApiAnnouncementEntry {
+    pub uuid: uuid::Uuid,
+    pub r#type: AnnouncementType,
+    pub dismissible: bool,
+    pub dismissible_end: Option<chrono::DateTime<chrono::Utc>>,
+    pub active: bool,
+    pub dismissed: bool,
+    pub title: compact_str::CompactString,
+    pub title_translations: BTreeMap<compact_str::CompactString, compact_str::CompactString>,
+    pub content: compact_str::CompactString,
+    pub content_translations: BTreeMap<compact_str::CompactString, compact_str::CompactString>,
+    pub created: chrono::DateTime<chrono::Utc>,
+    pub images: Vec<ApiAnnouncementImage>,
+    pub reactions: Vec<ApiAnnouncementReaction>,
+    pub reply_count: i64,
+}
+
+impl Announcement {
+    pub async fn attach_images(
+        state: &crate::State,
+        announcements: &mut [ApiAnnouncement],
+    ) -> Result<(), anyhow::Error> {
+        if announcements.is_empty() {
+            return Ok(());
+        }
+        let uuids: Vec<uuid::Uuid> = announcements.iter().map(|a| a.uuid).collect();
+        let rows = sqlx::query(
+            r#"
+            SELECT uuid, announcement_uuid, storage_path, filename, content_type, size
+            FROM announcement_images
+            WHERE announcement_uuid = ANY($1)
+            ORDER BY created ASC, uuid ASC
+            "#,
+        )
+        .bind(&uuids)
+        .fetch_all(state.database.read())
+        .await?;
+
+        if rows.is_empty() {
+            return Ok(());
+        }
+
+        let urls = state.storage.retrieve_urls().await?;
+        let mut by_ann: BTreeMap<uuid::Uuid, Vec<ApiAnnouncementImage>> = BTreeMap::new();
+        for row in rows {
+            let ann_uuid: uuid::Uuid = row.try_get("announcement_uuid")?;
+            let path: String = row.try_get("storage_path")?;
+            by_ann.entry(ann_uuid).or_default().push(ApiAnnouncementImage {
+                uuid: row.try_get("uuid")?,
+                url: urls.get_url(&path),
+                filename: row.try_get("filename")?,
+                content_type: row.try_get("content_type")?,
+                size: row.try_get("size")?,
+            });
+        }
+
+        for a in announcements.iter_mut() {
+            if let Some(images) = by_ann.remove(&a.uuid) {
+                a.images = images;
+            }
+        }
+        Ok(())
+    }
+
+    pub async fn images_for(
+        state: &crate::State,
+        announcement_uuid: uuid::Uuid,
+    ) -> Result<Vec<ApiAnnouncementImage>, anyhow::Error> {
+        let rows = sqlx::query(
+            r#"
+            SELECT uuid, storage_path, filename, content_type, size
+            FROM announcement_images
+            WHERE announcement_uuid = $1
+            ORDER BY created ASC, uuid ASC
+            "#,
+        )
+        .bind(announcement_uuid)
+        .fetch_all(state.database.read())
+        .await?;
+
+        if rows.is_empty() {
+            return Ok(Vec::new());
+        }
+        let urls = state.storage.retrieve_urls().await?;
+        let mut images = Vec::with_capacity(rows.len());
+        for row in rows {
+            let path: String = row.try_get("storage_path")?;
+            images.push(ApiAnnouncementImage {
+                uuid: row.try_get("uuid")?,
+                url: urls.get_url(&path),
+                filename: row.try_get("filename")?,
+                content_type: row.try_get("content_type")?,
+                size: row.try_get("size")?,
+            });
+        }
+        Ok(images)
+    }
+
+    pub async fn dismissed_uuids(
+        database: &crate::database::Database,
+        user_uuid: uuid::Uuid,
+    ) -> Result<Vec<uuid::Uuid>, crate::database::DatabaseError> {
+        let rows = sqlx::query_scalar::<_, uuid::Uuid>(
+            r#"
+            SELECT announcement_uuid
+            FROM announcement_dismissals
+            WHERE user_uuid = $1
+            "#,
+        )
+        .bind(user_uuid)
+        .fetch_all(database.read())
+        .await?;
+        Ok(rows)
+    }
+
+    pub async fn dismiss(
+        database: &crate::database::Database,
+        announcement_uuid: uuid::Uuid,
+        user_uuid: uuid::Uuid,
+    ) -> Result<(), crate::database::DatabaseError> {
+        sqlx::query(
+            r#"
+            INSERT INTO announcement_dismissals (announcement_uuid, user_uuid)
+            VALUES ($1, $2)
+            ON CONFLICT (announcement_uuid, user_uuid) DO NOTHING
+            "#,
+        )
+        .bind(announcement_uuid)
+        .bind(user_uuid)
+        .execute(database.write())
+        .await?;
+        Ok(())
+    }
+
+    pub async fn undismiss(
+        database: &crate::database::Database,
+        announcement_uuid: uuid::Uuid,
+        user_uuid: uuid::Uuid,
+    ) -> Result<(), crate::database::DatabaseError> {
+        sqlx::query(
+            r#"
+            DELETE FROM announcement_dismissals
+            WHERE announcement_uuid = $1 AND user_uuid = $2
+            "#,
+        )
+        .bind(announcement_uuid)
+        .bind(user_uuid)
+        .execute(database.write())
+        .await?;
+        Ok(())
+    }
+
+    pub async fn history_for_user(
+        state: &crate::State,
+        user_uuid: uuid::Uuid,
+    ) -> Result<Vec<ApiAnnouncementEntry>, anyhow::Error> {
+        let rows = sqlx::query(sqlx::AssertSqlSafe(format!(
+            r#"
+            SELECT {}
+            FROM announcements
+            WHERE announcements.enabled = true
+                AND (announcements.enabled_start IS NULL OR announcements.enabled_start <= NOW())
+                AND array_length(announcements.locations, 1) IS NULL
+                AND array_length(announcements.nodes, 1) IS NULL
+                AND array_length(announcements.backup_configurations, 1) IS NULL
+                AND array_length(announcements.eggs, 1) IS NULL
+            ORDER BY announcements.created DESC, announcements.uuid DESC
+            LIMIT 100
+            "#,
+            Self::columns_sql(None)
+        )))
+        .fetch_all(state.database.read())
+        .await?;
+
+        let announcements: Vec<Self> = rows
+            .into_iter()
+            .map(|row| Self::map(None, &row))
+            .try_collect_vec()?;
+        if announcements.is_empty() {
+            return Ok(Vec::new());
+        }
+
+        let uuids: Vec<uuid::Uuid> = announcements.iter().map(|a| a.uuid).collect();
+        let dismissed_set: std::collections::HashSet<uuid::Uuid> =
+            Self::dismissed_uuids(&state.database, user_uuid)
+                .await?
+                .into_iter()
+                .collect();
+
+        let img_rows = sqlx::query(
+            r#"
+            SELECT uuid, announcement_uuid, storage_path, filename, content_type, size
+            FROM announcement_images
+            WHERE announcement_uuid = ANY($1)
+            ORDER BY created ASC, uuid ASC
+            "#,
+        )
+        .bind(&uuids)
+        .fetch_all(state.database.read())
+        .await?;
+
+        let mut images_map: BTreeMap<uuid::Uuid, Vec<ApiAnnouncementImage>> = BTreeMap::new();
+        if !img_rows.is_empty() {
+            let urls = state.storage.retrieve_urls().await?;
+            for row in img_rows {
+                let ann_uuid: uuid::Uuid = row.try_get("announcement_uuid")?;
+                let path: String = row.try_get("storage_path")?;
+                images_map
+                    .entry(ann_uuid)
+                    .or_default()
+                    .push(ApiAnnouncementImage {
+                        uuid: row.try_get("uuid")?,
+                        url: urls.get_url(&path),
+                        filename: row.try_get("filename")?,
+                        content_type: row.try_get("content_type")?,
+                        size: row.try_get("size")?,
+                    });
+            }
+        }
+
+        let rxn_rows = sqlx::query(
+            r#"
+            SELECT announcement_uuid, emoji, COUNT(*)::bigint AS count,
+                   BOOL_OR(user_uuid = $2) AS reacted
+            FROM announcement_reactions
+            WHERE announcement_uuid = ANY($1)
+            GROUP BY announcement_uuid, emoji
+            "#,
+        )
+        .bind(&uuids)
+        .bind(user_uuid)
+        .fetch_all(state.database.read())
+        .await?;
+
+        let mut rxn_map: BTreeMap<uuid::Uuid, BTreeMap<String, (i64, bool)>> = BTreeMap::new();
+        for row in rxn_rows {
+            let ann_uuid: uuid::Uuid = row.try_get("announcement_uuid")?;
+            let emoji: String = row.try_get("emoji")?;
+            let count: i64 = row.try_get("count")?;
+            let reacted: bool = row.try_get("reacted")?;
+            rxn_map
+                .entry(ann_uuid)
+                .or_default()
+                .insert(emoji, (count, reacted));
+        }
+
+        let reply_rows = sqlx::query(
+            r#"
+            SELECT announcement_uuid, COUNT(*)::bigint AS count
+            FROM announcement_replies
+            WHERE announcement_uuid = ANY($1)
+            GROUP BY announcement_uuid
+            "#,
+        )
+        .bind(&uuids)
+        .fetch_all(state.database.read())
+        .await?;
+
+        let mut reply_counts: BTreeMap<uuid::Uuid, i64> = BTreeMap::new();
+        for row in reply_rows {
+            let ann_uuid: uuid::Uuid = row.try_get("announcement_uuid")?;
+            let count: i64 = row.try_get("count")?;
+            reply_counts.insert(ann_uuid, count);
+        }
+
+        let now = chrono::Utc::now().naive_utc();
+        let mut entries = Vec::with_capacity(announcements.len());
+        for a in announcements {
+            let active = a.enabled_end.is_none_or(|end| end >= now);
+            let counts = rxn_map.remove(&a.uuid).unwrap_or_default();
+            let reactions = ANNOUNCEMENT_REACTIONS
+                .iter()
+                .map(|emoji| {
+                    let (count, reacted) = counts.get(*emoji).copied().unwrap_or((0, false));
+                    ApiAnnouncementReaction {
+                        emoji: (*emoji).to_string(),
+                        count,
+                        reacted,
+                    }
+                })
+                .collect();
+            entries.push(ApiAnnouncementEntry {
+                uuid: a.uuid,
+                r#type: a.r#type,
+                dismissible: a.dismissible || a.r#type == AnnouncementType::Message,
+                dismissible_end: a.dismissible_end.map(|dt| dt.and_utc()),
+                active,
+                dismissed: dismissed_set.contains(&a.uuid),
+                title: a.title,
+                title_translations: a.title_translations,
+                content: a.content,
+                content_translations: a.content_translations,
+                created: a.created.and_utc(),
+                images: images_map.remove(&a.uuid).unwrap_or_default(),
+                reactions,
+                reply_count: reply_counts.remove(&a.uuid).unwrap_or(0),
+            });
+        }
+        Ok(entries)
+    }
+
+    pub async fn toggle_reaction(
+        database: &crate::database::Database,
+        announcement_uuid: uuid::Uuid,
+        user_uuid: uuid::Uuid,
+        emoji: &str,
+    ) -> Result<Vec<ApiAnnouncementReaction>, crate::database::DatabaseError> {
+        let deleted = sqlx::query(
+            r#"
+            DELETE FROM announcement_reactions
+            WHERE announcement_uuid = $1 AND user_uuid = $2 AND emoji = $3
+            "#,
+        )
+        .bind(announcement_uuid)
+        .bind(user_uuid)
+        .bind(emoji)
+        .execute(database.write())
+        .await?
+        .rows_affected();
+
+        if deleted == 0 {
+            sqlx::query(
+                r#"
+                INSERT INTO announcement_reactions (announcement_uuid, user_uuid, emoji)
+                VALUES ($1, $2, $3)
+                ON CONFLICT (announcement_uuid, user_uuid, emoji) DO NOTHING
+                "#,
+            )
+            .bind(announcement_uuid)
+            .bind(user_uuid)
+            .bind(emoji)
+            .execute(database.write())
+            .await?;
+        }
+
+        let rxn_rows = sqlx::query(
+            r#"
+            SELECT emoji, COUNT(*)::bigint AS count, BOOL_OR(user_uuid = $2) AS reacted
+            FROM announcement_reactions
+            WHERE announcement_uuid = $1
+            GROUP BY emoji
+            "#,
+        )
+        .bind(announcement_uuid)
+        .bind(user_uuid)
+        .fetch_all(database.read())
+        .await?;
+
+        let mut map: BTreeMap<String, (i64, bool)> = BTreeMap::new();
+        for row in rxn_rows {
+            map.insert(
+                row.try_get("emoji")?,
+                (row.try_get("count")?, row.try_get("reacted")?),
+            );
+        }
+
+        Ok(ANNOUNCEMENT_REACTIONS
+            .iter()
+            .map(|e| {
+                let (count, reacted) = map.get(*e).copied().unwrap_or((0, false));
+                ApiAnnouncementReaction {
+                    emoji: (*e).to_string(),
+                    count,
+                    reacted,
+                }
+            })
+            .collect())
+    }
+
+    pub async fn replies_for(
+        database: &crate::database::Database,
+        announcement_uuid: uuid::Uuid,
+        viewer_uuid: uuid::Uuid,
+        viewer_is_admin: bool,
+    ) -> Result<Vec<ApiAnnouncementReply>, crate::database::DatabaseError> {
+        let rows = sqlx::query(
+            r#"
+            SELECT r.uuid, r.user_uuid, r.body, r.created, u.username, u.admin
+            FROM announcement_replies r
+            INNER JOIN users u ON u.uuid = r.user_uuid
+            WHERE r.announcement_uuid = $1
+            ORDER BY r.created ASC, r.uuid ASC
+            LIMIT 200
+            "#,
+        )
+        .bind(announcement_uuid)
+        .fetch_all(database.read())
+        .await?;
+
+        let mut replies = Vec::with_capacity(rows.len());
+        for row in rows {
+            let author_uuid: uuid::Uuid = row.try_get("user_uuid")?;
+            let created: chrono::NaiveDateTime = row.try_get("created")?;
+            replies.push(ApiAnnouncementReply {
+                uuid: row.try_get("uuid")?,
+                username: row.try_get("username")?,
+                is_staff: row.try_get("admin")?,
+                body: row.try_get("body")?,
+                created: created.and_utc(),
+                can_delete: viewer_is_admin || author_uuid == viewer_uuid,
+            });
+        }
+        Ok(replies)
+    }
 }

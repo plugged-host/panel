@@ -1010,7 +1010,12 @@
         "alert": {
           "impersonating": "أنت حالياً تنتحل شخصية مستخدم. يرجى العلم أن إجراءاتك قد تؤثر على حساب المستخدم المنتحل. للخروج من وضع انتحال الشخصية، انقر على زر \"إيقاف انتحال الشخصية\" في الزاوية اليسرى السفلية."
         },
-        "connectedTo": "متصل بـ {name}"
+        "connectedTo": "متصل بـ {name}",
+        "announcement": {
+          "readMore": "اقرأ المزيد",
+          "dismiss": "تجاهل",
+          "viewThread": "عرض الموضوع"
+        }
       },
       "sidebar": {
         "button": {
@@ -3809,6 +3814,17 @@
             "posted": "Comment posted.",
             "imagesAdded": "Images added."
           }
+        },
+        "announcements": {
+          "title": "الإعلانات",
+          "empty": "لا توجد إعلانات بعد.",
+          "ended": "انتهى",
+          "showBanner": "إظهار الشريط",
+          "replies": "{count} ردود",
+          "staff": "فريق العمل",
+          "noReplies": "لا توجد ردود بعد.",
+          "replyPlaceholder": "اكتب ردًا…",
+          "postReply": "رد"
         }
       },
       "server": {

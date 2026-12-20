@@ -11,7 +11,7 @@ export const adminAnnouncementSchema = z.looseObject({
   dismissibleEnd: z.coerce.date().nullable(),
   title: z.string().min(1).max(255),
   titleTranslations: z.record(z.string(), z.string()),
-  content: z.string().min(1).max(2048),
+  content: z.string().min(1).max(16384),
   contentTranslations: z.record(z.string(), z.string()),
   locations: z.array(z.string()),
   nodes: z.array(z.string()),

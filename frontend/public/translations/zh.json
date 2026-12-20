@@ -955,7 +955,12 @@
         "alert": {
           "impersonating": "你目前正在模擬某位使用者的身分。請注意，你的操作可能會影響被模擬使用者的帳戶。若要離開模擬身分模式，請點選左下角的「停止模擬身分」按鈕。"
         },
-        "connectedTo": "已連線至 {name}"
+        "connectedTo": "已連線至 {name}",
+        "announcement": {
+          "readMore": "阅读更多",
+          "dismiss": "不再显示",
+          "viewThread": "查看讨论"
+        }
       },
       "sidebar": {
         "button": {
@@ -3810,6 +3815,17 @@
           "releaseNotes": "更新日志",
           "unavailableTitle": "此面板暂未提供",
           "unavailableText": "当前面板未提供桌面客户端下载。"
+        },
+        "announcements": {
+          "title": "公告",
+          "empty": "暂无公告。",
+          "ended": "已结束",
+          "showBanner": "显示横幅",
+          "replies": "{count} 条回复",
+          "staff": "官方",
+          "noReplies": "暂无回复。",
+          "replyPlaceholder": "写下回复…",
+          "postReply": "回复"
         }
       },
       "admin": {
@@ -5726,7 +5742,8 @@
               "info": "資訊",
               "success": "成功",
               "warning": "警告",
-              "error": "錯誤"
+              "error": "錯誤",
+              "message": "长消息"
             }
           }
         },

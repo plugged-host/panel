@@ -1010,7 +1010,12 @@
         "alert": {
           "impersonating": "Siz hozir boshqa foydalanuvchi nomidan kirgansiz. Harakatlaringiz shu foydalanuvchining hisobiga taʼsir qilishi mumkinligini unutmang. Bu rejimdan chiqish uchun pastki chap burchakdagi \"Foydalanuvchi nomidan kirishni toʻxtatish\" tugmasini bosing."
         },
-        "connectedTo": "{name} serveriga ulangan"
+        "connectedTo": "{name} serveriga ulangan",
+        "announcement": {
+          "readMore": "Batafsil",
+          "dismiss": "Yopish",
+          "viewThread": "Mavzuni ko‘rish"
+        }
       },
       "sidebar": {
         "button": {
@@ -3809,6 +3814,17 @@
             "posted": "Comment posted.",
             "imagesAdded": "Images added."
           }
+        },
+        "announcements": {
+          "title": "E’lonlar",
+          "empty": "Hozircha e’lonlar yo‘q.",
+          "ended": "Yakunlangan",
+          "showBanner": "Bannerni ko‘rsatish",
+          "replies": "{count} ta javob",
+          "staff": "Jamoa",
+          "noReplies": "Hozircha javoblar yo‘q.",
+          "replyPlaceholder": "Javob yozing…",
+          "postReply": "Javob berish"
         }
       },
       "server": {

@@ -178,6 +178,7 @@ export const announcementTypeLabelMapping: Record<z.infer<typeof announcementTyp
   success: () => getTranslations().t('pages.admin.announcements.enum.announcementType.success', {}),
   warning: () => getTranslations().t('pages.admin.announcements.enum.announcementType.warning', {}),
   error: () => getTranslations().t('pages.admin.announcements.enum.announcementType.error', {}),
+  message: () => getTranslations().t('pages.admin.announcements.enum.announcementType.message', {}),
 };
 
 export const announcementTypeColorMapping: Record<z.infer<typeof announcementType>, string> = {
@@ -185,6 +186,7 @@ export const announcementTypeColorMapping: Record<z.infer<typeof announcementTyp
   success: 'green',
   warning: 'yellow',
   error: 'red',
+  message: 'blue',
 };
 
 export const announcementTypeIconMapping: Record<z.infer<typeof announcementType>, IconDefinition> = {
@@ -192,6 +194,7 @@ export const announcementTypeIconMapping: Record<z.infer<typeof announcementType
   success: faCheckCircle,
   warning: faExclamationTriangle,
   error: faCircleXmark,
+  message: faBullhorn,
 };
 
 export const databaseCredentialTypeLabelMapping: Record<

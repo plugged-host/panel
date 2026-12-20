@@ -1010,7 +1010,12 @@
         "alert": {
           "impersonating": "Bạn hiện đang mạo danh một người dùng. Xin lưu ý rằng hành động của bạn có thể ảnh hưởng đến tài khoản của người dùng mà bạn đang mạo danh. Để thoát khỏi chế độ mạo danh, hãy nhấp vào nút \"Dừng mạo danh\" ở góc dưới bên trái.."
         },
-        "connectedTo": "Đã kết nối với {name}"
+        "connectedTo": "Đã kết nối với {name}",
+        "announcement": {
+          "readMore": "Đọc thêm",
+          "dismiss": "Ẩn",
+          "viewThread": "Xem chủ đề"
+        }
       },
       "sidebar": {
         "button": {
@@ -3809,6 +3814,17 @@
             "posted": "Comment posted.",
             "imagesAdded": "Images added."
           }
+        },
+        "announcements": {
+          "title": "Thông báo",
+          "empty": "Chưa có thông báo nào.",
+          "ended": "Đã kết thúc",
+          "showBanner": "Hiện biểu ngữ",
+          "replies": "{count} phản hồi",
+          "staff": "Nhân viên",
+          "noReplies": "Chưa có phản hồi nào.",
+          "replyPlaceholder": "Viết phản hồi…",
+          "postReply": "Gửi"
         }
       },
       "admin": {

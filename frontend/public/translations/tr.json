@@ -1010,7 +1010,12 @@
         "alert": {
           "impersonating": "Şu anda bir kullanıcıyı taklit ediyorsunuz. Eylemlerinizin kullanıcının hesabını etkileyebileceğini unutmayın. Moddan çıkmak için sol alttaki \"Taklit Etmeyi Durdur\" butonuna tıklayın."
         },
-        "connectedTo": "Bağlı: {name}"
+        "connectedTo": "Bağlı: {name}",
+        "announcement": {
+          "readMore": "Devamını oku",
+          "dismiss": "Gizle",
+          "viewThread": "Konuyu gör"
+        }
       },
       "sidebar": {
         "button": {
@@ -3809,6 +3814,17 @@
             "posted": "Comment posted.",
             "imagesAdded": "Images added."
           }
+        },
+        "announcements": {
+          "title": "Duyurular",
+          "empty": "Henüz duyuru yok.",
+          "ended": "Sona erdi",
+          "showBanner": "Afişi göster",
+          "replies": "{count} yanıt",
+          "staff": "Ekip",
+          "noReplies": "Henüz yanıt yok.",
+          "replyPlaceholder": "Bir yanıt yazın…",
+          "postReply": "Yanıtla"
         }
       },
       "server": {

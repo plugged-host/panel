@@ -3,6 +3,7 @@ use utoipa_axum::{router::OpenApiRouter, routes};
 
 mod activity;
 mod ads; // plugged.host
+mod announcements; // plugged.host
 mod api_keys;
 mod avatar;
 mod backups; // plugged.host
@@ -230,6 +231,7 @@ pub fn router(state: &State) -> OpenApiRouter<State> {
         .nest("/sessions", sessions::router(state))
         .nest("/settings", settings::router(state))
         .nest("/activity", activity::router(state))
+        .nest("/announcements", announcements::router(state)) // plugged.host
         .nest("/tour", tour::router(state)) // plugged.host
         .nest("/backups", backups::router(state)) // plugged.host
         .nest("/balance", balance::router(state)) // plugged.host

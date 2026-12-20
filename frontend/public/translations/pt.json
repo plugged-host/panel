@@ -1010,7 +1010,12 @@
         "alert": {
           "impersonating": "Você está acessando o painel como outro usuário. Por favor, lembre-se de que suas ações podem afetar a conta desse usuário. Para sair desse modo, clique no botão \"Parar de acessar como usuário\" no canto inferior esquerdo."
         },
-        "connectedTo": "Conectado a {name}"
+        "connectedTo": "Conectado a {name}",
+        "announcement": {
+          "readMore": "Ler mais",
+          "dismiss": "Dispensar",
+          "viewThread": "Ver tópico"
+        }
       },
       "sidebar": {
         "button": {
@@ -3809,6 +3814,17 @@
             "posted": "Comment posted.",
             "imagesAdded": "Images added."
           }
+        },
+        "announcements": {
+          "title": "Anúncios",
+          "empty": "Nenhum anúncio ainda.",
+          "ended": "Encerrado",
+          "showBanner": "Mostrar aviso",
+          "replies": "{count} respostas",
+          "staff": "Equipe",
+          "noReplies": "Nenhuma resposta ainda.",
+          "replyPlaceholder": "Escreva uma resposta…",
+          "postReply": "Responder"
         }
       },
       "server": {
