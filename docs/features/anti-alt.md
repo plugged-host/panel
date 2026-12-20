@@ -5,7 +5,7 @@ centrally, across its services. The panel does three things for it, all only whi
 is connected: it asks before a free server is created (the Discord gate), it reports the SSH keys
 people add (a signal for the review), and it shows the owner of a server suspended by the review why
 their account was suspended. The suggestion vote and referral checks are in
-[noprofit.md](../noprofit.md#ultra-and-anti-alt).
+[noprofit.md](../noprofit.md#anti-alt).
 
 Code: `shared/src/anti_alt.rs`, the client call in `shared/src/noprofit.rs` (`Config::alt_status`).
 

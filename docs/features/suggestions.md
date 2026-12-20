@@ -47,7 +47,7 @@ New ideas notify admins with `suggestions.manage` (`admin.suggestionCreated`).
 ## Anti-alt
 
 Before a vote is counted, the panel asks noprofit.space's signed `/alt/check` when the account is
-linked (docs/noprofit.md#ultra-and-anti-alt). `limited: true` means this person's vote already counted, so
+linked (docs/noprofit.md#anti-alt). `limited: true` means this person's vote already counted, so
 the vote is refused with "your vote already counted for this person". A failed check never blocks the
 vote. A counted vote sends `/alt/signal` (`kind: suggestion_vote`) best effort.
 

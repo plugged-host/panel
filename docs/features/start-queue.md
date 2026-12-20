@@ -10,7 +10,7 @@ A start, and a restart unless that is turned off, waits when all of these hold:
 - the queue is on (Admin › Settings › Hosting › Start Queue; off by default);
 - the user is not an admin, not in one of the **exempt roles** (`exempt_roles`, none by default;
   the Pelican panel's `START_QUEUE_EXEMPT_ROLES_SKIP` with the ads' exempt roles) and does not have
-  noprofit.space Ultra (Ultra never queues);
+  the Ultra plan (Ultra never queues);
 - the server is not suspended and has no status (installing, restoring, moving);
 - the server's start was not let go less than `pass_minutes` ago (the free pass);
 - `min_wait` is above 0 (10 by default, as on the Pelican panel: every start then shows the queue

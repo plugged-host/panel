@@ -15,7 +15,7 @@ version:
 | Sign-in | Calagopus's own: passwords, two-factor, security keys, OAuth providers, registration | Everyone signs in at noprofit.space |
 | Profile, password | Edited in the panel | Managed on noprofit.space, mirrored into the panel |
 | Email address | Never stored or shown | Never sent; the panel uses the account's username and `account_user_id` |
-| Ultra | — | `ultra: true` gives the panel's Premium-equivalent benefits (both membership tiers) |
+| Legacy `ultra` flag | — | Deprecated legacy flag; Ultra is now a token-paid Zaleris plan ([features/central-plans.md](features/central-plans.md)) |
 | SFTP passwords | The panel password | The noprofit.space password, checked by noprofit.space |
 | Credits and the Resource Store | The panel's own (`users.credits`, its own prices) | noprofit.space's balance, store and prices ([features/economy.md](features/economy.md)); credits the panel gives or takes (Discord invites, admins) are sent to it |
 | Deleting an account | Admins delete users | Deleting the noprofit.space account deletes the panel user and its servers (asked by noprofit.space, or by the sync once the account is gone) |
@@ -64,7 +64,7 @@ admins who have no panel password, since everyone noprofit.space created has non
   Turned off again, everything is as before.
 - **Account sync** (with the API secret): every minute (`sync_noprofit_accounts`), the panel first
   sends its credit changes, then pulls the snapshots of its linked accounts and updates admin flag,
-  Ultra, name, avatar, plan, credits and Discord. A smaller plan shrinks the account's servers that
+  name, avatar, plan, credits and Discord. A smaller plan shrinks the account's servers that
   are then over it ([features/allowance-cuts.md](features/allowance-cuts.md)).
 - **Accounts gone from noprofit.space** (left out of its answer, without the deletion reaching the
   panel): the user is suspended and its servers too, with the deletion time of *Delete gone
@@ -87,7 +87,7 @@ admins who have no panel password, since everyone noprofit.space created has non
 - **SFTP**: users made by noprofit.space have no panel password, so their SFTP password logins are
   checked by noprofit.space (the account's password; 10 wrong guesses per account and minute,
   shared with every panel). SSH keys work as usual.
-- **Account page**: a noprofit.space card with the username, Ultra, plan, credits and Discord, and
+- **Account page**: a noprofit.space card with the username, plan, credits and Discord, and
   a link to manage them there. Password changes are refused for linked users: they live on
   noprofit.space.
 - **Subuser invites** reach existing panel users only, by username: one no panel user has is
@@ -98,15 +98,9 @@ admins who have no panel password, since everyone noprofit.space created has non
   command), and a linked user's username cannot be changed there
   ([features/admin-users.md](features/admin-users.md#identity-lock-noprofitspace)).
 
-## Ultra and anti-alt
+## Anti-alt
 
-The snapshot's `ultra: true` is stored on the link row. `users.has_plus` and `users.has_plusplus`
-count it like an active membership, so an Ultra account gets the panel's Premium-equivalent
-benefits: the premium locations, the larger limits and everything both tiers open
-([features/economy.md](features/economy.md)). It ends when the next snapshot says `ultra: false` or
-the account is gone.
-
-The panel also calls two signed internal routes with the API secret:
+The panel calls signed internal routes with the API secret:
 
 - `POST /api/v1/internal/calagopus/alt/check` with `{user_id}` answers `{limited: bool}`.
   `shared::noprofit::alt_limited` returns `false` without a link or when the call fails.
@@ -137,7 +131,7 @@ yet.
 
 | Table | What it holds |
 |---|---|
-| `user_noprofit_accounts` | The link between a panel user and a noprofit.space account, and the last snapshot (username, Ultra, admin, avatar, credits, Funds, plan, Discord, when it was deleted, whether the sync suspended the user then). `email` stays as a nullable column for Laravel compatibility and is always `NULL` |
+| `user_noprofit_accounts` | The link between a panel user and a noprofit.space account, and the last snapshot (username, admin, avatar, credits, Funds, plan, Discord, when it was deleted, whether the sync suspended the user then). `email` stays as a nullable column for Laravel compatibility and is always `NULL` |
 | `user_noprofit_credit_changes` | Credit changes made here for noprofit.space: amount, type, description, when it was sent, what it applied and the balance after, attempts and the last error |
 
 ## Wire format
@@ -150,7 +144,7 @@ What the accounts app must implement to work with this panel (tested against its
   `{callback}?token=…`.
 - **Token**: `base64url(json) "." hex(hmac_sha256(sign-in secret, base64url(json)))`. The JSON has
   `aud` (the audience), `iat`, `exp`, `nonce`, `state`, `account_user_id` and the snapshot fields
-  (`username`, `ultra`, `is_admin`, `avatar`, `credits`, `plan`, `discord`; an optional
+  (`username`, `is_admin`, `avatar`, `credits`, `plan`, `discord`; an optional
   `display_name`). There is no `email`. The panel checks the signature, the audience, the lifetime
   (60 s clock skew) and the state, and requires a non-empty `username`.
 - **Server-to-server requests** carry `X-NP-Timestamp`, `X-NP-Nonce` and
