@@ -392,14 +392,29 @@ pub async fn tick(
         let (next_run_at, next_enabled) = if s.schedule_type == "once" {
             (s.next_run_at, false)
         } else {
-            match compute_next_run(
-                &s.schedule_type,
-                s.time_of_day.as_deref(),
-                &weekdays,
-                s.interval_minutes.map(i64::from),
-                now,
-                zone,
-            ) {
+            let anchor = if s.schedule_type == "interval" {
+                s.next_run_at
+            } else {
+                now
+            };
+            let next_res = (|| {
+                let mut candidate = compute_next_run(
+                    &s.schedule_type,
+                    s.time_of_day.as_deref(),
+                    &weekdays,
+                    s.interval_minutes.map(i64::from),
+                    anchor,
+                    zone,
+                )?;
+                if s.schedule_type == "interval" {
+                    let step = s.interval_minutes.map(i64::from).unwrap_or(0).max(1);
+                    while candidate <= now {
+                        candidate += Duration::minutes(step);
+                    }
+                }
+                Ok::<_, ToolError>(candidate)
+            })();
+            match next_res {
                 Ok(next) => (next, true),
                 Err(err) => {
                     tracing::warn!(schedule_id = s.id, error = %err, "rux: pausing invalid schedule");
@@ -491,8 +506,8 @@ impl Tool for CreateSchedule {
                 "schedule_type": { "type": "string", "enum": ["daily", "weekly", "interval", "once"], "description": "Recurrence mode." },
                 "time_of_day": { "type": "string", "description": "24-hour \"HH:MM\" in rux's time zone (required for daily and weekly), e.g. \"14:00\"." },
                 "weekdays": { "type": "array", "items": { "type": "integer" }, "description": "For weekly only: ISO days 1 (Mon) through 7 (Sun), e.g. [1, 3, 5]." },
-                "interval_minutes": { "type": "integer", "description": "For interval only: minutes between runs (5 to 43200)." },
-                "run_at": { "type": "string", "description": "For once only: when to run (\"YYYY-MM-DD HH:MM\" in rux's time zone or duration like \"3h\")." },
+                "interval_minutes": { "type": "integer", "description": "For interval only: minutes between runs (5 to 43200). Example: 1560 (26h) shifts 2h later every day; 2880 (48h) runs every 2 days." },
+                "run_at": { "type": "string", "description": "For once: exact time to run. For interval: optional first run anchor (e.g. \"2026-12-21 14:00\" in rux's time zone); omit to start one interval from now." },
                 "prize_kind": { "type": "string", "enum": ["credits", "tokens", "plus_days", "plusplus_days"], "description": "Giveaway only: prize unit (default credits)." },
                 "credits": { "type": "integer", "description": "Giveaway only: prize amount per winner." },
                 "duration": { "type": "string", "description": "Giveaway only: how long entrants have to enter, e.g. \"2h\" or \"30m\"." },
@@ -543,7 +558,20 @@ impl Tool for CreateSchedule {
             "interval" => {
                 let mins = int(arguments, "interval_minutes")
                     .ok_or_else(|| ToolError::invalid("interval_minutes is required for interval schedules."))?;
-                let next = compute_next_run("interval", None, &[], Some(mins), now, zone)?;
+                let next = match string(arguments, "run_at") {
+                    Some(raw) => {
+                        // Validate interval bounds even when an explicit anchor is given.
+                        let _ = compute_next_run("interval", None, &[], Some(mins), now, zone)?;
+                        let parsed = time::parse(&raw, context.config.now())
+                            .map_err(ToolError::Invalid)?
+                            .with_timezone(&Utc);
+                        if parsed <= now {
+                            return Err(ToolError::invalid("run_at must be in the future."));
+                        }
+                        parsed
+                    }
+                    None => compute_next_run("interval", None, &[], Some(mins), now, zone)?,
+                };
                 (None, None, Some(mins as i32), next)
             }
             "once" => {

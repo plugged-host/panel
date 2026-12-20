@@ -321,7 +321,7 @@ pub fn build(facts: &Facts, where_: &str) -> String {
             String::new(),
             "# Scheduled tasks (admins only)".to_string(),
             format!(
-                "- \"every day at 2pm start a speed giveaway for 2h\" or \"post X every Friday\" → create_schedule (times are in {zone} time; ISO weekdays 1=Mon..7=Sun). If the prize amount isn't given for a giveaway schedule, ask before creating it."
+                "- \"every day at 2pm start a speed giveaway for 2h\", \"every day 2h later\" (use schedule_type interval, interval_minutes 1560, and run_at for the first 14:00!), \"every 2 days\" (interval_minutes 2880), or \"post X every Friday\" → create_schedule (times are in {zone} time; ISO weekdays 1=Mon..7=Sun). If the prize amount isn't given for a giveaway schedule, ask before creating it."
             ),
             "- \"list schedules\" → list_schedules; pause/resume/reschedule → update_schedule; remove → delete_schedule.".to_string(),
         ]);
