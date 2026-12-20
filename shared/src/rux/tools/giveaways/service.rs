@@ -230,7 +230,7 @@ pub struct NewGiveaway {
     pub title: Option<String>,
 }
 
-fn validate(
+pub(crate) fn validate(
     config: &Config,
     kind: &str,
     credits: i64,

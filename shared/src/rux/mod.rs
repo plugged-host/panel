@@ -188,6 +188,9 @@ pub async fn tick(state: &crate::State) -> Result<(), anyhow::Error> {
     if let Err(err) = tools::giveaways::tick(state, &config, &rest).await {
         tracing::warn!("rux: the giveaways' tick failed: {err:#}");
     }
+    if let Err(err) = tools::schedules::tick(state, &config, &rest).await {
+        tracing::warn!("rux: the schedules' tick failed: {err:#}");
+    }
     if let Err(err) = tools::moderation::tick(state, &config, &rest).await {
         tracing::warn!("rux: the moderation tick failed: {err:#}");
     }

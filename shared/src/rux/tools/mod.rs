@@ -16,6 +16,7 @@ pub mod credits;
 pub mod giveaways;
 pub mod moderation;
 pub mod rules;
+pub mod schedules;
 pub mod servers;
 
 use super::{access::Level, context::Context};
@@ -324,6 +325,7 @@ static REGISTRY: LazyLock<Registry> = LazyLock::new(|| {
         credits::tools(),
         moderation::tools(),
         rules::tools(),
+        schedules::tools(),
         servers::tools(),
     ])
 });

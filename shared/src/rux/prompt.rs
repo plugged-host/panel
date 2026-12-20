@@ -316,6 +316,16 @@ pub fn build(facts: &Facts, where_: &str) -> String {
             "- \"end it now\" → end_giveaway; \"cancel\" → cancel_giveaway (nobody wins); \"reroll\" → reroll_giveaway; changes → edit_giveaway.".to_string(),
         ]);
     }
+    if facts.has("create_schedule") {
+        lines.extend([
+            String::new(),
+            "# Scheduled tasks (admins only)".to_string(),
+            format!(
+                "- \"every day at 2pm start a speed giveaway for 2h\" or \"post X every Friday\" → create_schedule (times are in {zone} time; ISO weekdays 1=Mon..7=Sun). If the prize amount isn't given for a giveaway schedule, ask before creating it."
+            ),
+            "- \"list schedules\" → list_schedules; pause/resume/reschedule → update_schedule; remove → delete_schedule.".to_string(),
+        ]);
+    }
     if facts.has("give_credits") {
         if !facts.has("create_giveaway") {
             lines.extend([String::new(), "# Credits (admins only)".to_string()]);
