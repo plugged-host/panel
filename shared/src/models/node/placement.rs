@@ -209,10 +209,23 @@ pub fn decide(settings: &AppSettingsPlacement, reading: &PauseReading) -> PauseD
         .filter(|p| (1..=100).contains(p))
         .unwrap_or(settings.disk_percent);
 
-    let over = if load && memory.is_some_and(|memory| memory > line) {
-        Some(PAUSED_FOR_MEMORY)
-    } else if load && reading.cpu_percent.is_some_and(|cpu| cpu > line) {
-        Some(PAUSED_FOR_CPU)
+    let avg_load = reading.pressure.or_else(|| {
+        match (memory, reading.cpu_percent) {
+            (Some(m), Some(c)) => Some(m.max(c)),
+            (Some(m), None) => Some(m),
+            (None, Some(c)) => Some(c),
+            (None, None) => None,
+        }
+    });
+
+    let over = if load && avg_load.is_some_and(|p| p > line) {
+        if memory.is_some_and(|m| m > line)
+            || memory.unwrap_or(0.0) >= reading.cpu_percent.unwrap_or(0.0)
+        {
+            Some(PAUSED_FOR_MEMORY)
+        } else {
+            Some(PAUSED_FOR_CPU)
+        }
     } else if disk
         && disk_line > 0
         && disk_percent(reading.disk_used, reading.disk_total)
@@ -372,16 +385,24 @@ mod tests {
         let settings = AppSettingsPlacement::default();
         let mut r = reading(false, None);
         r.cpu_percent = Some(87.0);
+        r.pressure = Some(87.0);
         r.disk_used = Some(88);
         r.disk_total = Some(100);
         r.pause_percent_override = Some(crate::platform::EDGE_PAUSE_PERCENT);
 
         assert_eq!(decide(&settings, &r), PauseDecision::Keep);
 
-        r.cpu_percent = Some(91.0);
+        // A single spike with a calm 10-min average must not pause placement.
+        r.cpu_percent = Some(95.0);
+        r.pressure = Some(60.0);
+        assert_eq!(decide(&settings, &r), PauseDecision::Keep);
+
+        // Sustained 10-min average above 90% pauses.
+        r.pressure = Some(91.0);
         assert_eq!(decide(&settings, &r), PauseDecision::Pause(PAUSED_FOR_CPU));
 
         r.cpu_percent = Some(20.0);
+        r.pressure = Some(20.0);
         r.disk_used = Some(92);
         assert_eq!(decide(&settings, &r), PauseDecision::Pause(PAUSED_FOR_DISK));
     }
@@ -401,8 +422,16 @@ mod tests {
     fn a_busy_node_is_paused_and_reopens_on_its_average() {
         let settings = AppSettingsPlacement::default();
 
+        // A 1-minute spike alone does not pause when the 10-min average is calm.
+        let mut spike = reading(false, None);
+        spike.cpu_percent = Some(95.0);
+        spike.pressure = Some(50.0);
+        assert_eq!(decide(&settings, &spike), PauseDecision::Keep);
+
+        // A sustained 10-min average above the line pauses.
         let mut busy = reading(false, None);
         busy.cpu_percent = Some(90.0);
+        busy.pressure = Some(90.0);
         assert_eq!(
             decide(&settings, &busy),
             PauseDecision::Pause(PAUSED_FOR_CPU)
@@ -411,12 +440,13 @@ mod tests {
         let mut full = reading(false, None);
         full.memory_used = Some(full.memory_total.unwrap() / 10 * 9);
         full.cpu_percent = Some(99.0);
+        full.pressure = Some(95.0);
         assert_eq!(
             decide(&settings, &full),
             PauseDecision::Pause(PAUSED_FOR_MEMORY)
         );
 
-        // under the line now, but the last minutes were not
+        // under the line now, but the last 10 minutes were not
         let mut calmer = reading(true, Some(PAUSED_FOR_CPU));
         calmer.pressure = Some(88.0);
         assert_eq!(decide(&settings, &calmer), PauseDecision::Keep);
