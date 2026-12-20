@@ -305,10 +305,11 @@ impl Rest {
         channel_id: &str,
         payload: &Value,
     ) -> Result<Value, DiscordError> {
+        let payload = suppress_link_embeds(payload);
         self.json(
             reqwest::Method::POST,
             &format!("channels/{channel_id}/messages"),
-            Some(payload),
+            Some(&payload),
             None,
             &[],
         )
@@ -321,10 +322,11 @@ impl Rest {
         message_id: &str,
         payload: &Value,
     ) -> Result<Value, DiscordError> {
+        let payload = suppress_link_embeds(payload);
         self.json(
             reqwest::Method::PATCH,
             &format!("channels/{channel_id}/messages/{message_id}"),
-            Some(payload),
+            Some(&payload),
             None,
             &[],
         )
@@ -869,6 +871,23 @@ impl Rest {
         .await
         .map(|_| ())
     }
+}
+
+/// Suppresses automatic link-preview cards (`SUPPRESS_EMBEDS`, flag bit `1 << 2`) on messages
+/// that do not carry explicit rich `embeds`.
+fn suppress_link_embeds(payload: &Value) -> Value {
+    let mut out = payload.clone();
+    if let Some(obj) = out.as_object_mut() {
+        let has_embeds = obj
+            .get("embeds")
+            .and_then(Value::as_array)
+            .is_some_and(|arr| !arr.is_empty());
+        if !has_embeds {
+            let flags = obj.get("flags").and_then(Value::as_u64).unwrap_or(0);
+            obj.insert("flags".into(), json!(flags | 4));
+        }
+    }
+    out
 }
 
 /// The name a member goes by: their nickname, display name or username.
