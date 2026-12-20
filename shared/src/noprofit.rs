@@ -1080,6 +1080,9 @@ pub struct Snapshot {
     /// The central anti-alt review suspended the account: suspend its servers here too.
     #[serde(default)]
     pub alt_suspended: bool,
+    /// Standing strikes removed on Zaleris in the last 30 days so matching suspensions lift here.
+    #[serde(default)]
+    pub lifted_suspensions: Vec<LiftedSuspension>,
     /// The account's plan on the central service with what it gives here, null while the central
     /// service sells none ([`crate::central_plan`]).
     #[serde(default)]
@@ -1103,6 +1106,14 @@ pub struct Snapshot {
     /// `{id, username, avatar}` when a Discord account is linked.
     #[serde(default)]
     pub discord: Option<serde_json::Value>,
+}
+
+/// A standing strike removed on Zaleris.
+#[derive(Debug, Clone, Deserialize)]
+pub struct LiftedSuspension {
+    pub service: String,
+    pub reference: String,
+    pub removed_at: i64,
 }
 
 impl Snapshot {
@@ -1473,7 +1484,7 @@ pub async fn apply_snapshot(
 
     // The central anti-alt system suspended the account: its free servers stop here too. Paid
     // servers keep running: a suspended account may still pay for servers (docs/features/anti-alt.md).
-    // This never lifts a suspension; only a person (or neo with unsuspend_server) does that.
+    // When Zaleris lifts the ban, anti-alt suspensions lift here too.
     if snapshot.alt_suspended {
         let ids = sqlx::query_scalar(
             "UPDATE servers SET suspended = TRUE, suspension_kind = 'alt',
@@ -1485,6 +1496,28 @@ pub async fn apply_snapshot(
         .fetch_all(state.database.write())
         .await?;
         crate::abuse::enforcement::verify(state, ids).await;
+    } else if let Err(err) =
+        crate::models::server::suspension::unsuspend_owned_for_alt(state, user.uuid).await
+    {
+        tracing::warn!(user = %user.uuid, "failed to lift anti-alt suspensions of servers: {err:#}");
+    }
+
+    for lifted in &snapshot.lifted_suspensions {
+        if lifted.service != "plugged.host" && lifted.service != "calagopus" {
+            continue;
+        }
+        let raw = lifted.reference.strip_prefix("server:").unwrap_or(&lifted.reference);
+        if let Ok(server_uuid) = uuid::Uuid::parse_str(raw)
+            && let Err(err) = crate::models::server::suspension::unsuspend_server_if_before(
+                state,
+                user.uuid,
+                server_uuid,
+                lifted.removed_at,
+            )
+            .await
+        {
+            tracing::warn!(user = %user.uuid, server = %server_uuid, "failed to lift server suspension from Zaleris: {err:#}");
+        }
     }
 
     let (name_first, name_last) = split_name(&snapshot.username);

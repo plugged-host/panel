@@ -470,6 +470,94 @@ pub async fn unsuspend_owned_for_noprofit(
     Ok(())
 }
 
+/// Lifts the `alt` suspensions (and legacy `abuse` ones with [`ALT_REASON`]) of a user's servers
+/// after Zaleris lifted the anti-alt ban. Other suspensions stay.
+pub async fn unsuspend_owned_for_alt(
+    state: &crate::State,
+    owner_uuid: uuid::Uuid,
+) -> Result<(), anyhow::Error> {
+    use crate::models::{ByUuid, UpdatableModel};
+
+    let suspended: Vec<uuid::Uuid> = sqlx::query_scalar(
+        "SELECT uuid FROM servers
+         WHERE owner_uuid = $1 AND suspended AND NOT dedicated
+           AND (suspension_kind = 'alt'
+                OR (suspension_kind = 'abuse' AND btrim(COALESCE(suspension_reason, '')) = $2))",
+    )
+    .bind(owner_uuid)
+    .bind(ALT_REASON)
+    .fetch_all(state.database.write())
+    .await?;
+
+    for server_uuid in suspended {
+        let Some(mut server) =
+            super::Server::by_uuid_optional(&state.database, server_uuid).await?
+        else {
+            continue;
+        };
+        let options = super::UpdateServerOptions {
+            suspended: Some(false),
+            ..Default::default()
+        };
+
+        if let Err(err) = server.update(state, options).await {
+            tracing::warn!(server = %server_uuid, "failed to lift the anti-alt suspension of a server: {err:#?}");
+            continue;
+        }
+        if let Err(err) = server.sync(state).await {
+            tracing::warn!(server = %server_uuid, "failed to tell the node a server is no longer suspended: {err:#}");
+        }
+    }
+
+    Ok(())
+}
+
+/// Lifts a specific server's suspension when Zaleris removed the corresponding standing strike
+/// at or after `suspended_at` (never touches `unpaid` suspensions).
+pub async fn unsuspend_server_if_before(
+    state: &crate::State,
+    owner_uuid: uuid::Uuid,
+    server_uuid: uuid::Uuid,
+    removed_at_unix: i64,
+) -> Result<(), anyhow::Error> {
+    use crate::models::{ByUuid, UpdatableModel};
+
+    let Some(removed_at) = chrono::DateTime::from_timestamp(removed_at_unix, 0) else {
+        return Ok(());
+    };
+    let match_row: Option<uuid::Uuid> = sqlx::query_scalar(
+        "SELECT uuid FROM servers
+         WHERE uuid = $1 AND owner_uuid = $2 AND suspended
+           AND COALESCE(suspension_kind, '') <> 'unpaid'
+           AND (suspended_at IS NULL OR suspended_at <= $3)",
+    )
+    .bind(server_uuid)
+    .bind(owner_uuid)
+    .bind(removed_at.naive_utc())
+    .fetch_optional(state.database.write())
+    .await?;
+
+    let Some(server_uuid) = match_row else {
+        return Ok(());
+    };
+    let Some(mut server) = super::Server::by_uuid_optional(&state.database, server_uuid).await?
+    else {
+        return Ok(());
+    };
+    let options = super::UpdateServerOptions {
+        suspended: Some(false),
+        ..Default::default()
+    };
+    if let Err(err) = server.update(state, options).await {
+        tracing::warn!(server = %server_uuid, "failed to lift a server suspension after Zaleris strike removal: {err:#?}");
+        return Ok(());
+    }
+    if let Err(err) = server.sync(state).await {
+        tracing::warn!(server = %server_uuid, "failed to tell the node a server is no longer suspended: {err:#}");
+    }
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
