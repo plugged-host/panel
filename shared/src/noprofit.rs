@@ -159,13 +159,18 @@ impl Config {
         self.sso_url_for(return_to, state, false)
     }
 
-    /// Choose `.cv` for mainland China callers without the global escape cookie.
-    pub fn sso_url_for(&self, return_to: &str, state: &str, use_cn: bool) -> String {
-        let base = if use_cn && !self.accounts_cn_url.is_empty() {
+    /// Base accounts URL for a user region (`.cv` for China accounts, `.com` for Global).
+    pub fn accounts_url_for(&self, is_cn: bool) -> &str {
+        if is_cn && !self.accounts_cn_url.is_empty() {
             &self.accounts_cn_url
         } else {
             &self.accounts_url
-        };
+        }
+    }
+
+    /// Choose `.cv` for mainland China callers without the global escape cookie.
+    pub fn sso_url_for(&self, return_to: &str, state: &str, use_cn: bool) -> String {
+        let base = self.accounts_url_for(use_cn);
         format!(
             "{base}/sso?client={}&return_to={}&state={}",
             urlencoding::encode(&self.client),

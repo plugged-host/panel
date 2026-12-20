@@ -965,10 +965,14 @@ pub async fn summary(state: &crate::State, user: &User) -> Result<ApiEconomy, an
     }
 
     let (local_credits, tokens, tokens_earned) = balances(&state.database, user.uuid).await?;
+    let link = if connected {
+        crate::noprofit::Link::by_user_uuid(&state.database, user.uuid).await?
+    } else {
+        None
+    };
+    let is_cn = link.as_ref().is_some_and(|link| link.is_cn());
     let credits = if connected {
-        crate::noprofit::Link::by_user_uuid(&state.database, user.uuid)
-            .await?
-            .map_or(0, |link| link.credits)
+        link.as_ref().map_or(0, |link| link.credits)
     } else {
         local_credits
     };
@@ -1019,7 +1023,9 @@ pub async fn summary(state: &crate::State, user: &User) -> Result<ApiEconomy, an
         membership.central.clone(),
         state.settings.get().await?.noprofit.config(),
     ) {
-        (Some(plan), Some(noprofit)) => Some(ApiCentralPlan::of(plan, &noprofit.accounts_url)),
+        (Some(plan), Some(noprofit)) => {
+            Some(ApiCentralPlan::of(plan, noprofit.accounts_url_for(is_cn)))
+        }
         _ => None,
     };
 
@@ -1170,13 +1176,20 @@ pub async fn balance(state: &crate::State, user: &User) -> Result<ApiBalance, an
     };
     // plugged.host: progress toward a membership, in the tokens row
     let economy = state.settings.get().await?.economy.clone();
+    let is_cn = if connected {
+        crate::noprofit::Link::by_user_uuid(&state.database, user.uuid)
+            .await?
+            .is_some_and(|link| link.is_cn())
+    } else {
+        false
+    };
     let accounts_url = state
         .settings
         .get()
         .await?
         .noprofit
         .config()
-        .map(|noprofit| noprofit.accounts_url);
+        .map(|noprofit| noprofit.accounts_url_for(is_cn).to_string());
     let current = membership(&state.database, user.uuid).await?;
     let membership_goal =
         if tokens_enabled && economy.membership_enabled && current.central.is_none() {
@@ -1725,19 +1738,25 @@ async fn noprofit_page(
         plan.and_then(Resources::elsewhere_in_plan)
             .unwrap_or_default(),
     );
+    let is_cn = link.is_some_and(|link| link.is_cn());
     page.usage = store_usage(limit, used);
-    page.rewards_url = Some(format!("{accounts_url}/discord"));
-    page.perks = perks(
-        page.has_plan,
-        &page.catalog,
-        Some(DiscordRewards {
-            accounts_url,
-            linked: link
-                .and_then(|link| link.discord.as_ref())
-                .is_some_and(|discord| !discord.is_null()),
-            status: discord.as_ref(),
-        }),
-    );
+    if is_cn {
+        page.rewards_url = None;
+        page.perks = perks(page.has_plan, &page.catalog, None);
+    } else {
+        page.rewards_url = Some(format!("{accounts_url}/discord"));
+        page.perks = perks(
+            page.has_plan,
+            &page.catalog,
+            Some(DiscordRewards {
+                accounts_url,
+                linked: link
+                    .and_then(|link| link.discord.as_ref())
+                    .is_some_and(|discord| !discord.is_null()),
+                status: discord.as_ref(),
+            }),
+        );
+    }
 
     Ok(page)
 }
@@ -1782,7 +1801,7 @@ pub async fn store(state: &crate::State, user: &User) -> Result<ApiStore, Econom
             Ok(noprofit_page(
                 state,
                 user.uuid,
-                &noprofit.accounts_url,
+                noprofit.accounts_url_for(link.as_ref().is_some_and(|l| l.is_cn())),
                 link.as_ref(),
                 answer,
                 discount.as_ref(),
@@ -1861,7 +1880,7 @@ pub async fn purchase(
                 Ok(noprofit_page(
                     state,
                     user.uuid,
-                    &noprofit.accounts_url,
+                    noprofit.accounts_url_for(link.is_cn()),
                     Some(&link),
                     Some(store),
                     discount.as_ref(),

@@ -1369,6 +1369,9 @@ async fn last_refusal(
 }
 
 pub async fn page(state: &crate::State, user: &User) -> Result<ApiPartners, anyhow::Error> {
+    let is_cn = crate::noprofit::Link::by_user_uuid(&state.database, user.uuid)
+        .await?
+        .is_some_and(|link| link.is_cn());
     let (partners, bot, link_url, app_name) = {
         let settings = state.settings.get().await?;
         (
@@ -1377,7 +1380,7 @@ pub async fn page(state: &crate::State, user: &User) -> Result<ApiPartners, anyh
             settings
                 .noprofit
                 .config()
-                .map(|noprofit| format!("{}/settings", noprofit.accounts_url)),
+                .map(|noprofit| format!("{}/settings", noprofit.accounts_url_for(is_cn))),
             settings.app.name.to_string(),
         )
     };
