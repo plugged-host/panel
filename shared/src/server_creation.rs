@@ -123,6 +123,8 @@ pub struct ApiCreateOptions {
     /// The central service's Discord gate when it keeps the player from creating a free server
     /// (docs/features/anti-alt.md); asked without a size only, `None` without noprofit.space.
     pub discord_gate: Option<crate::anti_alt::DiscordGate>,
+    /// plugged.host: whether On Demand (Atlas) locations are currently enabled and configured.
+    pub atlas_enabled: bool,
     /// plugged.host: domains players may pick for the mandatory free first subdomain on Atlas.
     pub atlas_domains: Vec<ApiAtlasDomain>,
 }
@@ -409,7 +411,16 @@ pub async fn options(
         })
         .collect();
 
-    let atlas_domains = atlas_domains(state).await.unwrap_or_default();
+    let atlas_enabled = state
+        .settings
+        .get_as(|s| s.atlas.active())
+        .await
+        .unwrap_or(false);
+    let atlas_domains = if atlas_enabled {
+        atlas_domains(state).await.unwrap_or_default()
+    } else {
+        Vec::new()
+    };
 
     Ok(ApiCreateOptions {
         enabled,
@@ -420,6 +431,7 @@ pub async fn options(
         dedicated_offered: crate::dedicated::offered(state).await,
         standing,
         discord_gate,
+        atlas_enabled,
         atlas_domains,
     })
 }
@@ -550,6 +562,9 @@ pub async fn locations_for(
             .map(Into::into);
         let platform =
             crate::platform::Platform::parse(row.try_get::<String, _>("platform")?.as_str());
+        if platform == crate::platform::Platform::Atlas && !atlas_active {
+            continue;
+        }
         let open_nodes: i64 = row.try_get("open_nodes")?;
         let roomy_nodes: i64 = row.try_get("roomy_nodes")?;
         let on_demand = platform == crate::platform::Platform::Edge
@@ -871,6 +886,16 @@ async fn create_locked(
         .ok_or(CreateError::UnknownLocation)?;
     // plugged.host: Atlas enforces TCP-only (no UDP / Bedrock / Geyser) and mandatory subdomain
     if location.platform == crate::platform::Platform::Atlas {
+        let atlas_active = state
+            .settings
+            .get_as(|s| s.atlas.active())
+            .await
+            .unwrap_or(false);
+        if !atlas_active {
+            return Err(CreateError::AtlasRule(
+                "On Demand (Atlas) locations are currently disabled. Choose a Core or Edge location instead.".into(),
+            ));
+        }
         if crate::atlas::egg_requires_udp(&egg) {
             return Err(CreateError::AtlasRule(
                 "This game requires UDP, which is not supported on Atlas locations. Choose a Core or Edge location instead.".into(),

@@ -122,25 +122,44 @@ function isAmount(value: Amount): value is number {
 type ServerKind = 'always-online' | 'on-demand' | 'paid';
 
 /** Always Online (Core & Edge), On Demand (Atlas), or Paid (dedicated). */
-function KindPicker({ kind, onPick }: { kind: ServerKind; onPick: (next: ServerKind) => void }) {
+function KindPicker({
+  kind,
+  atlasEnabled,
+  onPick,
+}: {
+  kind: ServerKind;
+  atlasEnabled: boolean;
+  onPick: (next: ServerKind) => void;
+}) {
   const { t } = useTranslations();
   const offer = usePaidOffer();
+  const count = 1 + (atlasEnabled ? 1 : 0) + (offer.offered ? 1 : 0);
 
   return (
     <TitleCard title={t(`${page}.kind.title`, {})}>
-      <div className='theme-choice-grid theme-choice-grid-3'>
+      <div
+        className={
+          count >= 3
+            ? 'theme-choice-grid theme-choice-grid-3'
+            : count === 2
+              ? 'theme-choice-grid grid-cols-1 sm:grid-cols-2'
+              : 'theme-choice-grid grid-cols-1'
+        }
+      >
         <Choice radio selected={kind === 'always-online'} onSelect={() => onPick('always-online')}>
           <span className='theme-choice-title'>Always Online</span>
           <span className='theme-choice-text'>
             24/7 Core and auto-scaling Edge locations with full TCP/UDP support.
           </span>
         </Choice>
-        <Choice radio selected={kind === 'on-demand'} onSelect={() => onPick('on-demand')}>
-          <span className='theme-choice-title'>On Demand</span>
-          <span className='theme-choice-text'>
-            Atlas — best performance, not 24/7. TCP only (3 ports), no Bedrock or Geyser, free first subdomain.
-          </span>
-        </Choice>
+        {atlasEnabled && (
+          <Choice radio selected={kind === 'on-demand'} onSelect={() => onPick('on-demand')}>
+            <span className='theme-choice-title'>On Demand</span>
+            <span className='theme-choice-text'>
+              Atlas — best performance, not 24/7. TCP only (3 ports), no Bedrock or Geyser, free first subdomain.
+            </span>
+          </Choice>
+        )}
         {offer.offered && (
           <Choice radio selected={kind === 'paid'} onSelect={() => onPick('paid')}>
             <span className='theme-choice-title'>{t(`${page}.kind.paid`, { name: offer.name })}</span>
@@ -847,22 +866,6 @@ export default function CreateServer() {
   const { t } = useTranslations();
   const offer = usePaidOffer();
   const [params, setParams] = useSearchParams();
-  const kind: ServerKind =
-    offer.offered && params.get('paid') === '1'
-      ? 'paid'
-      : params.get('kind') === 'on-demand'
-        ? 'on-demand'
-        : 'always-online';
-  const pick = (next: ServerKind) => {
-    if (next === 'paid') {
-      setParams({ paid: '1' }, { replace: true });
-    } else if (next === 'on-demand') {
-      setParams({ kind: 'on-demand' }, { replace: true });
-    } else {
-      setParams({}, { replace: true });
-    }
-  };
-  const kindPicker = <KindPicker kind={kind} onPick={pick} />;
 
   const resource = useResource({
     queryKey: queryKeys.user.servers.createOptions(),
@@ -871,6 +874,23 @@ export default function CreateServer() {
 
   // the Pelican panel hides the page from an account that cannot create anything; here it says why
   const options = resource.data;
+  const atlasOffered = Boolean(options?.atlasEnabled);
+  const kind: ServerKind =
+    offer.offered && params.get('paid') === '1'
+      ? 'paid'
+      : atlasOffered && params.get('kind') === 'on-demand'
+        ? 'on-demand'
+        : 'always-online';
+  const pick = (next: ServerKind) => {
+    if (next === 'paid') {
+      setParams({ paid: '1' }, { replace: true });
+    } else if (next === 'on-demand' && atlasOffered) {
+      setParams({ kind: 'on-demand' }, { replace: true });
+    } else {
+      setParams({}, { replace: true });
+    }
+  };
+  const kindPicker = <KindPicker kind={kind} atlasEnabled={atlasOffered} onPick={pick} />;
   // the account's standing keeps it from creating for now (docs/features/standing.md)
   const standing = options?.enabled && options.standing && !options.standing.canCreate ? options.standing : null;
   // a free server needs a Discord account of the player's own (docs/features/anti-alt.md)

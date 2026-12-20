@@ -142,6 +142,7 @@ export const serverCreateOptionsSchema = z.object({
   standing: accountStandingSchema.nullable().catch(null),
   // the central service's Discord gate when it keeps the player from a free server (docs/features/anti-alt.md)
   discordGate: serverCreateDiscordGateSchema.nullable().catch(null),
+  atlasEnabled: z.boolean().default(false),
   atlasDomains: z.array(z.object({ uuid: z.string(), name: z.string() })).default([]),
 });
 
