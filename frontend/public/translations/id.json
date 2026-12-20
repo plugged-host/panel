@@ -2337,6 +2337,11 @@
             "uses": "Memakai {cpu} CPU, {memory} memori, dan {disk} disk dari paket Anda",
             "left": "Sisa di paket Anda: {cpu} CPU, {memory} memori, {disk} disk"
           },
+          "partner": {
+            "badge": "Partner",
+            "text": "Ingin menjual rank atau perk di server Anda?",
+            "cta": "Gunakan ForgeStore"
+          },
           "reason": {
             "limit": "Ini akan melebihi batas sumber daya atau server Anda.",
             "game": "Silakan pilih game.",

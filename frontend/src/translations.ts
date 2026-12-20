@@ -2196,6 +2196,11 @@ const baseTranslations = defineTranslations({
             uses: 'Uses {cpu} CPU, {memory} memory and {disk} disk of your plan',
             left: 'Left in your plan: {cpu} CPU, {memory} memory, {disk} disk',
           },
+          partner: {
+            badge: 'Partner',
+            text: 'Want to sell ranks or perks on your server?',
+            cta: 'Use ForgeStore',
+          },
           reason: {
             limit: 'This would exceed your resource or server limit.',
             game: 'Please select a game.',

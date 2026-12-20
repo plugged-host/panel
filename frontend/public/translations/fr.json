@@ -2337,6 +2337,11 @@
             "uses": "Utilise {cpu} de CPU, {memory} de mémoire et {disk} de disque de votre offre",
             "left": "Reste dans votre offre : {cpu} de CPU, {memory} de mémoire, {disk} de disque"
           },
+          "partner": {
+            "badge": "Partenaire",
+            "text": "Vous voulez vendre des grades ou avantages sur votre serveur ?",
+            "cta": "Utilisez ForgeStore"
+          },
           "reason": {
             "limit": "Cela dépasserait votre limite de ressources ou de serveurs.",
             "game": "Veuillez choisir un jeu.",

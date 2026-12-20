@@ -2,7 +2,7 @@
 // Game, Location, Resources, the EULA for Minecraft, then the deploy row (docs/features/create-server.md).
 // While Paid is on sale, Free or Paid (dedicated) comes first; Paid (`?paid=1`) shows the same page with
 // the dedicated locations and a priced size (PaidBuilder.tsx, docs/features/dedicated.md)
-import { faCircleInfo, faDiceFive, faGamepad } from '@fortawesome/free-solid-svg-icons';
+import { faArrowUpRightFromSquare, faCircleInfo, faDiceFive, faGamepad } from '@fortawesome/free-solid-svg-icons';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { Badge, Loader, Button as MantineButton, Select, Tabs } from '@mantine/core';
 import { useDebouncedValue, useHotkeys } from '@mantine/hooks';
@@ -55,6 +55,8 @@ const page = 'pages.account.createServer';
 
 /** The longest name, the Pelican panel's (NAME_MAX in shared/src/server_creation.rs). */
 const NAME_MAX = 191;
+
+const FORGESTORE_REF_URL = 'https://forgestore.net/ref/BBE4A061';
 
 /** A location's tier: its pill with the uptime behind the (i), then what opens it or that every plan has it. */
 function TierRow({ location }: { location: Location }) {
@@ -843,6 +845,16 @@ function CreateServerForm({
               </Link>
             )}
           </div>
+          <a href={FORGESTORE_REF_URL} target='_blank' rel='noopener noreferrer' className='theme-partner-cta'>
+            <span className='theme-partner-cta-text'>{t(`${page}.partner.text`, {})}</span>
+            <span className='theme-partner-cta-row'>
+              <span className='theme-partner-cta-badge'>{t(`${page}.partner.badge`, {})}</span>
+              <span className='theme-partner-cta-link'>
+                {t(`${page}.partner.cta`, {})}
+                <FontAwesomeIcon icon={faArrowUpRightFromSquare} className='theme-partner-cta-icon' />
+              </span>
+            </span>
+          </a>
           <Tooltip label={reason} disabled={!reason}>
             <span>
               <Button

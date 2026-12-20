@@ -3027,6 +3027,11 @@
             "uses": "占用方案中的 {cpu} CPU、{memory} 内存与 {disk} 磁盘",
             "left": "方案剩余：{cpu} CPU、{memory} 内存、{disk} 磁盘"
           },
+          "partner": {
+            "badge": "合作伙伴",
+            "text": "想在你的服务器上出售头衔或特权吗？",
+            "cta": "使用 ForgeStore"
+          },
           "discordGate": {
             "missing": "创建免费服务器需要将 Discord 账户绑定到你的 Zaleris 账户。请绑定后再回来操作。",
             "tooNew": "免费服务器要求绑定的 Discord 账户注册满 {days} 天。你的账户将于 {date} 满足要求。",

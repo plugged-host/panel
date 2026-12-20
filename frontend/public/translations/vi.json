@@ -2337,6 +2337,11 @@
             "uses": "Dùng {cpu} CPU, {memory} bộ nhớ và {disk} ổ đĩa trong gói của bạn",
             "left": "Còn lại trong gói: {cpu} CPU, {memory} bộ nhớ, {disk} ổ đĩa"
           },
+          "partner": {
+            "badge": "Đối tác",
+            "text": "Bạn muốn bán rank hoặc đặc quyền trên máy chủ của mình?",
+            "cta": "Dùng ForgeStore"
+          },
           "reason": {
             "limit": "Việc này sẽ vượt quá giới hạn tài nguyên hoặc số máy chủ của bạn.",
             "game": "Vui lòng chọn một game.",

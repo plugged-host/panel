@@ -2337,6 +2337,11 @@
             "uses": "Usa {cpu} de CPU, {memory} de memória e {disk} de disco do seu plano",
             "left": "Restante no seu plano: {cpu} de CPU, {memory} de memória, {disk} de disco"
           },
+          "partner": {
+            "badge": "Parceiro",
+            "text": "Quer vender cargos ou vantagens no seu servidor?",
+            "cta": "Use a ForgeStore"
+          },
           "reason": {
             "limit": "Isso excederia seu limite de recursos ou de servidores.",
             "game": "Por favor, selecione um jogo.",

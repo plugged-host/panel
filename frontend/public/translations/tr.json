@@ -2337,6 +2337,11 @@
             "uses": "Planınızdan {cpu} CPU, {memory} bellek ve {disk} disk kullanır",
             "left": "Planınızda kalan: {cpu} CPU, {memory} bellek, {disk} disk"
           },
+          "partner": {
+            "badge": "Partner",
+            "text": "Sunucunuzda rütbe veya avantaj satmak ister misiniz?",
+            "cta": "ForgeStore'u kullanın"
+          },
           "reason": {
             "limit": "Bu, kaynak veya sunucu sınırınızı aşar.",
             "game": "Lütfen bir oyun seçin.",

@@ -2337,6 +2337,11 @@
             "uses": "Rejangizdan {cpu} CPU, {memory} xotira va {disk} disk oladi",
             "left": "Rejangizda qoldi: {cpu} CPU, {memory} xotira, {disk} disk"
           },
+          "partner": {
+            "badge": "Hamkor",
+            "text": "Serveringizda daraja yoki imtiyozlar sotmoqchimisiz?",
+            "cta": "ForgeStore'dan foydalaning"
+          },
           "reason": {
             "limit": "Bu resurs yoki server limitingizdan oshib ketadi.",
             "game": "Iltimos, oʻyinni tanlang.",
