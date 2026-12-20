@@ -1109,7 +1109,7 @@ pub struct Snapshot {
 }
 
 /// A standing strike removed on Zaleris.
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct LiftedSuspension {
     pub service: String,
     pub reference: String,
