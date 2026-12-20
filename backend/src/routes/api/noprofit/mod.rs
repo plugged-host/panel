@@ -296,6 +296,118 @@ mod discord {
     }
 }
 
+mod neo {
+    pub mod support {
+        pub mod post {
+            use axum::{
+                body::Bytes,
+                extract::OriginalUri,
+                http::{HeaderMap, Method},
+            };
+            use garde::Validate;
+            use serde::Deserialize;
+            use shared::{
+                ApiError, GetIp, GetState,
+                response::{ApiResponse, ApiResponseResult},
+            };
+            use utoipa::ToSchema;
+
+            #[derive(ToSchema, Validate, Deserialize)]
+            pub struct Payload {
+                #[garde(range(min = 1))]
+                pub account_id: Option<i64>,
+            }
+
+            /// Read-only support snapshot for Zaleris Accounts' hosted Neo Discord bot.
+            #[utoipa::path(post, path = "/", responses(
+                (status = OK, body = serde_json::Value),
+                (status = UNAUTHORIZED, body = ApiError),
+                (status = TOO_MANY_REQUESTS, body = ApiError),
+            ), request_body = inline(Payload))]
+            pub async fn route(
+                state: GetState,
+                ip: GetIp,
+                method: Method,
+                OriginalUri(uri): OriginalUri,
+                headers: HeaderMap,
+                body: Bytes,
+            ) -> ApiResponseResult {
+                let data: Payload =
+                    super::super::super::signed(&state, ip.0, &method, &uri, &headers, &body)
+                        .await?;
+
+                let snapshot =
+                    shared::noprofit::neo_support_summary(&state, data.account_id).await?;
+
+                ApiResponse::new_serialized(snapshot).ok()
+            }
+        }
+    }
+}
+
+mod staff {
+    pub mod sync {
+        pub mod post {
+            use axum::{
+                body::Bytes,
+                extract::OriginalUri,
+                http::{HeaderMap, Method},
+            };
+            use garde::Validate;
+            use serde::{Deserialize, Serialize};
+            use shared::{
+                ApiError, GetIp, GetState,
+                response::{ApiResponse, ApiResponseResult},
+            };
+            use utoipa::ToSchema;
+
+            #[derive(ToSchema, Validate, Deserialize)]
+            pub struct Payload {
+                #[garde(range(min = 1))]
+                pub account_id: i64,
+                #[garde(skip)]
+                pub is_admin: bool,
+                #[garde(skip)]
+                pub staff_role: Option<String>,
+            }
+
+            #[derive(ToSchema, Serialize)]
+            struct Response {
+                updated: bool,
+            }
+
+            /// Immediately apply owner/staff-role changes pushed from Zaleris Accounts.
+            #[utoipa::path(post, path = "/", responses(
+                (status = OK, body = inline(Response)),
+                (status = UNAUTHORIZED, body = ApiError),
+                (status = TOO_MANY_REQUESTS, body = ApiError),
+            ), request_body = inline(Payload))]
+            pub async fn route(
+                state: GetState,
+                ip: GetIp,
+                method: Method,
+                OriginalUri(uri): OriginalUri,
+                headers: HeaderMap,
+                body: Bytes,
+            ) -> ApiResponseResult {
+                let data: Payload =
+                    super::super::super::signed(&state, ip.0, &method, &uri, &headers, &body)
+                        .await?;
+
+                let updated = shared::noprofit::sync_staff_role(
+                    &state,
+                    data.account_id,
+                    data.is_admin,
+                    data.staff_role.as_deref(),
+                )
+                .await?;
+
+                ApiResponse::new_serialized(Response { updated }).ok()
+            }
+        }
+    }
+}
+
 pub fn router(state: &State) -> OpenApiRouter<State> {
     OpenApiRouter::new()
         .nest(
@@ -314,6 +426,18 @@ pub fn router(state: &State) -> OpenApiRouter<State> {
             "/discord/activity",
             OpenApiRouter::new()
                 .routes(routes!(discord::activity::post::route))
+                .with_state(state.clone()),
+        )
+        .nest(
+            "/neo/support",
+            OpenApiRouter::new()
+                .routes(routes!(neo::support::post::route))
+                .with_state(state.clone()),
+        )
+        .nest(
+            "/staff/sync",
+            OpenApiRouter::new()
+                .routes(routes!(staff::sync::post::route))
                 .with_state(state.clone()),
         )
         .with_state(state.clone())

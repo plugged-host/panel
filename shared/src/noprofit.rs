@@ -1090,6 +1090,8 @@ pub struct Snapshot {
     #[serde(default)]
     pub is_admin: bool,
     #[serde(default)]
+    pub staff_role: Option<String>,
+    #[serde(default)]
     pub avatar: Option<String>,
     #[serde(default)]
     pub credits: i64,
@@ -1528,6 +1530,12 @@ pub async fn apply_snapshot(
         options.admin = Some(snapshot.is_admin);
         changed = true;
     }
+    if let Some(target_role_uuid) =
+        resolve_managed_staff_role(state, &user, snapshot.staff_role.as_deref()).await?
+    {
+        options.role_uuid = Some(target_role_uuid);
+        changed = true;
+    }
     // The name follows noprofit.space when it changes there; an edit here stands until then.
     let name_changed = previous
         .as_ref()
@@ -1886,6 +1894,253 @@ pub async fn account_summary(
         user.username,
         servers.into_iter().map(Into::into).collect(),
     )))
+}
+
+/// Read-only support snapshot for Zaleris Accounts' hosted Neo Discord bot.
+/// Always includes public locations, node counts and unresolved incidents; when `account_id`
+/// is supplied and linked, also includes that user's servers and open ticket summaries (never
+/// secrets, env vars, files, allocation IPs, or ticket message contents).
+pub async fn neo_support_summary(
+    state: &crate::State,
+    account_id: Option<i64>,
+) -> Result<serde_json::Value, anyhow::Error> {
+    use crate::models::ByUuid;
+    use serde_json::json;
+
+    let panel_url = state
+        .settings
+        .get_as(|s| s.app.url.trim_end_matches('/').to_string())
+        .await?;
+
+    let locations: Vec<(String, Option<String>, String, String)> = sqlx::query_as(
+        "SELECT name, flag, tier, platform FROM locations
+         WHERE enabled = TRUE AND public = TRUE
+         ORDER BY sort, name LIMIT 40",
+    )
+    .fetch_all(state.database.read())
+    .await?;
+
+    let node_stats: (i64, i64, i64, i64) = sqlx::query_as(
+        "SELECT COUNT(*)::bigint,
+                COUNT(*) FILTER (WHERE deployment_enabled AND NOT maintenance_enabled AND NOT deployment_paused)::bigint,
+                COUNT(*) FILTER (WHERE maintenance_enabled)::bigint,
+                COUNT(*) FILTER (WHERE deployment_paused)::bigint
+         FROM nodes",
+    )
+    .fetch_one(state.database.read())
+    .await?;
+
+    let incidents: Vec<(String, String, String, Option<chrono::NaiveDateTime>)> = sqlx::query_as(
+        "SELECT title, impact, status, started FROM status_incidents
+         WHERE resolved IS NULL
+         ORDER BY started DESC LIMIT 10",
+    )
+    .fetch_all(state.database.read())
+    .await?;
+
+    let mut account_json = serde_json::Value::Null;
+    let mut found = false;
+    let mut servers_json = Vec::new();
+    let mut tickets_json = Vec::new();
+
+    if let Some(account_id) = account_id.filter(|id| *id > 0)
+        && let Some(link) = Link::by_account_id(&state.database, account_id).await?
+        && let Some(user) =
+            crate::models::user::User::by_uuid_optional(&state.database, link.user_uuid).await?
+    {
+        found = true;
+        account_json = json!({
+            "username": user.username,
+            "suspended": user.suspended,
+            "frozen": user.frozen,
+            "has_plus": user.has_plus,
+            "has_plusplus": user.has_plusplus,
+            "burst_cores": user.burst_cores,
+            "panel_access_until": user.panel_access_until.map(|t| t.and_utc().to_rfc3339()),
+        });
+
+        #[derive(sqlx::FromRow)]
+        struct ServerRow {
+            uuid: uuid::Uuid,
+            name: String,
+            status: Option<String>,
+            platform: String,
+            dedicated: bool,
+            suspended: bool,
+            suspension_kind: Option<String>,
+            suspension_reason: Option<String>,
+            cpu: i32,
+            memory: i64,
+            disk: i64,
+            node_name: Option<String>,
+            location_name: Option<String>,
+            last_activity: Option<chrono::NaiveDateTime>,
+        }
+
+        let servers: Vec<ServerRow> = sqlx::query_as(
+            "SELECT s.uuid, s.name, s.status::text AS status, s.platform, s.dedicated,
+                    s.suspended, s.suspension_kind, s.suspension_reason,
+                    s.cpu, s.memory, s.disk,
+                    n.name AS node_name, l.name AS location_name, s.last_activity
+             FROM servers s
+             LEFT JOIN nodes n ON n.uuid = s.node_uuid
+             LEFT JOIN locations l ON l.uuid = n.location_uuid
+             WHERE s.owner_uuid = $1
+             ORDER BY s.created DESC LIMIT 30",
+        )
+        .bind(user.uuid)
+        .fetch_all(state.database.read())
+        .await?;
+
+        for s in servers {
+            servers_json.push(json!({
+                "uuid": s.uuid.to_string(),
+                "url": format!("{panel_url}/server/{}", s.uuid),
+                "name": s.name,
+                "status": s.status,
+                "platform": s.platform,
+                "dedicated": s.dedicated,
+                "suspended": s.suspended,
+                "suspension_kind": s.suspension_kind,
+                "suspension_reason": s.suspension_reason,
+                "cpu_percent": s.cpu,
+                "memory_mb": s.memory,
+                "disk_mb": s.disk,
+                "node": s.node_name,
+                "location": s.location_name,
+                "last_activity": s.last_activity.map(|t| t.and_utc().to_rfc3339()),
+            }));
+        }
+
+        let tickets: Vec<(uuid::Uuid, String, String, String, String, chrono::NaiveDateTime)> =
+            sqlx::query_as(
+                "SELECT uuid, subject, category, status, priority, updated
+                 FROM tickets
+                 WHERE user_uuid = $1 AND status NOT IN ('closed', 'resolved')
+                 ORDER BY updated DESC LIMIT 10",
+            )
+            .bind(user.uuid)
+            .fetch_all(state.database.read())
+            .await?;
+
+        for (uuid, subject, category, status, priority, updated) in tickets {
+            tickets_json.push(json!({
+                "uuid": uuid.to_string(),
+                "url": format!("{panel_url}/tickets/{uuid}"),
+                "subject": subject,
+                "category": category,
+                "status": status,
+                "priority": priority,
+                "updated_at": updated.and_utc().to_rfc3339(),
+            }));
+        }
+    }
+
+    Ok(json!({
+        "service": "plugged.host",
+        "panel_url": panel_url,
+        "found": found,
+        "account": account_json,
+        "servers": servers_json,
+        "open_tickets": tickets_json,
+        "nodes": {
+            "total": node_stats.0,
+            "deployable": node_stats.1,
+            "maintenance": node_stats.2,
+            "paused": node_stats.3,
+        },
+        "locations": locations.into_iter().map(|(name, flag, tier, platform)| {
+            json!({
+                "name": name,
+                "flag": flag.map(|f| f.trim().to_string()),
+                "tier": tier,
+                "platform": platform,
+            })
+        }).collect::<Vec<_>>(),
+        "active_incidents": incidents.into_iter().map(|(title, impact, status, started)| {
+            json!({
+                "title": title,
+                "impact": impact,
+                "status": status,
+                "started_at": started.map(|t| t.and_utc().to_rfc3339()),
+            })
+        }).collect::<Vec<_>>(),
+    }))
+}
+
+/// Look up the existing plugged.host role matching Zaleris's unified staff role (`Support`,
+/// `Management`, `Team`) without modifying its permissions. Returns `Some(new_role_uuid)` only
+/// when `user.role` needs to change; leaves custom non-Zaleris roles untouched when `staff_role`
+/// is `None`.
+async fn resolve_managed_staff_role(
+    state: &crate::State,
+    user: &crate::models::user::User,
+    staff_role: Option<&str>,
+) -> Result<Option<Option<uuid::Uuid>>, anyhow::Error> {
+    let target_name = match staff_role.map(|s| s.trim().to_ascii_lowercase()).as_deref() {
+        Some("support") => Some("Support"),
+        Some("management") => Some("Management"),
+        Some("team") => Some("Team"),
+        _ => None,
+    };
+    let current_name = user.role.as_ref().map(|r| r.name.as_str());
+    let current_uuid = user.role.as_ref().map(|r| r.uuid);
+
+    let Some(name) = target_name else {
+        if matches!(current_name, Some("Support" | "Management" | "Team")) {
+            return Ok(Some(None));
+        }
+        return Ok(None);
+    };
+
+    let role_uuid: Option<uuid::Uuid> =
+        sqlx::query_scalar("SELECT uuid FROM roles WHERE LOWER(name) = LOWER($1) LIMIT 1")
+            .bind(name)
+            .fetch_optional(state.database.read())
+            .await?;
+
+    let Some(role_uuid) = role_uuid else {
+        return Ok(None);
+    };
+    if current_uuid == Some(role_uuid) {
+        return Ok(None);
+    }
+    Ok(Some(Some(role_uuid)))
+}
+
+/// Immediately sync a user's owner (`admin`) flag and unified Zaleris `staff_role` from an
+/// HMAC-signed webhook fired by Zaleris Accounts.
+pub async fn sync_staff_role(
+    state: &crate::State,
+    account_id: i64,
+    is_admin: bool,
+    staff_role: Option<&str>,
+) -> Result<bool, anyhow::Error> {
+    use crate::models::{ByUuid, UpdatableModel};
+
+    let Some(link) = Link::by_account_id(&state.database, account_id).await? else {
+        return Ok(false);
+    };
+    let Some(mut user) =
+        crate::models::user::User::by_uuid_optional(&state.database, link.user_uuid).await?
+    else {
+        return Ok(false);
+    };
+
+    let mut options = crate::models::user::UpdateUserOptions::default();
+    let mut changed = false;
+    if user.admin != is_admin {
+        options.admin = Some(is_admin);
+        changed = true;
+    }
+    if let Some(target_role_uuid) = resolve_managed_staff_role(state, &user, staff_role).await? {
+        options.role_uuid = Some(target_role_uuid);
+        changed = true;
+    }
+    if changed {
+        user.update(state, options).await?;
+    }
+    Ok(true)
 }
 
 /// What [`delete_account`] did.

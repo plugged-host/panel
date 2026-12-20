@@ -464,7 +464,7 @@ mod app_exchange {
                 .ok();
         }
 
-        let user =
+        let mut user =
             match super::resolve_user(&state, &noprofit, &claims.snapshot, &cookies, ip.0).await? {
                 Ok(user) => user,
                 Err(code) => {
@@ -473,6 +473,8 @@ mod app_exchange {
                         .ok();
                 }
             };
+
+        shared::noprofit::apply_snapshot(&state, &mut user, &claims.snapshot).await?;
 
         let key = UserSession::create(
             &state,

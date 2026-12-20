@@ -60,7 +60,7 @@ Each feature has its own page in [docs/features/](./docs/features/); the full li
 - [docs/upstream.md](./docs/upstream.md): merging Calagopus and every change made to its files.
 - [AGENTS.md](./AGENTS.md): the short rules for AI agents.
 
-Questions and ideas: the [plugged.host Discord](https://discord.gg/plugged-host-1502647500295635085).
+Questions and ideas: the [plugged.host Discord](https://discord.gg/zaleris).
 
 ## Acknowledgments
 
