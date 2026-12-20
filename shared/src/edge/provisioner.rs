@@ -278,7 +278,7 @@ fn build_services(port_ranges: &str) -> Vec<MachineService> {
         let mut added = 0usize;
         for (start, end) in ranges {
             for port in start..=end {
-                if added >= 200 {
+                if added >= crate::allocations::EDGE_MAX_EXPOSED_PORTS {
                     break;
                 }
                 services.push(MachineService {

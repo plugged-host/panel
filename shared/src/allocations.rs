@@ -35,6 +35,28 @@ use std::{
 
 /// The deployment port ranges until an admin sets others: earlier ranges are used first.
 pub const DEFAULT_PORT_RANGES: &str = "30000-50000,25000-30000";
+/// Maximum game ports exposed per Edge Machine (TCP + UDP pairs in `edge::provisioner`).
+pub const EDGE_MAX_EXPOSED_PORTS: usize = 200;
+
+/// Truncates `ranges` to at most `max_ports` total ports, preserving order.
+pub fn cap_ranges(ranges: Vec<PortRange>, max_ports: usize) -> Vec<PortRange> {
+    let mut out = Vec::new();
+    let mut left = max_ports;
+    for (start, end) in ranges {
+        if left == 0 {
+            break;
+        }
+        let len = (end as usize).saturating_sub(start as usize) + 1;
+        if len <= left {
+            out.push((start, end));
+            left -= len;
+        } else {
+            out.push((start, start + (left as u16) - 1));
+            left = 0;
+        }
+    }
+    out
+}
 /// Ports below this are left to the node's own services.
 pub const PORT_FLOOR: u16 = 1024;
 /// Variables that hold a server's second port: txAdmin's web interface on FiveM and RedM, the
@@ -455,6 +477,21 @@ pub async fn ranges(state: &crate::State) -> Result<Vec<PortRange>, anyhow::Erro
     }))
 }
 
+/// The deployment port ranges for `node`: Edge nodes are strictly clamped to the first
+/// [`EDGE_MAX_EXPOSED_PORTS`] ports from `edge::port_ranges`, because only those are forwarded.
+pub async fn ranges_for_node(
+    state: &crate::State,
+    node: &Node,
+) -> Result<Vec<PortRange>, anyhow::Error> {
+    if node.platform == crate::platform::Platform::Edge {
+        let value = state.settings.get().await?.edge.port_ranges.clone();
+        let parsed = parse_ranges(&value).unwrap_or_else(|_| vec![(20000, 20199)]);
+        return Ok(cap_ranges(parsed, EDGE_MAX_EXPOSED_PORTS));
+    }
+
+    ranges(state).await
+}
+
 /// The address new allocations of the node get: the address and alias most of its allocations
 /// use, else 0.0.0.0 with the node's host name (its SFTP host, else its Wings URL's) as alias.
 pub async fn node_address(
@@ -600,7 +637,14 @@ async fn load(
             .map(|reserved| reserved.port),
     );
 
-    Ok(Ports::build(&rows, ip, &blocked, ranges))
+    let mut ports = Ports::build(&rows, ip, &blocked, ranges);
+    if node.platform == crate::platform::Platform::Edge {
+        // Never reuse unforwarded out-of-range allocations during moves on Edge nodes.
+        ports
+            .free
+            .retain(|port, _| ranges.iter().any(|&(start, end)| *port >= start && *port <= end));
+    }
+    Ok(ports)
 }
 
 /// Makes the allocations of the new ports among `picks`. `None` when one of them was made by
@@ -648,7 +692,7 @@ async fn deploy_with(
     node: &Node,
     mut plan: impl FnMut(&Ports) -> Option<Vec<Pick>>,
 ) -> Result<Option<Vec<(uuid::Uuid, i32)>>, PortError> {
-    let ranges = ranges(state).await?;
+    let ranges = ranges_for_node(state, node).await?;
     let _lock = state
         .cache
         .lock(lock_key(node.uuid), Some(30), Some(10_000))
@@ -719,7 +763,7 @@ pub async fn add_port(
     notes: Option<&str>,
 ) -> Result<uuid::Uuid, PortError> {
     let node = server.node.fetch_cached(&state.database).await?;
-    let ranges = ranges(state).await?;
+    let ranges = ranges_for_node(state, &node).await?;
     let _lock = state
         .cache
         .lock(lock_key(node.uuid), Some(30), Some(10_000))
