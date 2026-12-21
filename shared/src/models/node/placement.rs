@@ -493,6 +493,7 @@ mod tests {
 
         // memory goes first, and a disk pause turns into a memory one
         let mut both = full.clone();
+        both.pressure = Some(90.0);
         both.memory_used = Some(both.memory_total.unwrap() / 10 * 9);
         assert_eq!(
             decide(&settings, &both),
@@ -509,9 +510,13 @@ mod tests {
         full.reason = Some(PAUSED_FOR_DISK);
         assert_eq!(decide(&settings, &full), PauseDecision::Keep);
 
-        // room again: open at once, the load average does not matter for disk
+        // A recovered disk still leaves the independent load guard in effect.
         let mut roomy = reading(true, Some(PAUSED_FOR_DISK));
+        roomy.cpu_percent = Some(95.0);
         roomy.pressure = Some(95.0);
+        assert_eq!(decide(&settings, &roomy), PauseDecision::Pause(PAUSED_FOR_CPU));
+        roomy.cpu_percent = Some(20.0);
+        roomy.pressure = Some(20.0);
         assert_eq!(decide(&settings, &roomy), PauseDecision::Open);
 
         // the line itself is not over it
