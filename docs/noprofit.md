@@ -213,3 +213,7 @@ each nonce once; 401 `unauthorized` otherwise, 60 requests per minute and addres
 
 On noprofit.space's side this panel is a client with its own sign-in secret and API secret, both
 equal to the values entered here.
+
+## Neo status
+
+The signed POST endpoint `/api/noprofit/neo/support` accepts an empty JSON object for public status. Location tier can be null even when platform is set.

@@ -1912,7 +1912,7 @@ pub async fn neo_support_summary(
         .get_as(|s| s.app.url.trim_end_matches('/').to_string())
         .await?;
 
-    let locations: Vec<(String, Option<String>, String, String)> = sqlx::query_as(
+    let locations: Vec<(String, Option<String>, Option<String>, String)> = sqlx::query_as(
         "SELECT name, flag, tier, platform FROM locations
          WHERE enabled = TRUE AND public = TRUE
          ORDER BY sort, name LIMIT 40",
