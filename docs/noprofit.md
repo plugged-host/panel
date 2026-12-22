@@ -15,7 +15,7 @@ version:
 | Sign-in | Calagopus's own: passwords, two-factor, security keys, OAuth providers, registration | Everyone signs in at noprofit.space |
 | Profile, password | Edited in the panel | Managed on noprofit.space, mirrored into the panel |
 | Email address | Never stored or shown | Never sent; the panel uses the account's username and `account_user_id` |
-| Legacy `ultra` flag | — | Deprecated legacy flag; Ultra is now a token-paid Zaleris plan ([features/central-plans.md](features/central-plans.md)) |
+| Legacy `ultra` flag | — | Deprecated legacy flag; Ultra is now a Zaleris token plan ([features/central-plans.md](features/central-plans.md)) |
 | SFTP passwords | The panel password | The noprofit.space password, checked by noprofit.space |
 | Credits and the Resource Store | The panel's own (`users.credits`, its own prices) | noprofit.space's balance, store and prices ([features/economy.md](features/economy.md)); credits the panel gives or takes (Discord invites, admins) are sent to it |
 | Deleting an account | Admins delete users | Deleting the noprofit.space account deletes the panel user and its servers (asked by noprofit.space, or by the sync once the account is gone) |

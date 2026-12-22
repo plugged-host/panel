@@ -3222,12 +3222,6 @@ const baseTranslations = defineTranslations({
           bundleActive: {
             heading: '{plus} is included with your {name}',
           },
-          // plugged.host: Zaleris Ultra covers both products (docs/features/economy.md)
-          ultra: {
-            title: 'Zaleris Ultra covers both products',
-            body: 'One monthly subscription for plugged.host and switched.cloud: Premium on both, 2x resources, highest queue priority and early access. Tokens and credits stay separate.',
-            cta: 'See Zaleris Ultra',
-          },
           plus: {
             pitch: 'Everything most servers need, by the month.',
             get: 'Get {name}',

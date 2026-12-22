@@ -3455,11 +3455,6 @@
           "toast": {
             "plus": "Подписка {name} куплена.",
             "plusplus": "Подписка {name} куплена."
-          },
-          "ultra": {
-            "title": "Zaleris Ultra covers both products",
-            "body": "One monthly subscription for plugged.host and switched.cloud: Premium on both, 2x resources, highest queue priority and early access. Tokens and credits stay separate.",
-            "cta": "See Zaleris Ultra"
           }
         },
         "discord": {
