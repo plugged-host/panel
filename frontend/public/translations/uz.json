@@ -1734,6 +1734,11 @@
         "notNow": "Hozir emas"
       },
       "centralPlan": {
+        "earnCredits": "Discord takliflari orqali kredit oling",
+        "exchange": "Tokenlarni kreditga almashtiring",
+        "shortage": "Yetishmaydi",
+        "neoEarn": "Zaleris tarifi bilan neo chatini oching. Reklama havolalari orqali bepul token oling.",
+        "neoExchange": "Zaleris tarifi bilan neo chatini oching. Kreditlarni tokenlarga almashtiring.",
         "title": "Tarifingiz: {name}",
         "free": "Free tarifining tugash sanasi yoʻq.",
         "renews": "{date} kuni yangilanadi.",

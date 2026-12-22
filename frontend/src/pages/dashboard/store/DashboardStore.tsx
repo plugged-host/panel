@@ -27,6 +27,7 @@ import { useResource } from '@/plugins/resource/useResource.ts';
 import { useToast } from '@/providers/ToastProvider.tsx';
 import { useTranslations } from '@/providers/TranslationProvider.tsx';
 import { useGlobalStore } from '@/stores/global.ts';
+import { useUserStore } from '@/stores/user.ts'; // plugged.host
 import StorePerks from './StorePerks.tsx';
 
 type Resource = z.infer<typeof storeResourceSchema>;
@@ -166,6 +167,7 @@ export default function DashboardStore() {
   const { addToast } = useToast();
   const queryClient = useQueryClient();
   const navigate = useNavigate();
+  const isCn = useUserStore((state) => state.isCn); // plugged.host
   const partnersEnabled = useGlobalStore((state) => !!state.settings.partners?.enabled);
   const number = new Intl.NumberFormat(intlLocale(language));
 
@@ -262,22 +264,28 @@ export default function DashboardStore() {
 
               <div className='flex flex-col gap-1'>
                 <p className='theme-eco-text'>{t(`${page}.whatCreditsBuy`, {})}</p>
-                {store.rewardsUrl && <p className='theme-eco-muted'>{t(`${page}.balanceHint`, {})}</p>}
+                {!isCn && store.rewardsUrl && <p className='theme-eco-muted'>{t(`${page}.balanceHint`, {})}</p>}
               </div>
 
-              {(store.rewardsUrl || partnersEnabled) && (
+              {(isCn || store.rewardsUrl || partnersEnabled) && (
                 <div className='flex flex-wrap gap-3'>
-                  {store.rewardsUrl && (
-                    <MantineButton
-                      component='a'
-                      href={store.rewardsUrl}
-                      target='_blank'
-                      rel='noopener noreferrer'
-                      variant='default'
-                      fw={600}
-                    >
-                      {t(`${page}.earnDiscordRewards`, {})}
+                  {isCn ? (
+                    <MantineButton component='a' href='/account/tokens' variant='default'>
+                      {t('elements.centralPlan.exchange', {})}
                     </MantineButton>
+                  ) : (
+                    store.rewardsUrl && (
+                      <MantineButton
+                        component='a'
+                        href={store.rewardsUrl}
+                        target='_blank'
+                        rel='noopener noreferrer'
+                        variant='default'
+                        fw={600}
+                      >
+                        {t('elements.centralPlan.earnCredits', {})}
+                      </MantineButton>
+                    )
                   )}
                   {/* plugged.host: the partner program (docs/features/partners.md) */}
                   {partnersEnabled && (

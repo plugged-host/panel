@@ -26,6 +26,7 @@ import {
   useNeoChat,
   useNeoStore,
 } from '@/stores/neo.ts';
+import { useUserStore } from '@/stores/user.ts'; // plugged.host
 
 // the panel's size as the person dragged it (a per-browser convenience)
 const SIZE_KEY = 'neo-chat:size';
@@ -105,6 +106,24 @@ function Content({ place }: { place: NeoPlace }) {
   const chat = useNeoChat(place.key, (state) => state);
   const info = chat.info;
 
+  // plugged.host: only the membership error should suggest earning tokens.
+  const isCn = useUserStore((state) => state.isCn);
+  if (!info && chat.failed === 'your plan does not include the neo chat' && !chat.loading) {
+    return (
+      <>
+        <NeoHead sub={place.serverName ?? name} />
+        <div className='theme-neo-empty'>
+          <p>{t(isCn ? 'elements.centralPlan.neoExchange' : 'elements.centralPlan.neoEarn', {})}</p>
+          <a className='theme-eco-link' href='/account/tokens'>
+            {t('elements.centralPlan.earnTokens', {})}
+          </a>
+          <a className='theme-eco-link' href='/account/membership'>
+            {t('elements.centralPlan.managePlan', {})}
+          </a>
+        </div>
+      </>
+    );
+  }
   if (!info) {
     return (
       <>

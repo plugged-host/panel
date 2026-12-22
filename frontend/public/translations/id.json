@@ -1734,6 +1734,11 @@
         "notNow": "Nanti saja"
       },
       "centralPlan": {
+        "earnCredits": "Dapatkan kredit lewat undangan Discord",
+        "exchange": "Tukar token dengan kredit",
+        "shortage": "Kurang",
+        "neoEarn": "Buka obrolan neo dengan paket Zaleris. Selesaikan tautan sponsor untuk mendapatkan token gratis.",
+        "neoExchange": "Buka obrolan neo dengan paket Zaleris. Tukarkan kredit dengan token.",
         "title": "Paketmu: {name}",
         "free": "Free tidak punya tanggal berakhir.",
         "renews": "Diperpanjang pada {date}.",

@@ -1734,6 +1734,11 @@
         "notNow": "Pas maintenant"
       },
       "centralPlan": {
+        "earnCredits": "Gagner des crédits avec les invitations Discord",
+        "exchange": "Échanger des jetons contre des crédits",
+        "shortage": "Il manque",
+        "neoEarn": "Un forfait Zaleris débloque le chat neo. Gagnez des jetons gratuitement via les liens sponsorisés.",
+        "neoExchange": "Un forfait Zaleris débloque le chat neo. Échangez des crédits contre des jetons.",
         "title": "Votre offre : {name}",
         "free": "Free n’a pas de date de fin.",
         "renews": "Se renouvelle le {date}.",

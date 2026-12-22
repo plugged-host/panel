@@ -1568,6 +1568,11 @@ const baseTranslations = defineTranslations({
       // plugged.host: the central service's plan in place of the memberships and earning
       // (elements/economy/CentralPlanCard.tsx, docs/features/central-plans.md)
       centralPlan: {
+        earnCredits: 'Earn credits with Discord invites',
+        exchange: 'Exchange tokens for credits',
+        shortage: 'Short by',
+        neoEarn: 'Unlock neo chat with a Zaleris plan. Complete sponsored links to earn tokens without spending money.',
+        neoExchange: 'Unlock neo chat with a Zaleris plan. Exchange credits for tokens.',
         title: 'Your plan: {name}',
         free: 'Free has no end date.',
         renews: 'Renews on {date}.',

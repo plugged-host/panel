@@ -1918,6 +1918,11 @@
         "askLog": "mclo.gs found problems in my server log ({url}). Please find the cause and fix it."
       },
       "centralPlan": {
+        "earnCredits": "邀请好友加入 Discord 赚取积分",
+        "exchange": "用代币兑换积分",
+        "shortage": "还缺",
+        "neoEarn": "开通 Zaleris 套餐即可使用 neo 聊天。完成赞助链接可免费获取代币。",
+        "neoExchange": "开通 Zaleris 套餐即可使用 neo 聊天。可用积分兑换代币。",
         "title": "当前方案：{name}",
         "free": "免费方案无到期时间。",
         "renews": "将于 {date} 续费。",

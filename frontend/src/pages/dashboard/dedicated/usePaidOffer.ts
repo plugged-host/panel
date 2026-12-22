@@ -2,14 +2,16 @@
 import { formatEuro } from '@/elements/AddFundsLink.tsx';
 import { useTranslations } from '@/providers/TranslationProvider.tsx';
 import { useGlobalStore } from '@/stores/global.ts';
+import { useUserStore } from '@/stores/user.ts'; // plugged.host
 
 export default function usePaidOffer() {
+  const isCn = useUserStore((state) => state.isCn);
   const { t, language } = useTranslations();
   const games = useGlobalStore((state) => state.settings.games);
 
   return {
     t,
-    offered: !!games?.dedicatedOffered,
+    offered: !isCn && !!games?.dedicatedOffered,
     name: games?.dedicatedName || 'Paid',
     /** The smallest size's price a month, formatted; null when it costs nothing. */
     from: games?.dedicatedFrom != null ? formatEuro(games.dedicatedFrom, language) : null,

@@ -1734,6 +1734,11 @@
         "notNow": "Agora não"
       },
       "centralPlan": {
+        "earnCredits": "Ganhe créditos com convites do Discord",
+        "exchange": "Troque tokens por créditos",
+        "shortage": "Faltam",
+        "neoEarn": "Desbloqueie o chat do neo com um plano Zaleris. Ganhe tokens grátis com links patrocinados.",
+        "neoExchange": "Desbloqueie o chat do neo com um plano Zaleris. Troque créditos por tokens.",
         "title": "Seu plano: {name}",
         "free": "O Free não tem data de término.",
         "renews": "Renova em {date}.",

@@ -1734,6 +1734,11 @@
         "notNow": "Şimdi değil"
       },
       "centralPlan": {
+        "earnCredits": "Discord davetleriyle kredi kazan",
+        "exchange": "Tokenleri krediye çevir",
+        "shortage": "Eksik",
+        "neoEarn": "Zaleris planıyla neo sohbetini aç. Sponsorlu bağlantıları tamamlayarak ücretsiz token kazan.",
+        "neoExchange": "Zaleris planıyla neo sohbetini aç. Kredilerini tokenlere çevir.",
         "title": "Planın: {name}",
         "free": "Free planın bitiş tarihi yok.",
         "renews": "{date} tarihinde yenilenir.",

@@ -1734,6 +1734,11 @@
         "notNow": "Để sau"
       },
       "centralPlan": {
+        "earnCredits": "Kiếm tín dụng bằng lời mời Discord",
+        "exchange": "Đổi token lấy tín dụng",
+        "shortage": "Còn thiếu",
+        "neoEarn": "Mở trò chuyện neo bằng gói Zaleris. Hoàn thành liên kết tài trợ để nhận token miễn phí.",
+        "neoExchange": "Mở trò chuyện neo bằng gói Zaleris. Đổi tín dụng lấy token.",
         "title": "Gói của bạn: {name}",
         "free": "Gói Free không có ngày hết hạn.",
         "renews": "Gia hạn vào {date}.",

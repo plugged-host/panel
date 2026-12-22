@@ -63,3 +63,11 @@ yet: `account_id<TAB>tokens in hundredths<TAB>plan<TAB>until (RFC 3339 or empty)
 A running second membership becomes `max`, a running first membership `pro` (the central bundle's
 Plus is left to the central service), anything else `free`. The central service imports the file
 once per panel.
+
+## Earning guidance
+
+Server creation shows the CPU, memory and disk shortfall for a preset or custom size.
+The estimate sums the smallest current store bundle covering each deficit and is omitted
+when a single bundle per resource cannot cover it. The store confirms the purchase price.
+Global accounts can follow Discord invite rewards. China accounts use the token exchange.
+The neo chat plan error links to tokens and plans. Permission and service errors keep their own messages.

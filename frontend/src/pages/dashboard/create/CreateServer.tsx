@@ -12,6 +12,7 @@ import { Link, useNavigate, useSearchParams } from 'react-router';
 import { z } from 'zod';
 import { httpErrorToHuman } from '@/api/axios.ts';
 import getBalance from '@/api/me/economy/getBalance.ts';
+import getStore from '@/api/me/economy/getStore.ts'; // plugged.host
 import createServer, { getPendingEdgeCreate } from '@/api/server/createServer.ts';
 import getDedicatedOptions from '@/api/server/getDedicatedOptions.ts';
 import getServerCreateOptions from '@/api/server/getServerCreateOptions.ts';
@@ -41,6 +42,7 @@ import { useResource } from '@/plugins/resource/useResource.ts';
 import { useToast } from '@/providers/ToastProvider.tsx';
 import { useTranslations } from '@/providers/TranslationProvider.tsx';
 import { useGlobalStore } from '@/stores/global.ts';
+import { useUserStore } from '@/stores/user.ts'; // plugged.host
 import Signal from './Signal.tsx';
 
 type Options = z.infer<typeof serverCreateOptionsSchema>;
@@ -472,7 +474,33 @@ function CreateServerForm({
         (!fits(allowance.limit.cpu, allowance.used.cpu, cpu) ||
           !fits(allowance.limit.memory, allowance.used.memory, memory) ||
           !fits(allowance.limit.disk, allowance.used.disk, disk))));
-  const storeOffer = offers && creditsEnabled && allowanceFull;
+  // plugged.host: price the smallest available bundle for each missing resource.
+  const isCn = useUserStore((state) => state.isCn);
+  const accounts = useGlobalStore((state) => state.settings.noprofit?.accountsUrl);
+  const rewards = isCn ? '/account/tokens' : accounts && accounts.replace(/\/$/, '') + '/discord';
+  const storeOffer = creditsEnabled && allowanceFull && (offers || !!rewards);
+  const showGuide =
+    creditsEnabled && allowance.hasPlan && !tooMany && (allowanceFull || options.plans.some((plan) => !plan.available));
+  const catalog = useQuery({ queryKey: queryKeys.user.store(), queryFn: getStore, enabled: showGuide });
+  const shortage = (size: Record<Resource, Amount>) => {
+    const parts: string[] = [];
+    let price: number | null = 0;
+    for (const key of ['cpu', 'memory', 'disk'] as const) {
+      const value = size[key];
+      const left = remaining[key];
+      if (!isAmount(value) || left === null || value <= left) continue;
+      const missing = value - left;
+      parts.push(key === 'cpu' ? `${missing}% CPU` : `${missing} MiB ${key === 'memory' ? 'RAM' : 'disk'}`);
+      const offer = catalog.data?.catalog
+        .find((item) => item.resource === key)
+        ?.offers.filter((item) => item.amount >= missing && item.price < 1_000_000_000)
+        .sort((a, b) => a.amount - b.amount)[0];
+      price = price !== null && offer ? price + offer.price : null;
+    }
+    if (!parts.length) return null;
+    if (price !== null) parts.push(`≈ ${price} ${t('pages.account.store.creditsShort', {})}`);
+    return `${t('elements.centralPlan.shortage', {})}: ${parts.join(' · ')}`;
+  };
 
   // Filament's danger notification: the title, then why
   const notifyFailed = (message: ReactNode) =>
@@ -781,6 +809,16 @@ function CreateServerForm({
 
         <TitleCard title={t(`${page}.resources`, {})} description={t(`${page}.resourcesDescription`, {})}>
           <div className='flex flex-col gap-6'>
+            {showGuide && rewards && (
+              <div className='flex flex-wrap gap-3 text-sm'>
+                <a className='theme-eco-link' href={rewards} target='_blank' rel='noopener'>
+                  {t(isCn ? 'elements.centralPlan.exchange' : 'elements.centralPlan.earnCredits', {})}
+                </a>
+                <Link className='theme-eco-link' to='/account/store'>
+                  {t('pages.account.store.title', {})}
+                </Link>
+              </div>
+            )}
             {options.plans.length > 0 && (
               <div className='theme-choice-grid theme-choice-grid-3'>
                 {options.plans.map((plan) => (
@@ -794,7 +832,9 @@ function CreateServerForm({
                     <span className='theme-choice-title'>{plan.name}</span>
                     {(!plan.available || plan.description) && (
                       <span className='theme-choice-text'>
-                        {plan.available ? plan.description : t(`${page}.planUnavailable`, {})}
+                        {plan.available
+                          ? plan.description
+                          : (showGuide && shortage(plan)) || t(`${page}.planUnavailable`, {})}
                       </span>
                     )}
                     <span className='theme-choice-meta'>
@@ -839,22 +879,25 @@ function CreateServerForm({
             {summary.uses && <span>{summary.uses}</span>}
             {summary.left && <span>{summary.left}</span>}
             {reason && <span className='theme-deploy-reason'>{reason}</span>}
+            {storeOffer && <span>{shortage({ cpu, memory, disk })}</span>}
             {storeOffer && (
               <Link to='/account/store' className='theme-eco-link text-sm'>
                 {t(`${page}.offers.store`, {})}
               </Link>
             )}
           </div>
-          <a href={FORGESTORE_REF_URL} target='_blank' rel='noopener noreferrer' className='theme-partner-cta'>
-            <span className='theme-partner-cta-text'>{t(`${page}.partner.text`, {})}</span>
-            <span className='theme-partner-cta-row'>
-              <span className='theme-partner-cta-badge'>{t(`${page}.partner.badge`, {})}</span>
-              <span className='theme-partner-cta-link'>
-                {t(`${page}.partner.cta`, {})}
-                <FontAwesomeIcon icon={faArrowUpRightFromSquare} className='theme-partner-cta-icon' />
+          {!isCn && (
+            <a href={FORGESTORE_REF_URL} target='_blank' rel='noopener noreferrer' className='theme-partner-cta'>
+              <span className='theme-partner-cta-text'>{t(`${page}.partner.text`, {})}</span>
+              <span className='theme-partner-cta-row'>
+                <span className='theme-partner-cta-badge'>{t(`${page}.partner.badge`, {})}</span>
+                <span className='theme-partner-cta-link'>
+                  {t(`${page}.partner.cta`, {})}
+                  <FontAwesomeIcon icon={faArrowUpRightFromSquare} className='theme-partner-cta-icon' />
+                </span>
               </span>
-            </span>
-          </a>
+            </a>
+          )}
           <Tooltip label={reason} disabled={!reason}>
             <span>
               <Button
