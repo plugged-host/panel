@@ -1,10 +1,50 @@
-// plugged.host: advertise the Edge node's public IPv4 for Bedrock and Geyser behind NAT.
+// plugged.host: advertise the node's public IPv4 for Bedrock and Geyser behind NAT.
 use super::{Edition, PROPERTIES_FILE};
 use crate::models::nest_egg::{ProcessConfigurationFile, ProcessConfigurationFileReplacement};
 use compact_str::CompactString;
 use indexmap::IndexMap;
 use serde_json::Value;
-use std::net::Ipv4Addr;
+use std::net::{IpAddr, Ipv4Addr};
+
+fn public_v4(ip: IpAddr) -> Option<Ipv4Addr> {
+    match ip {
+        IpAddr::V4(ip)
+            if !ip.is_private()
+                && !ip.is_loopback()
+                && !ip.is_unspecified()
+                && !ip.is_link_local()
+                && !ip.is_multicast()
+                && !ip.is_broadcast()
+                && !matches!(ip.octets(), [100, 64..=127, _, _]) =>
+        {
+            Some(ip)
+        }
+        _ => None,
+    }
+}
+
+pub(crate) async fn address(
+    state: &crate::State,
+    server: &crate::models::server::Server,
+) -> anyhow::Result<Option<Ipv4Addr>> {
+    use crate::platform::Platform;
+
+    Ok(match server.platform {
+        Platform::Core => crate::subdomains::target(state, server)
+            .await?
+            .and_then(|target| public_v4(target.ip)),
+        Platform::Edge => server
+            .node
+            .fetch_cached(&state.database)
+            .await?
+            .provider_ref
+            .as_ref()
+            .and_then(|r| r.get("ip"))
+            .and_then(|ip| ip.as_str())
+            .and_then(|ip| ip.parse().ok()),
+        Platform::Atlas => None,
+    })
+}
 
 pub(crate) fn configure(
     edition: Edition,
@@ -57,6 +97,22 @@ pub(crate) fn configure(
 mod tests {
     use super::*;
     use crate::models::nest_egg::ServerConfigurationFileParser;
+
+    #[test]
+    fn core_uses_public_ipv4_only() {
+        let ip = Ipv4Addr::new(192, 0, 2, 1);
+        assert_eq!(public_v4(ip.into()), Some(ip));
+        for host in [
+            "0.0.0.0",
+            "127.0.0.1",
+            "172.18.0.20",
+            "100.64.0.1",
+            "169.254.1.1",
+            "::1",
+        ] {
+            assert_eq!(public_v4(host.parse().unwrap()), None);
+        }
+    }
 
     #[test]
     fn refreshes_bedrock_address_and_port() {

@@ -1951,6 +1951,13 @@ impl Server {
         self,
         state: &crate::State,
     ) -> Result<RemoteApiServer, anyhow::Error> {
+        // plugged.host: resolve the current public endpoint before consuming the server.
+        let edition = crate::minecraft::Edition::of_egg(&self.egg);
+        let network_ip = if edition.is_some() && self.allocation.is_some() {
+            crate::minecraft::bedrock_network::address(state, &self).await?
+        } else {
+            None
+        };
         let trash = self
             .trash
             .unwrap_or(state.settings.get().await?.server.trash);
@@ -2032,7 +2039,7 @@ impl Server {
             schedule_steps.insert(schedules[i].uuid, steps);
         }
 
-        // plugged.host: derive NetherNet settings from the current Edge node on every sync.
+        // plugged.host: derive NetherNet settings from the current Core or Edge node on every sync.
         let mut environment: IndexMap<compact_str::CompactString, serde_json::Value> = variables
             .into_iter()
             .map(|v| {
@@ -2042,21 +2049,8 @@ impl Server {
                 )
             })
             .collect();
-        let edition = crate::minecraft::Edition::of_egg(&self.egg);
         let mut configs = self.egg.config_files;
-        if self.platform == crate::platform::Platform::Edge
-            && let Some(edition) = edition
-            && let Some(primary) = &self.allocation
-            && let Some(ip) = self
-                .node
-                .fetch_cached(&state.database)
-                .await?
-                .provider_ref
-                .as_ref()
-                .and_then(|r| r.get("ip"))
-                .and_then(|ip| ip.as_str())
-                .and_then(|ip| ip.parse().ok())
-        {
+        if let (Some(edition), Some(primary), Some(ip)) = (edition, &self.allocation, network_ip) {
             let geyser = allocations
                 .iter()
                 .find(|(_, port, notes)| {
@@ -2064,7 +2058,7 @@ impl Server {
                         && notes.as_deref() == Some(crate::minecraft::bedrock::NOTE)
                 })
                 .map(|(_, port, _)| *port);
-            crate::minecraft::edge_network::configure(
+            crate::minecraft::bedrock_network::configure(
                 edition,
                 ip,
                 primary.allocation.port,
@@ -2088,7 +2082,7 @@ impl Server {
                 invocation: self.startup,
                 entrypoint: None,
                 skip_egg_scripts: false,
-                environment, // plugged.host: includes Edge networking options
+                environment, // plugged.host: includes Core and Edge networking options
                 labels: self.labels,
                 backups: backups.into_iter().map(|b| b.uuid).collect(),
                 schedules: schedules
@@ -2231,7 +2225,7 @@ impl Server {
             process_configuration: super::nest_egg::ProcessConfiguration {
                 startup: self.egg.config_startup,
                 stop: self.egg.config_stop,
-                configs, // plugged.host: Edge Bedrock overrides
+                configs, // plugged.host: Core and Edge Bedrock overrides
             },
         })
     }

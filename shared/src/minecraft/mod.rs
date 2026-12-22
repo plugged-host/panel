@@ -2,10 +2,10 @@
 //! they run, and the content sources the Content page browses (docs/features/minecraft.md).
 
 pub mod bedrock;
+pub(crate) mod bedrock_network; // plugged.host: Core and Edge NetherNet settings
 pub mod config;
 pub mod content;
 pub mod curseforge;
-pub(crate) mod edge_network; // plugged.host: Edge NetherNet settings
 pub mod files;
 pub mod jars;
 pub mod log_check;

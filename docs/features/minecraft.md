@@ -746,12 +746,11 @@ Nothing here uses noprofit.space.
   in the console: the dialog opens once per run (a second `say` does not open it again; after a
   restart it does), as an admin with the Wings setting, as a player with the error to pass on.
 
-### Edge Bedrock networking
+### Core and Edge Bedrock networking
 
-At configuration sync the panel takes the current Edge node's public IPv4 from its provider metadata.
+At configuration sync Core uses the same public IPv4 lookup as server subdomains, including the allocation alias for wildcard binds. Edge uses the node’s provider metadata. Atlas is excluded. If no usable IPv4 resolves, the panel skips the overrides.
 Wings writes `server-public-ip` and `server-udp-ports` in Bedrock's server.properties at startup.
-The UDP port matches the primary TCP allocation. Moving between Edge nodes refreshes both values.
-After moving off Edge, review the persisted address before starting on another network.
+The UDP port matches the primary TCP allocation. Moving between Core and Edge nodes refreshes both values.
 
 For Java servers and proxies, the panel appends Geyser's NetherNet and advertised address properties
 to `JAVA_TOOL_OPTIONS`. These require a [compatible Geyser build](https://geysermc.org/blog/preparing-for-nethernet/).
