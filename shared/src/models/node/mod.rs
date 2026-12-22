@@ -765,11 +765,31 @@ impl Node {
                 &format!("node::{}::server_resources", self.uuid),
                 15,
                 || async {
-                    let resources = self
-                        .api_client(database)
-                        .await?
-                        .get_servers_utilization()
-                        .await?;
+                    let client = self.api_client(database).await?; // plugged.host
+                    let mut resources = client.get_servers_utilization().await?; // plugged.host
+
+                    // plugged.host: Edge Docker can return zero CPU for the whole node.
+                    // Wings samples process ticks independently, in percent of one core.
+                    if self.platform == crate::platform::Platform::Edge
+                        && resources
+                            .values()
+                            .any(|r| matches!(r.state, wings_api::ServerState::Running))
+                        && resources.values().all(|r| r.cpu_absolute == 0.0)
+                        && let Ok(Ok(report)) = tokio::time::timeout(
+                            std::time::Duration::from_secs(4),
+                            client.get_system_processes(),
+                        )
+                        .await
+                    {
+                        for container in report.containers {
+                            if let Some(id) = container.server
+                                && let Some(usage) = resources.get_mut(&id)
+                                && matches!(usage.state, wings_api::ServerState::Running)
+                            {
+                                usage.cpu_absolute = container.processes.iter().map(|p| p.cpu).sum();
+                            }
+                        }
+                    }
 
                     Ok::<_, anyhow::Error>(resources.into_iter().collect())
                 },
