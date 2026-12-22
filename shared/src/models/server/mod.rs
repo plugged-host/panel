@@ -1996,13 +1996,14 @@ impl Server {
             )
             .bind(self.uuid)
             .fetch_all(state.database.read()),
-            sqlx::query!(
-                "SELECT node_allocations.ip, node_allocations.port
+            // plugged.host: include the managed Geyser port in the existing allocation read.
+            sqlx::query_as::<_, (sqlx::types::ipnetwork::IpNetwork, i32, Option<String>)>(
+                "SELECT node_allocations.ip, node_allocations.port, server_allocations.notes
                 FROM server_allocations
                 JOIN node_allocations ON node_allocations.uuid = server_allocations.allocation_uuid
                 WHERE server_allocations.server_uuid = $1",
-                self.uuid
             )
+            .bind(self.uuid)
             .fetch_all(state.database.read()),
             firewall::fetch_raw_rules(&state.database, self.uuid),
         )?;
@@ -2031,6 +2032,48 @@ impl Server {
             schedule_steps.insert(schedules[i].uuid, steps);
         }
 
+        // plugged.host: derive NetherNet settings from the current Edge node on every sync.
+        let mut environment: IndexMap<compact_str::CompactString, serde_json::Value> = variables
+            .into_iter()
+            .map(|v| {
+                (
+                    v.env_variable.into(),
+                    serde_json::Value::String(v.value.unwrap_or_default()),
+                )
+            })
+            .collect();
+        let edition = crate::minecraft::Edition::of_egg(&self.egg);
+        let mut configs = self.egg.config_files;
+        if self.platform == crate::platform::Platform::Edge
+            && let Some(edition) = edition
+            && let Some(primary) = &self.allocation
+            && let Some(ip) = self
+                .node
+                .fetch_cached(&state.database)
+                .await?
+                .provider_ref
+                .as_ref()
+                .and_then(|r| r.get("ip"))
+                .and_then(|ip| ip.as_str())
+                .and_then(|ip| ip.parse().ok())
+        {
+            let geyser = allocations
+                .iter()
+                .find(|(_, port, notes)| {
+                    *port != primary.allocation.port
+                        && notes.as_deref() == Some(crate::minecraft::bedrock::NOTE)
+                })
+                .map(|(_, port, _)| *port);
+            crate::minecraft::edge_network::configure(
+                edition,
+                ip,
+                primary.allocation.port,
+                geyser,
+                &mut configs,
+                &mut environment,
+            );
+        }
+
         Ok(RemoteApiServer {
             settings: wings_api::ServerConfiguration {
                 uuid: self.uuid,
@@ -2045,15 +2088,7 @@ impl Server {
                 invocation: self.startup,
                 entrypoint: None,
                 skip_egg_scripts: false,
-                environment: variables
-                    .into_iter()
-                    .map(|v| {
-                        (
-                            v.env_variable.into(),
-                            serde_json::Value::String(v.value.unwrap_or_default()),
-                        )
-                    })
-                    .collect(),
+                environment, // plugged.host: includes Edge networking options
                 labels: self.labels,
                 backups: backups.into_iter().map(|b| b.uuid).collect(),
                 schedules: schedules
@@ -2087,11 +2122,12 @@ impl Server {
                     }),
                     mappings: {
                         let mut mappings = IndexMap::new();
-                        for allocation in allocations {
+                        for (ip, port, _) in allocations {
+                            // plugged.host: allocation tuple
                             mappings
-                                .entry(compact_str::format_compact!("{}", allocation.ip.ip()))
+                                .entry(compact_str::format_compact!("{}", ip.ip()))
                                 .or_insert_with(Vec::new)
-                                .push(allocation.port as u32);
+                                .push(port as u32);
                         }
 
                         mappings
@@ -2195,7 +2231,7 @@ impl Server {
             process_configuration: super::nest_egg::ProcessConfiguration {
                 startup: self.egg.config_startup,
                 stop: self.egg.config_stop,
-                configs: self.egg.config_files,
+                configs, // plugged.host: Edge Bedrock overrides
             },
         })
     }

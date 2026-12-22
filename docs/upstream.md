@@ -220,3 +220,5 @@ private fields of an admin server are restored only on an authorized detail read
 Retain the staff request route, permission refresh on expiry, and Neo gate on manual
 suspension. Preserve the grouped server router, ServerContentContainer section placement, Access switcher, notification link,
 admin overview and review form when merging navigation or server management changes.
+
+- `shared/src/models/server/mod.rs` adds Edge Bedrock and Geyser networking to the Wings configuration. See [Minecraft](features/minecraft.md#edge-bedrock-networking).

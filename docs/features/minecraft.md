@@ -745,3 +745,16 @@ Nothing here uses noprofit.space.
 - Thread limit notice: on a running Minecraft server, send `say unable to create new native thread`
   in the console: the dialog opens once per run (a second `say` does not open it again; after a
   restart it does), as an admin with the Wings setting, as a player with the error to pass on.
+
+### Edge Bedrock networking
+
+At configuration sync the panel takes the current Edge node's public IPv4 from its provider metadata.
+Wings writes `server-public-ip` and `server-udp-ports` in Bedrock's server.properties at startup.
+The UDP port matches the primary TCP allocation. Moving between Edge nodes refreshes both values.
+After moving off Edge, review the persisted address before starting on another network.
+
+For Java servers and proxies, the panel appends Geyser's NetherNet and advertised address properties
+to `JAVA_TOOL_OPTIONS`. These require a [compatible Geyser build](https://geysermc.org/blog/preparing-for-nethernet/).
+The allocation marked `Bedrock (Geyser)` supplies the separate Geyser port. Manual installations
+without that marker keep their configured port and need a forwarded allocation for it.
+No plugin is installed by this step. Running servers pick up changes on their next start.

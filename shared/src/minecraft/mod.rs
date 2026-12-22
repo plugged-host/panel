@@ -5,6 +5,7 @@ pub mod bedrock;
 pub mod config;
 pub mod content;
 pub mod curseforge;
+pub(crate) mod edge_network; // plugged.host: Edge NetherNet settings
 pub mod files;
 pub mod jars;
 pub mod log_check;
