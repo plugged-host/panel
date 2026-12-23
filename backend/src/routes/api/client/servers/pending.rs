@@ -87,8 +87,31 @@ mod get {
     }
 }
 
+// plugged.host: a pending row belongs to its creator, even for an administrator.
+#[utoipa::path(get,path="/",responses((status=OK,body=serde_json::Value)))]
+async fn list(
+    state: shared::GetState,
+    permissions: shared::models::user::GetPermissionManager,
+    user: shared::models::user::GetUser,
+) -> shared::response::ApiResponseResult {
+    permissions.has_user_permission("servers.deploy")?;
+    let requests: Vec<serde_json::Value> = sqlx::query_scalar(
+        "SELECT jsonb_build_object('uuid',p.uuid,'name',p.payload->>'name','location',l.name,
+            'state',p.state,'error',p.error)
+         FROM pending_edge_creates p JOIN locations l ON l.uuid=p.location_uuid
+         WHERE p.user_uuid=$1 AND p.server_uuid IS NULL AND (p.state IN ('waiting','creating')
+            OR (p.state='failed' AND p.updated>NOW()-interval '5 minutes'))
+         ORDER BY p.created DESC",
+    )
+    .bind(user.uuid)
+    .fetch_all(state.database.write())
+    .await?;
+    shared::response::ApiResponse::new_serialized(requests).ok()
+}
+
 pub fn router(state: &State) -> OpenApiRouter<State> {
     OpenApiRouter::new()
+        .routes(routes!(list))
         .routes(routes!(get::route))
         .with_state(state.clone())
 }

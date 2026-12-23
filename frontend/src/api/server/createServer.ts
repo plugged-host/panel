@@ -10,7 +10,9 @@ export type CreateServerResult =
   | { kind: 'pending'; pendingUuid: string; jobUuid: string; step: string };
 
 export default async (request: z.infer<typeof serverCreateSchema>): Promise<CreateServerResult> => {
-  const response = await axiosInstance.post('/api/client/servers', serializeForApi(serverCreateSchema, request));
+  const response = await axiosInstance.post('/api/client/servers', serializeForApi(serverCreateSchema, request), {
+    timeout: 135000,
+  });
   if (response.status === 202 || response.data.pending_uuid) {
     return {
       kind: 'pending',
@@ -32,7 +34,7 @@ export interface PendingEdgeStatus {
 }
 
 export async function getPendingEdgeCreate(pendingUuid: string): Promise<PendingEdgeStatus> {
-  const { data } = await axiosInstance.get(`/api/client/servers/pending/${pendingUuid}`);
+  const { data } = await axiosInstance.get(`/api/client/servers/pending/${pendingUuid}`, { timeout: 10000 });
   return {
     pendingUuid: data.pending_uuid,
     state: data.state,

@@ -2444,6 +2444,8 @@
           },
           "emptyGroup": "Bu grup boş. Eklemek için buraya bir sunucu sürükleyin.",
           "emptyAccess": "Hiçbir sunucuya erişiminiz yok!",
+          "waitingEdge": "Edge düğümü bekleniyor (en fazla 10 dakika)",
+          "creatingEdge": "Sunucu oluşturuluyor…",
           "paidBadge": "Ücretli",
           "review": {
             "title": "{app} ile deneyiminiz nasıl?",

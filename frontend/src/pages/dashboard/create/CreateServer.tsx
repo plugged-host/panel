@@ -340,36 +340,55 @@ function CreateServerForm({
   const [subdomainDomainUuid, setSubdomainDomainUuid] = useState<string | null>(options.atlasDomains[0]?.uuid ?? null);
   const [pendingEdge, setPendingEdge] = useState<{
     pendingUuid: string;
+    deadline: number;
     message: string;
     error: string | null;
   } | null>(null);
 
+  const pendingId = pendingEdge?.pendingUuid;
+  const deadline = pendingEdge?.deadline;
   useEffect(() => {
-    if (!pendingEdge || pendingEdge.error) return;
-    const timer = window.setInterval(async () => {
+    if (!pendingId || !deadline) return;
+    let cancelled = false;
+    let timer: number;
+    const poll = async () => {
+      if (cancelled) return;
+      if (Date.now() >= deadline) {
+        navigate('/');
+        return;
+      }
       try {
-        const status = await getPendingEdgeCreate(pendingEdge.pendingUuid);
+        const status = await getPendingEdgeCreate(pendingId);
+        if (cancelled) return;
         if (status.state === 'ready' && status.serverUuid) {
-          window.clearInterval(timer);
           queryClient.invalidateQueries({ queryKey: queryKeys.user.servers.all() });
           navigate(`/server/${status.serverUuid}`);
-        } else if (status.state === 'failed') {
-          window.clearInterval(timer);
-          setPendingEdge((prev) =>
-            prev
-              ? { ...prev, message: status.message, error: status.error ?? 'Failed to prepare Edge capacity.' }
-              : null,
-          );
+          return;
+        }
+        setPendingEdge((prev) =>
+          prev
+            ? {
+                ...prev,
+                message: status.message,
+                error: status.state === 'failed' ? status.error || status.message : null,
+              }
+            : null,
+        );
+        if (status.state === 'failed') {
           setLoading(false);
-        } else {
-          setPendingEdge((prev) => (prev ? { ...prev, message: status.message } : null));
+          return;
         }
       } catch {
-        // retry on next interval
+        // A transient disconnect must not leave the form polling forever.
       }
-    }, 3000);
-    return () => window.clearInterval(timer);
-  }, [pendingEdge, navigate, queryClient]);
+      if (!cancelled) timer = window.setTimeout(poll, 3000);
+    };
+    timer = window.setTimeout(poll, 3000);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, [pendingId, deadline, navigate, queryClient]);
 
   const { cpu, memory, disk } = amounts;
   const game = options.games.find((option) => option.eggUuid === eggUuid) ?? null;
@@ -537,6 +556,7 @@ function CreateServerForm({
         if (result.kind === 'pending') {
           setPendingEdge({
             pendingUuid: result.pendingUuid,
+            deadline: Date.now() + 13 * 60_000,
             message: 'Preparing your Edge server…',
             error: null,
           });
@@ -618,10 +638,7 @@ function CreateServerForm({
                 </Button>
               </>
             ) : (
-              <Text size='sm' c='dimmed'>
-                This only happens when a fresh Edge location starts up for the first time. You will be taken to your
-                server automatically once it is ready.
-              </Text>
+              <Link to='/'>{t('pages.account.home.title', {})}</Link>
             )}
           </div>
         </TitleCard>

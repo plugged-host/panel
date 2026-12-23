@@ -779,14 +779,83 @@ pub async fn create_inner_ready(
     state: &crate::State,
     user: &User,
     request: CreateRequest,
+    pending: uuid::Uuid,
 ) -> Result<Server, anyhow::Error> {
-    create(state, user, request)
+    timed_create(state, user, request, Some(pending))
         .await
         .map_err(|err| anyhow::anyhow!("{}", err.message()))
 }
 
 /// Creates the server a player picked.
 pub async fn create(
+    state: &crate::State,
+    user: &User,
+    request: CreateRequest,
+) -> Result<Server, CreateError> {
+    timed_create(state, user, request, None).await
+}
+
+// plugged.host: a deadline may abort an open transaction, never interrupt a committed install.
+tokio::task_local! {
+    static DEPLOYMENT: (Option<uuid::Uuid>, std::sync::Arc<tokio::sync::Notify>);
+}
+
+pub(crate) async fn before_commit(
+    tx: &mut sqlx::Transaction<'_, sqlx::Postgres>,
+    server: uuid::Uuid,
+    owner: uuid::Uuid,
+) -> anyhow::Result<()> {
+    let Ok((pending, committing)) = DEPLOYMENT.try_with(Clone::clone) else {
+        return Ok(());
+    };
+    if let Some(id) = pending {
+        let linked = sqlx::query(
+            "UPDATE pending_edge_creates SET server_uuid=$1 WHERE uuid=$2
+            AND user_uuid=$3 AND state='creating' AND server_uuid IS NULL
+            AND updated>clock_timestamp()-interval '2 minutes'",
+        )
+        .bind(server)
+        .bind(id)
+        .bind(owner)
+        .execute(&mut **tx)
+        .await?;
+        anyhow::ensure!(linked.rows_affected() == 1, "deployment expired");
+    }
+    committing.notify_one();
+    Ok(())
+}
+
+async fn timed_create(
+    state: &crate::State,
+    user: &User,
+    request: CreateRequest,
+    pending: Option<uuid::Uuid>,
+) -> Result<Server, CreateError> {
+    with_deadline(
+        pending,
+        std::time::Duration::from_secs(120),
+        create_impl(state, user, request),
+    )
+    .await
+}
+
+async fn with_deadline<T>(
+    pending: Option<uuid::Uuid>,
+    timeout: std::time::Duration,
+    work: impl std::future::Future<Output = Result<T, CreateError>>,
+) -> Result<T, CreateError> {
+    let committing = std::sync::Arc::new(tokio::sync::Notify::new());
+    let create = DEPLOYMENT.scope((pending, committing.clone()), work);
+    tokio::pin!(create);
+    tokio::select! {
+        biased;
+        result = &mut create => result,
+        _ = committing.notified() => create.await,
+        _ = tokio::time::sleep(timeout) => Err(CreateError::NoNode("deployment timed out, please try again".into())),
+    }
+}
+
+async fn create_impl(
     state: &crate::State,
     user: &User,
     request: CreateRequest,
@@ -987,7 +1056,9 @@ async fn create_locked(
         .bind(location.uuid)
         .fetch_optional(state.database.read())
         .await?
-        .ok_or_else(|| CreateError::NoNode("Atlas gateway node is missing for this location".into()))?;
+        .ok_or_else(|| {
+            CreateError::NoNode("Atlas gateway node is missing for this location".into())
+        })?;
 
         // Reserve a local TCP allocation port on the Atlas gateway node (1 primary port; players may add up to 3 total)
         let alloc_uuid: uuid::Uuid = sqlx::query_scalar(
@@ -1064,7 +1135,11 @@ async fn create_locked(
         crate::atlas::register_server(state, server.uuid, region).await?;
 
         if let (Some(name), Some(domain_uuid)) = (
-            request.subdomain.as_deref().map(str::trim).filter(|s| !s.is_empty()),
+            request
+                .subdomain
+                .as_deref()
+                .map(str::trim)
+                .filter(|s| !s.is_empty()),
             request.subdomain_domain_uuid,
         ) && let Err(err) = crate::subdomains::create(
             state,
@@ -1455,6 +1530,25 @@ pub async fn after_install(state: &crate::State, server: &Server, successful: bo
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[tokio::test]
+    async fn deployment_timeout_only_cancels_before_commit() {
+        let timeout = std::time::Duration::ZERO;
+        let result = with_deadline::<()>(None, timeout, std::future::pending()).await;
+        assert!(matches!(result, Err(CreateError::NoNode(_))));
+        let id = uuid::Uuid::new_v4();
+        let result = with_deadline(Some(id), timeout, async {
+            DEPLOYMENT.with(|(pending, committing)| {
+                assert_eq!(*pending, Some(id));
+                committing.notify_one();
+            });
+            tokio::time::sleep(std::time::Duration::from_millis(5)).await;
+            Ok(42)
+        })
+        .await;
+        assert_eq!(result.unwrap(), 42);
+        assert!(DEPLOYMENT.try_with(|_| ()).is_err());
+    }
 
     #[test]
     fn popular_games_first_ties_in_catalog_order() {

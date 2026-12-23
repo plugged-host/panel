@@ -4,6 +4,7 @@
 
 pub mod fly;
 pub mod provisioner;
+mod recovery;
 pub mod regions;
 
 pub use provisioner::{

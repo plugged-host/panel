@@ -2444,6 +2444,8 @@
           },
           "emptyGroup": "Nhóm này đang trống. Kéo một máy chủ vào đây để thêm.",
           "emptyAccess": "Bạn không có quyền truy cập máy chủ nào!",
+          "waitingEdge": "Đang chờ nút Edge (tối đa 10 phút)",
+          "creatingEdge": "Đang tạo máy chủ…",
           "paidBadge": "Trả phí",
           "review": {
             "title": "Trải nghiệm của bạn với {app} thế nào?",

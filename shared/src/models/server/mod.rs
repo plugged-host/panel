@@ -2805,6 +2805,13 @@ impl CreatableModel for Server {
                     Self::run_after_create_handlers(&mut result, &options, state, &mut transaction)
                         .await?;
 
+                    // plugged.host: link queued deployments atomically before installation.
+                    crate::server_creation::before_commit(
+                        &mut transaction,
+                        server_uuid,
+                        options.owner_uuid,
+                    )
+                    .await?;
                     transaction.commit().await?;
 
                     // plugged.host: Atlas servers run on isolated sandboxes + Volumes (no Wings post_servers)

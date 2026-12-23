@@ -190,3 +190,35 @@ Nothing else changes.
 - Pause every node of a location (Admin › Nodes): the location shows "Full".
 - Admin › Settings › Hosting › Games: give a game an icon link; its card shows the picture, without
   one a gamepad.
+
+## Pending Edge servers and recovery
+
+When an Edge location needs a node, the create endpoint returns HTTP 202. The saved request
+appears in both dashboard server views, including after a refresh. The card shows the requested
+name, location and progress. It has no power or file controls until the panel allocates a server.
+The player can leave the create page while the request runs. Failures stay on the list for five
+minutes. Both pending endpoints require `servers.deploy` and filter by the signed-in user.
+
+- `GET /api/client/servers/pending` lists active requests and recent failures.
+- `GET /api/client/servers/pending/{pending}` returns progress and the resulting server UUID.
+
+An unclaimed request expires after ten minutes. A worker claims it with a conditional update.
+Player creation has a two-minute deadline up to the point where the server transaction starts
+committing. The transaction links the pending request to its server. Once commit starts,
+installation can continue even if the player leaves or the deadline passes. A recovery pass
+resolves abandoned creation attempts from this link without repeating the deployment.
+
+The minute task checks for a missed setup callback after three minutes. It requires fresh
+authenticated telemetry, a machine ID, ports, measurable capacity and an empty, unpaused
+game node outside maintenance. It recovers completed enrollments after seven minutes without
+progress and fails remaining stale jobs after eight. Incomplete machines are marked failed
+and retained for inspection. Check provider resources before removing an orphan. The next
+capacity check can provision a replacement. A request can take up to one more scheduler
+interval to show an expired status.
+
+For a ready Edge node outside maintenance, recovery requires three failed samples, at least
+three minutes without contact, a recently reachable Edge peer and another failed live probe.
+The panel checks the provider machine state, starts stopped or suspended machines and restarts
+running ones. Transitional states are left alone. It attempts one machine per pass with a
+30-minute per-node cooldown. Put a node in maintenance before deliberately stopping it.
+Recovery uses the existing machine and volume.

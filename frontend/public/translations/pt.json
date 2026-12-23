@@ -2444,6 +2444,8 @@
           },
           "emptyGroup": "Este grupo está vazio. Arraste um servidor para cá para adicioná-lo.",
           "emptyAccess": "Você não tem acesso a nenhum servidor!",
+          "waitingEdge": "Aguardando um nó Edge (até 10 minutos)",
+          "creatingEdge": "Criando servidor…",
           "paidBadge": "Pago",
           "review": {
             "title": "Como está sendo sua experiência com {app}?",

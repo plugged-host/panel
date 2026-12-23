@@ -128,6 +128,15 @@ pub async fn enqueue_node_provision(
         anyhow::bail!("Edge provisioning is not configured");
     }
 
+    // Serialize the lookup and insert across web and task processes.
+    let _guard = state
+        .cache
+        .lock(
+            format!("edge_enqueue::{location_uuid}"),
+            Some(30),
+            Some(5000),
+        )
+        .await?;
     if edge.max_nodes_per_location > 0 {
         let count: i64 = sqlx::query_scalar(
             "SELECT COUNT(*) FROM nodes WHERE location_uuid = $1 AND platform = 'edge' AND COALESCE(provision_state, 'ready') NOT IN ('failed', 'deleting')",
@@ -220,11 +229,11 @@ async fn update_job(
     node_uuid: Option<uuid::Uuid>,
     error: Option<&str>,
 ) -> Result<(), sqlx::Error> {
-    sqlx::query(
+    let changed = sqlx::query(
         r#"
         UPDATE edge_provision_jobs
         SET state = $2, step = $3, node_uuid = COALESCE($4, node_uuid), error = $5, updated = NOW()
-        WHERE uuid = $1
+        WHERE uuid = $1 AND state = 'running'
         "#,
     )
     .bind(job_uuid)
@@ -234,6 +243,9 @@ async fn update_job(
     .bind(error)
     .execute(database.write())
     .await?;
+    if changed.rows_affected() == 0 {
+        return Err(sqlx::Error::RowNotFound);
+    }
     Ok(())
 }
 
@@ -352,7 +364,7 @@ pub async fn run_provision_job(
             r#"
             UPDATE pending_edge_creates
             SET state = 'failed', error = 'Edge capacity could not be prepared right now. Please try again shortly.', updated = NOW()
-            WHERE job_uuid = $1 AND state IN ('waiting', 'creating')
+            WHERE job_uuid = $1 AND state='waiting' AND EXISTS (SELECT FROM edge_provision_jobs WHERE uuid=$1 AND state='failed')
             "#,
         )
         .bind(job_uuid)
@@ -811,13 +823,31 @@ async fn execute_provision(
     }
 
     if !ready {
-        sqlx::query("DELETE FROM nodes WHERE uuid = $1 AND platform = 'edge' AND NOT EXISTS (SELECT 1 FROM servers WHERE node_uuid = $1)")
-            .bind(node.uuid)
-            .execute(state.database.write())
-            .await
-            .ok();
-        Node::invalidate_cached(&state.database, node.uuid).await;
-        cleanup(http.clone(), token.into(), cf_token.clone(), pref).await;
+        let removed = sqlx::query(
+            "DELETE FROM nodes WHERE uuid=$1 AND platform='edge'
+            AND provision_state='enrolling' AND NOT deployment_enabled AND NOT maintenance_enabled
+            AND NOT EXISTS (SELECT FROM servers WHERE node_uuid=$1)
+            AND EXISTS (SELECT FROM edge_provision_jobs WHERE uuid=$2 AND state='running')",
+        )
+        .bind(node.uuid)
+        .bind(job_uuid)
+        .execute(state.database.write())
+        .await?;
+        if removed.rows_affected() == 1 {
+            Node::invalidate_cached(&state.database, node.uuid).await;
+            cleanup(http.clone(), token.into(), cf_token.clone(), pref).await;
+        } else if sqlx::query_scalar::<_, bool>(
+            "SELECT deployment_enabled FROM nodes WHERE uuid=$1",
+        )
+        .bind(node.uuid)
+        .fetch_optional(state.database.write())
+        .await?
+        .unwrap_or(false)
+        {
+            ready = true;
+        }
+    }
+    if !ready {
         anyhow::bail!("Edge node did not finish enrollment in time");
     }
 
@@ -844,7 +874,7 @@ async fn execute_provision(
 }
 
 /// Completes servers queued behind a cold Edge provision job.
-async fn fulfill_pending_creates(state: &crate::State, job_uuid: uuid::Uuid) {
+pub(super) async fn fulfill_pending_creates(state: &crate::State, job_uuid: uuid::Uuid) {
     let rows = match sqlx::query(
         "SELECT uuid, user_uuid, payload FROM pending_edge_creates WHERE job_uuid = $1 AND state = 'waiting' ORDER BY created ASC",
     )
@@ -873,25 +903,30 @@ async fn fulfill_pending_creates(state: &crate::State, job_uuid: uuid::Uuid) {
             Err(_) => continue,
         };
 
-        sqlx::query(
-            "UPDATE pending_edge_creates SET state = 'creating', updated = NOW() WHERE uuid = $1",
+        let claim = sqlx::query(
+            "UPDATE pending_edge_creates SET state='creating',updated=NOW()
+            WHERE uuid=$1 AND state='waiting' AND created>NOW()-interval '10 minutes'
+            AND EXISTS (SELECT FROM edge_provision_jobs WHERE uuid=$2 AND state='ready')",
         )
         .bind(pending_uuid)
+        .bind(job_uuid)
         .execute(state.database.write())
-        .await
-        .ok();
+        .await;
+        if !matches!(claim,Ok(ref result) if result.rows_affected()==1) {
+            continue;
+        }
 
         let created = async {
             let user = crate::models::user::User::by_uuid(&state.database, user_uuid).await?;
             let req = crate::server_creation::CreateRequest::from_json(&payload)?;
-            crate::server_creation::create_inner_ready(state, &user, req).await
+            crate::server_creation::create_inner_ready(state, &user, req, pending_uuid).await
         }
         .await;
 
         match created {
             Ok(server) => {
                 sqlx::query(
-                    "UPDATE pending_edge_creates SET state = 'ready', server_uuid = $2, error = NULL, updated = NOW() WHERE uuid = $1",
+                    "UPDATE pending_edge_creates SET state = 'ready', server_uuid = $2, error = NULL, updated = NOW() WHERE uuid = $1 AND state='creating'",
                 )
                 .bind(pending_uuid)
                 .bind(server.uuid)
@@ -901,7 +936,7 @@ async fn fulfill_pending_creates(state: &crate::State, job_uuid: uuid::Uuid) {
             }
             Err(err) => {
                 sqlx::query(
-                    "UPDATE pending_edge_creates SET state = 'failed', error = $2, updated = NOW() WHERE uuid = $1",
+                    "UPDATE pending_edge_creates SET state = CASE WHEN server_uuid IS NULL THEN 'failed' ELSE 'ready' END, error = CASE WHEN server_uuid IS NULL THEN $2 END, updated = NOW() WHERE uuid = $1 AND state='creating'",
                 )
                 .bind(pending_uuid)
                 .bind(err.to_string())
@@ -932,10 +967,12 @@ pub async fn destroy_node(
             .await
             .ok()
             .flatten(),
-        None => state
-            .settings
-            .get_as(|s| s.subdomains.cloudflare_token.clone().map(String::from))
-            .await?,
+        None => {
+            state
+                .settings
+                .get_as(|s| s.subdomains.cloudflare_token.clone().map(String::from))
+                .await?
+        }
     };
 
     let pref_json: Option<serde_json::Value> =
@@ -974,11 +1011,21 @@ pub async fn destroy_node(
 /// Periodic DSS maintenance: tracks empty nodes, optional idle reap, and proactive scale-out
 /// when every ready node in an Edge location is paused/full (at 90%).
 pub async fn reconcile(state: &crate::State) -> Result<(), anyhow::Error> {
+    super::recovery::reconcile(state).await?;
     let edge = state.settings.get_as(|s| s.edge.clone()).await?;
     if !edge.active() {
         return Ok(());
     }
 
+    if let Some(token) = edge.api_token.as_deref() {
+        let bg = state.clone();
+        let token = token.to_string();
+        tokio::spawn(async move {
+            if let Err(err) = super::recovery::machines(&bg, &token).await {
+                tracing::warn!("Edge machine check failed: {err}");
+            }
+        });
+    }
     // Track empty_since timestamps
     sqlx::query(
         r#"

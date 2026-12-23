@@ -2444,6 +2444,8 @@
           },
           "emptyGroup": "Grup ini kosong. Seret server ke sini untuk menambahkannya.",
           "emptyAccess": "Anda tidak memiliki akses ke server mana pun!",
+          "waitingEdge": "Menunggu node Edge (hingga 10 menit)",
+          "creatingEdge": "Membuat server…",
           "paidBadge": "Berbayar",
           "review": {
             "title": "Bagaimana pengalaman Anda dengan {app}?",

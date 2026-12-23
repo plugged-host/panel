@@ -2391,6 +2391,8 @@
           },
           "emptyGroup": "This group is empty. Drag a server here to add it.",
           "emptyAccess": "You don't have access to any servers!",
+          "waitingEdge": "正在等待 Edge 节点（最多 10 分钟）",
+          "creatingEdge": "正在创建服务器…",
           "review": {
             "title": "How is {app} working for you?",
             "body": "Tell other players how it went in a review on {site}, good or bad.",

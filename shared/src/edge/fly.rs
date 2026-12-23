@@ -270,3 +270,52 @@ impl<'a> EdgeProviderClient<'a> {
             .map_err(|err| anyhow::anyhow!("Edge IPv4 response decode failed ({err}): {text}"))
     }
 }
+
+// plugged.host: leave transitions and destroyed machines alone.
+fn recovery_action(state: &str) -> Option<&'static str> {
+    match state {
+        "started" => Some("restart"),
+        "stopped" | "suspended" => Some("start"),
+        _ => None,
+    }
+}
+
+impl EdgeProviderClient<'_> {
+    pub async fn recover(&self, app: &str, id: &str) -> anyhow::Result<()> {
+        let url = format!("{MACHINES_API}/apps/{app}/machines/{id}");
+        let machine: Machine = self
+            .client
+            .get(&url)
+            .bearer_auth(self.token)
+            .timeout(TIMEOUT)
+            .send()
+            .await?
+            .error_for_status()?
+            .json()
+            .await?;
+        anyhow::ensure!(machine.id == id, "unexpected machine identity");
+        if let Some(action) = recovery_action(&machine.state) {
+            self.client
+                .post(format!("{url}/{action}"))
+                .bearer_auth(self.token)
+                .timeout(TIMEOUT)
+                .json(&serde_json::json!({}))
+                .send()
+                .await?
+                .error_for_status()?;
+            tracing::info!(app, action, "Edge recovery requested");
+        }
+        Ok(())
+    }
+}
+
+#[test]
+fn recovery_respects_machine_lifecycle() {
+    assert_eq!(recovery_action("started"), Some("restart"));
+    for state in ["suspended", "stopped"] {
+        assert_eq!(recovery_action(state), Some("start"));
+    }
+    for state in ["starting", "stopping", "restarting", "destroyed", "unknown"] {
+        assert_eq!(recovery_action(state), None);
+    }
+}

@@ -2318,6 +2318,8 @@ const baseTranslations = defineTranslations({
           },
           emptyGroup: 'This group is empty. Drag a server here to add it.',
           emptyAccess: "You don't have access to any servers!",
+          waitingEdge: 'Waiting for an Edge node (up to 10 minutes)',
+          creatingEdge: 'Creating server…',
           paidBadge: 'Paid', // plugged.host: a paid server in the list (docs/features/dedicated.md)
           // plugged.host: the review prompt, the same neutral ask for everyone (docs/features/reviews.md)
           review: {

@@ -2444,6 +2444,8 @@
           },
           "emptyGroup": "Bu guruh boʻsh. Server qoʻshish uchun uni shu yerga sudrab olib keling.",
           "emptyAccess": "Sizda hech qanday serverga kirish huquqi yoʻq!",
+          "waitingEdge": "Edge tuguni kutilmoqda (10 daqiqagacha)",
+          "creatingEdge": "Server yaratilmoqda…",
           "paidBadge": "Pullik",
           "review": {
             "title": "{app} bilan tajribangiz qanday?",

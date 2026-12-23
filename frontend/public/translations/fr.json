@@ -2444,6 +2444,8 @@
           },
           "emptyGroup": "Ce groupe est vide. Faites glisser un serveur ici pour l'ajouter.",
           "emptyAccess": "Vous n'avez accès à aucun serveur !",
+          "waitingEdge": "En attente d’un nœud Edge (10 minutes maximum)",
+          "creatingEdge": "Création du serveur…",
           "paidBadge": "Payant",
           "review": {
             "title": "Comment se passe votre expérience avec {app} ?",

@@ -27,6 +27,7 @@ import { useTranslations } from '@/providers/TranslationProvider.tsx';
 import { useUserStore } from '@/stores/user.ts';
 import CreateServerButton from '../create/CreateServerButton.tsx'; // plugged.host
 import BulkActionBar from './BulkActionBar.tsx';
+import PendingServers, { usePendingServers } from './PendingServers.tsx'; // plugged.host
 import ServerItem from './ServerItem.tsx';
 
 export default function DashboardHomeAll() {
@@ -92,6 +93,8 @@ export default function DashboardHomeAll() {
     deps: [serverListShowOthers],
   });
 
+  const pending = usePendingServers(refetch, debouncedSearch); // plugged.host
+
   const handleServerSelectionChange = (server: z.infer<typeof serverSchema>, selected: boolean) => {
     setSelectedServers((prev) => {
       const newSet = prev.clone();
@@ -154,11 +157,12 @@ export default function DashboardHomeAll() {
           </AdminCan>
         </div>
       </div>
+      <PendingServers requests={pending} /> {/* plugged.host */}
       {loading ? (
         <Spinner.Centered />
       ) : error && !servers ? (
         <ErrorState error={error} onRetry={refetch} />
-      ) : servers?.total === 0 ? (
+      ) : servers?.total === 0 && pending.length > 0 ? null : servers?.total === 0 ? (
         debouncedSearch ? (
           <NoItems />
         ) : (

@@ -24,6 +24,7 @@ import { useUserStore } from '@/stores/user.ts';
 import CreateServerButton from '../create/CreateServerButton.tsx'; // plugged.host
 import BulkActionBar from './BulkActionBar.tsx';
 import ServerGroupCreateModal from './modals/ServerGroupCreateModal.tsx';
+import PendingServers, { usePendingServers } from './PendingServers.tsx'; // plugged.host
 import ServerGroupItem from './ServerGroupItem.tsx';
 import ServerItem from './ServerItem.tsx';
 
@@ -87,6 +88,8 @@ export default function DashboardHomeGrouped() {
       window.removeEventListener('keyup', handleKeyUp);
     };
   }, []);
+
+  const pending = usePendingServers(loadGroups); // plugged.host
 
   const handleServerSelectionChange = useCallback((server: z.infer<typeof serverSchema>, selected: boolean) => {
     setSelectedServers((prev) => {
@@ -180,11 +183,12 @@ export default function DashboardHomeGrouped() {
         onAction={onBulkAction}
         loading={bulkActionLoading}
       />
+      <PendingServers requests={pending} /> {/* plugged.host */}
       {loading ? (
         <Spinner.Centered />
       ) : error ? (
         <ErrorState error={httpErrorToHuman(error)} onRetry={loadGroups} />
-      ) : serverGroups.length === 0 ? (
+      ) : serverGroups.length === 0 && pending.length > 0 ? null : serverGroups.length === 0 ? (
         <EmptyState
           icon={faLayerGroup}
           title={t('pages.account.home.tabs.groupedServers.page.empty.title', {})}

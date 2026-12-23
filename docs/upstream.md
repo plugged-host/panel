@@ -222,3 +222,9 @@ suspension. Preserve the grouped server router, ServerContentContainer section p
 admin overview and review form when merging navigation or server management changes.
 
 - `shared/src/models/server/mod.rs` adds Core and Edge Bedrock and Geyser networking to the Wings configuration. See [Minecraft](features/minecraft.md#core-and-edge-bedrock-networking).
+
+### Pending Edge deployments
+
+The server model calls the player deployment hook before transaction commit so the server and
+its pending request are linked atomically. Both dashboard home views render owner-only pending
+cards and refresh their server data when a request completes. See [Creating servers](features/create-server.md).

@@ -2543,6 +2543,8 @@
           },
           "emptyGroup": "Diese Gruppe ist leer. Ziehe einen Server hierher, um ihn hinzuzufügen.",
           "emptyAccess": "Es gibt keine Server, auf die du zugreifen darfst.",
+          "waitingEdge": "Warte auf einen Edge-Knoten (bis zu 10 Minuten)",
+          "creatingEdge": "Server wird erstellt…",
           "paidBadge": "Bezahlt",
           "review": {
             "title": "Wie läuft es mit {app}?",
