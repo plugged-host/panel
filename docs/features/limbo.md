@@ -90,7 +90,7 @@ The admin list and the server list show a dormant server as Parked; the API repo
    stay on its node, or whose configuration is in maintenance, is never parked.
 2. Once the backup is done, the server is claimed (`parked`) and Wings deletes it (a 404 counts as
    deleted). Its row, allocations, subusers, databases and backups stay; the node's disk is freed,
-   and the node's room (`server_usage`, placement, transfers, resizes) no longer counts it. Node
+   and the node's room (`server_usage`, placement, transfers) no longer counts it. Node
    failover leaves it alone: there is nothing of it on the node. `server:limbo.park`.
 3. A park that cannot finish is cancelled and the server stays where it is: the backup was deleted
    or failed, or did not finish within 6 hours. The error is kept (`server_limbo.error`) and the

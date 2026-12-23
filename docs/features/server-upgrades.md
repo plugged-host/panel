@@ -48,7 +48,7 @@ It is sold only while the node has room for it:
 - the node takes new servers (not paused for its load or by an admin; a disk pause does not
   matter);
 - its allocated memory (every server on it that is not parked, with overheads and running boosts)
-  plus the boost stays within the node's memory, like a resize;
+  plus the boost stays within the node's memory;
 - its newest telemetry (at most 3 minutes old, answering) stays under the deployment pause line
   ([placement.md](placement.md), 85 % by default, lower on a small node) with the boost on top:
   memory used plus the boost's memory, and CPU plus the boost's share of the node's threads.
@@ -153,7 +153,7 @@ Admin › Settings › Economy › Server Upgrades:
 
 ## Known limits
 
-- Placement, moves and resizes count a node's paid limits only: a boost is checked against the node
+- Placement and moves count a node's paid limits only: a boost is checked against the node
   when it is bought, and a server moved while boosted takes its boost along unchecked.
 - A boost's memory reaches a Java server's heap only after a restart; when the boost ends while
   the game uses more than its own limit, the container may be stopped by its node for memory.

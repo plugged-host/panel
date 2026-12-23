@@ -121,8 +121,8 @@ the owner's allowance counts, also when a subuser resizes.
 - Shrinking always works, even for an account over its limit or without a plan, so it can make room.
 - Every value is at least 1; 0 (no limit) only where an admin gave the server no limit, and then only
   kept, never taken.
-- Growing also needs room on the server's node: allocated memory (with overhead) and disk against the
-  node's limits, like a deploy. When the node is full, the answer says to move the server first.
+- Free servers can grow up to the owner's allowance on any node, regardless of allocated memory
+  or disk. Paid servers keep their dedicated size and cannot use this resize endpoint.
 - The owner's account lock (`allowance::{user}`) is held for the check and the write, shared with
   creating servers.
 - The new limits go to Wings right away (`sync`), which applies them to the running container.
@@ -247,7 +247,7 @@ from when the page saw it start.
 | Route | Permission | Does |
 |---|---|---|
 | `GET /api/client/servers/{server}/settings/resize` | `settings.resize` | `{resize: {enabled, current, max, plans}}`; `max` is `null` per resource without a limit; `plans` are the public plans with `fits` and `current` |
-| `POST /api/client/servers/{server}/settings/resize` | `settings.resize` | Body `{cpu, memory, disk}`; 403 when off, 409 when the allowance or the node has no room, 429 while another change of the owner runs |
+| `POST /api/client/servers/{server}/settings/resize` | `settings.resize` | Body `{cpu, memory, disk}`; 403 when off, 409 for paid servers or insufficient allowance, 429 while another change of the owner runs |
 | `GET /api/client/servers/{server}/settings/software` | `settings.software` | `{software: {variants, current, version}}`, `null` without choices or version |
 | `GET /api/client/servers/{server}/settings/software/versions?variant` | `settings.software` | The Minecraft versions of that choice (the server's own without one), newest first |
 | `POST /api/client/servers/{server}/settings/software` | `settings.software` | Body `{variant?, version?}` (one at least); 202, the reinstall runs; 409 while a Minecraft setup or a modpack holds the server's software lock ([minecraft.md](minecraft.md#modpacks)) |

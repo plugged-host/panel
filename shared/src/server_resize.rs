@@ -10,7 +10,6 @@ use crate::{
     },
 };
 use serde::Serialize;
-use sqlx::Row;
 use utoipa::ToSchema;
 
 /// The most each resource may be set to; `None` where there is no limit.
@@ -52,8 +51,6 @@ pub enum ResizeError {
     /// A value of 0 (no limit) that the server did not have, or a negative one.
     Invalid,
     Allowance(Refusal),
-    /// The node has no room for the bigger server (`memory` or `disk`).
-    NodeFull(&'static str),
     /// A server of a dedicated plan keeps the plan's size (docs/features/dedicated.md).
     Dedicated,
     Other(anyhow::Error),
@@ -66,9 +63,6 @@ impl ResizeError {
             Self::Busy => "another change to your servers is still running, try again".into(),
             Self::Invalid => "cpu, memory and disk must be at least 1".into(),
             Self::Allowance(refusal) => refusal.message().into(),
-            Self::NodeFull(resource) => {
-                format!("the server's node has no {resource} left for this, move the server first")
-            }
             Self::Dedicated => "a dedicated server keeps its plan's size".into(),
             Self::Other(err) => err.to_string(),
         }
@@ -79,7 +73,7 @@ impl ResizeError {
             Self::Disabled => 403,
             Self::Busy => 429,
             Self::Invalid => 400,
-            Self::Allowance(_) | Self::NodeFull(_) | Self::Dedicated => 409,
+            Self::Allowance(_) | Self::Dedicated => 409,
             Self::Other(_) => 500,
         }
     }
@@ -93,12 +87,6 @@ impl From<anyhow::Error> for ResizeError {
 
 impl From<crate::database::DatabaseError> for ResizeError {
     fn from(err: crate::database::DatabaseError) -> Self {
-        Self::Other(err.into())
-    }
-}
-
-impl From<sqlx::Error> for ResizeError {
-    fn from(err: sqlx::Error) -> Self {
         Self::Other(err.into())
     }
 }
@@ -134,31 +122,9 @@ pub fn valid(from: Resources, to: Resources) -> bool {
 }
 
 /// Whether a server of size `current` may become `plan`: what [`resize`] checks against the
-/// owner's allowance, without the node (a full node answers when the resize is sent).
+/// owner's allowance. Free resizes ignore node capacity on every platform.
 pub fn plan_fits(allowance: &Allowance, current: Resources, plan: Resources) -> bool {
     valid(current, plan) && allowance.check_change(current, plan).is_ok()
-}
-
-/// Whether the server's node has room for it to grow: allocated memory (with overhead) and disk
-/// against the node's, like a deploy. Shrinking always fits.
-pub fn node_fits(
-    node: Resources,
-    allocated: Resources,
-    from: Resources,
-    to: Resources,
-) -> Result<(), &'static str> {
-    let fits = |limit: i64, used: i64, from: i64, to: i64| {
-        limit <= 0 || to <= from || used - from + to <= limit
-    };
-
-    if !fits(node.memory, allocated.memory, from.memory, to.memory) {
-        return Err("memory");
-    }
-    if !fits(node.disk, allocated.disk, from.disk, to.disk) {
-        return Err("disk");
-    }
-
-    Ok(())
 }
 
 /// What the server may be resized to now.
@@ -222,36 +188,15 @@ pub async fn resize(
         return Err(ResizeError::Other(anyhow::anyhow!("server not found")));
     };
     *server = fresh;
+    if server.dedicated {
+        return Err(ResizeError::Dedicated);
+    }
     let from = current(server);
 
     crate::allowance::for_user(state, server.owner.uuid)
         .await?
         .check_change(from, to)
         .map_err(ResizeError::Allowance)?;
-
-    let row = sqlx::query(
-        r#"
-        SELECT nodes.memory, nodes.disk,
-            COALESCE(SUM(servers.memory + servers.memory_overhead), 0)::BIGINT AS used_memory,
-            COALESCE(SUM(servers.disk), 0)::BIGINT AS used_disk
-        FROM nodes
-        LEFT JOIN servers ON servers.node_uuid = nodes.uuid
-            AND servers.limbo_state IS DISTINCT FROM 'parked'
-        WHERE nodes.uuid = $1
-        GROUP BY nodes.uuid
-        "#,
-    )
-    .bind(server.node.uuid)
-    .fetch_one(state.database.write())
-    .await?;
-
-    node_fits(
-        Resources::new(0, row.try_get("memory")?, row.try_get("disk")?),
-        Resources::new(0, row.try_get("used_memory")?, row.try_get("used_disk")?),
-        Resources::new(from.cpu, from.memory + server.memory_overhead, from.disk),
-        Resources::new(to.cpu, to.memory + server.memory_overhead, to.disk),
-    )
-    .map_err(ResizeError::NodeFull)?;
 
     server
         .update(
@@ -366,27 +311,21 @@ mod tests {
     }
 
     #[test]
-    fn a_full_node_refuses_growth_but_not_shrinking() {
-        let node = Resources::new(0, 16384, 0);
-        let allocated = Resources::new(0, 15360, 999_999);
+    fn free_server_can_grow_to_the_full_account_allowance() {
         let from = Resources::new(100, 2048, 4096);
+        let limit = Resources::new(400, 16384, 51200);
+        let account = allowance(true, limit, from);
 
-        assert_eq!(
-            node_fits(node, allocated, from, Resources::new(100, 3072, 99_999)),
-            Ok(())
-        );
-        assert_eq!(
-            node_fits(node, allocated, from, Resources::new(100, 3073, 4096)),
-            Err("memory")
-        );
-        assert_eq!(
-            node_fits(
-                Resources::new(0, 0, 8192),
-                Resources::new(0, 0, 8192),
-                from,
-                Resources::new(100, 1024, 2048)
-            ),
-            Ok(())
-        );
+        assert!(plan_fits(&account, from, limit));
+        assert!(!plan_fits(
+            &account,
+            from,
+            Resources::new(400, 16385, 51200)
+        ));
+        assert!(!plan_fits(
+            &account,
+            from,
+            Resources::new(400, 16384, 51201)
+        ));
     }
 }
