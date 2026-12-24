@@ -9,7 +9,7 @@ certificate directory to the persistent Wings directory and verify its links.
 Register only the public key with a restricted per-node receiver. Provision a
 root-only SSH config named `mirror.ssh` in the same directory as `identity`.
 Use the mirror host alias required by Wings, strict host verification and a
-pinned host key. Without that file the worker stays off. Never bake a shared
+pinned host key. The initial placeholder refuses all connections until enrollment atomically replaces it. Never bake a shared
 storage credential into the image. Verify the mount, container states and
 receiver progress after each rollout. A mirror propagates deletions within
 eligible volumes and has no historical restore points.

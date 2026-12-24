@@ -72,6 +72,13 @@ install -d -m 700 "$MIRROR_DIR"
 if [[ ! -s "$MIRROR_DIR/identity" ]]; then
   ssh-keygen -q -t ed25519 -N '' -C edge-mirror -f "$MIRROR_DIR/identity"
 fi
+# Start the worker even if enrollment finishes after Wings boots. Fail closed
+# until the operator atomically replaces the placeholder with a pinned host.
+if [[ ! -s "$MIRROR_DIR/mirror.ssh" ]]; then
+  printf 'Host ph-mirror\n    ProxyCommand /bin/false\n' > "$MIRROR_DIR/pending"
+  ln "$MIRROR_DIR/pending" "$MIRROR_DIR/mirror.ssh" 2>/dev/null || test -s "$MIRROR_DIR/mirror.ssh"
+  unlink "$MIRROR_DIR/pending"
+fi
 ln -sfnT "$MIRROR_DIR" /etc/plugged-host
 
 # Start Wings and notify panel once reachable
