@@ -21,6 +21,7 @@ import ActionIcon from '@/elements/buttons/ActionIcon.tsx';
 import Button from '@/elements/buttons/Button.tsx';
 import AccountContentContainer from '@/elements/containers/AccountContentContainer.tsx';
 import TitleCard from '@/elements/data-display/TitleCard.tsx';
+import UpgradePrompt from '@/elements/economy/UpgradePrompt.tsx'; // plugged.host
 import Checkbox from '@/elements/input/Checkbox.tsx';
 import Choice from '@/elements/input/Choice.tsx';
 import NumberInput from '@/elements/input/NumberInput.tsx';
@@ -79,17 +80,7 @@ function TierRow({ location }: { location: Location }) {
   // central plan, Pro and Max do (docs/features/central-plans.md)
   const { data: balance } = useQuery({ queryKey: queryKeys.user.balance(), queryFn: getBalance });
   const central = !!balance?.centralPlan;
-  const membership = central
-    ? tier === 'plus'
-      ? t(`${page}.centralTier.plus`, {})
-      : tier === 'premium'
-        ? t(`${page}.centralTier.premium`, {})
-        : null
-    : tier === 'plus'
-      ? economy?.plusName
-      : tier === 'premium'
-        ? economy?.plusplusName
-        : null;
+  const membership = tier === 'plus' ? economy?.plusName : tier === 'premium' ? economy?.plusplusName : null;
 
   return (
     <span className='theme-choice-tier'>
@@ -103,7 +94,7 @@ function TierRow({ location }: { location: Location }) {
           </Tooltip>
         )}
       </span>
-      {!location.unlocked && membership && (central || economy?.membershipEnabled) ? (
+      {!location.unlocked && membership && !central && economy?.membershipEnabled ? (
         <Link to='/account/membership' className='theme-choice-unlock'>
           {t(`${page}.getTier`, { name: membership })}
         </Link>
@@ -716,6 +707,10 @@ function CreateServerForm({
         )}
 
         <TitleCard title={t(`${page}.location`, {})}>
+          {locations.some((item) => !item.unlocked && item.tier === 'plus') && <UpgradePrompt source='locations' />}
+          {locations.some((item) => !item.unlocked && item.tier === 'premium') && (
+            <UpgradePrompt source='locations' premium />
+          )}
           {kind === 'always-online' && (
             <Tabs value={platformTab} onChange={setPlatformTab} className='mb-4'>
               <Tabs.List>

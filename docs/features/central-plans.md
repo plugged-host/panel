@@ -32,7 +32,7 @@ drops in level settles the account like an ended membership (servers on locked l
 
 | Panel feature | With a central plan |
 |---|---|
-| Memberships (`has_plus`, `has_plusplus`, priority, unlocks) | Pro or higher counts as the first membership, Max or higher as the second; `level` opens the locations (a locked one names Pro or Max on the create page); `queue_priority` sets the start queue |
+| Memberships (`has_plus`, `has_plusplus`, priority, unlocks) | Pro or higher counts as the first membership, Max or higher as the second; `level` opens the locations (the picker suggests Pro or Ultra for locked locations); `queue_priority` sets the start queue |
 | Burst cores | `burst_cores` |
 | Start queue | `queue_priority` places the account's servers; a waiting server's page says how many places the next plan would skip, else that the plan puts it ahead |
 | Token balance and spending | Spent and refunded through the central service (`/v1/internal/calagopus/tokens/{spend,refund}`), inside the panel's transaction; a ledger row is still written here |
@@ -71,3 +71,17 @@ The estimate sums the smallest current store bundle covering each deficit and is
 when a single bundle per resource cannot cover it. The store confirms the purchase price.
 Global accounts can follow Discord invite rewards. China accounts use the token exchange.
 The neo chat plan error links to tokens and plans. Permission and service errors keep their own messages.
+
+## Upgrade suggestions
+
+Accounts sends optional Pro and Ultra purchase or upgrade quotes in `tier.offers`
+in hundredths of a token. The balance endpoint omits these offers on the China
+site for known non-mainland requests. Missing quotes suppress prompts. Checkout
+always uses Accounts pricing and confirmation. A link identifies its source
+through `via` so Accounts can count distinct visitors and conversions.
+
+The navigation, queue, backups, idle stop, Limbo, CPU, Minecraft installs,
+location picker, Neo and store share `UpgradePrompt`. Pro is recommended to
+Free users for entry benefits. Ultra is offered for higher limits, store credit
+discounts and free restores. Max remains selectable in Accounts. Review the
+translated benefit labels when changing tier entitlements.

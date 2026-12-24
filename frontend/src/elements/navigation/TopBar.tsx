@@ -5,6 +5,7 @@ import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router';
 import getBalance from '@/api/me/economy/getBalance.ts';
+import UpgradePrompt from '@/elements/economy/UpgradePrompt.tsx'; // plugged.host
 import Kbd from '@/elements/typography/Kbd.tsx';
 import { intlLocale } from '@/lib/languages.ts';
 import { queryKeys } from '@/lib/queryKeys.ts';
@@ -105,6 +106,7 @@ export default function TopBar() {
         {hint && <Kbd size='xs'>{hint}</Kbd>}
       </button>
 
+      {hasSummary && <UpgradePrompt source='navigation' />}
       {hasSummary && (
         <div className='ms-auto grid grid-cols-2 gap-x-2 gap-y-0 rounded-lg border border-white/10 bg-white/[0.03] px-1 py-0.5 shrink-0'>
           <StatItem label='Subscription' value={subscription} to='/account/membership' />

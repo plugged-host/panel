@@ -9,6 +9,7 @@ import restoreServer from '@/api/server/limbo/restoreServer.ts';
 import Button from '@/elements/buttons/Button.tsx';
 import ServerContentContainer from '@/elements/containers/ServerContentContainer.tsx';
 import Badge from '@/elements/data-display/Badge.tsx';
+import UpgradePrompt from '@/elements/economy/UpgradePrompt.tsx'; // plugged.host
 import LocationList from '@/elements/LocationList.tsx';
 import ConfirmationModal from '@/elements/modals/ConfirmationModal.tsx';
 import ResourceView from '@/elements/ResourceView.tsx';
@@ -188,6 +189,7 @@ export default function ServerLimbo() {
         ) : undefined
       }
     >
+      {server.isOwner && limbo && isParked(state) && limbo.cost > 0 && <UpgradePrompt source='limbo' />}
       {limbo && (
         <ConfirmationModal
           opened={confirming}

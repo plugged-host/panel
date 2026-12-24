@@ -638,12 +638,11 @@ pub struct ApiQueuePlanOffer {
     pub places: i64,
 }
 
-/// The next plan's name above `key` (Free to Pro, Pro to Max, Max to Ultra).
+/// The promoted queue upgrade above the held tier.
 pub fn next_plan(key: &str) -> Option<&'static str> {
     match key {
         "free" => Some("Pro"),
-        "pro" => Some("Max"),
-        "max" => Some("Ultra"),
+        "pro" | "max" => Some("Ultra"),
         _ => None,
     }
 }
@@ -1024,7 +1023,7 @@ mod tests {
     #[test]
     fn the_next_plan_up() {
         assert_eq!(next_plan("free"), Some("Pro"));
-        assert_eq!(next_plan("pro"), Some("Max"));
+        assert_eq!(next_plan("pro"), Some("Ultra"));
         assert_eq!(next_plan("max"), Some("Ultra"));
         assert_eq!(next_plan("ultra"), None);
     }

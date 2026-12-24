@@ -12,6 +12,7 @@ import { AdStack } from '@/elements/ads/AdSlot.tsx';
 import Button from '@/elements/buttons/Button.tsx';
 import UnstyledButton from '@/elements/buttons/UnstyledButton.tsx';
 import ServerContentContainer from '@/elements/containers/ServerContentContainer.tsx';
+import UpgradePrompt from '@/elements/economy/UpgradePrompt.tsx'; // plugged.host
 import Notification from '@/elements/feedback/Notification.tsx';
 import Spinner from '@/elements/feedback/Spinner.tsx';
 import ConfirmationModal from '@/elements/modals/ConfirmationModal.tsx';
@@ -177,21 +178,7 @@ function Waiting({ queue, refetch }: { queue: Queue; refetch: () => void }) {
       {queue.centralPlan ? (
         // plugged.host: a central plan sets the place in line (docs/features/central-plans.md)
         queue.planOffer ? (
-          <section className='theme-eco-card'>
-            <div className='theme-row'>
-              <div className='flex min-w-0 flex-col gap-1'>
-                <h3 className='theme-eco-heading'>{t(`${page}.planOffer.heading`, { name: queue.planOffer.name })}</h3>
-                <p className='theme-row-body'>
-                  {t(`${page}.planOffer.body`, { name: queue.planOffer.name, count: queue.planOffer.places })}
-                </p>
-              </div>
-              <div className='theme-row-action'>
-                <Button className='w-full' onClick={() => leavePage('/account/membership')}>
-                  {t(`${page}.planOffer.button`, {})}
-                </Button>
-              </div>
-            </div>
-          </section>
+          server.isOwner && <UpgradePrompt source='queue' />
         ) : queue.priority > 0 ? (
           <Notification
             className='theme-callout'

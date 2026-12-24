@@ -27,13 +27,27 @@ mod get {
         state: GetState,
         permissions: GetPermissionManager,
         user: GetUser,
+        headers: axum::http::HeaderMap,
     ) -> ApiResponseResult {
         permissions.has_user_permission("economy.read")?;
 
-        ApiResponse::new_serialized(Response {
-            balance: shared::economy::balance(&state, &user).await?,
-        })
-        .ok()
+        // plugged.host: accounts on the China site can only earn outside mainland China.
+        let mut balance = shared::economy::balance(&state, &user).await?;
+        if let Some(central) = &mut balance.central_plan
+            && central.plans_url.contains(".cv/")
+            && headers
+                .get("cf-ipcountry")
+                .and_then(|v| v.to_str().ok())
+                .is_some_and(|cc| {
+                    !matches!(
+                        cc.trim().to_ascii_uppercase().as_str(),
+                        "CN" | "" | "XX" | "T1"
+                    )
+                })
+        {
+            central.plan.offers.clear();
+        }
+        ApiResponse::new_serialized(Response { balance }).ok()
     }
 }
 

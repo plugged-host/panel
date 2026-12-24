@@ -71,6 +71,7 @@ export const userStoreSchema = z.object({
 // memberships and the token balance here (shared/src/central_plan.rs, docs/features/central-plans.md)
 export const centralPlanSchema = z.object({
   key: z.enum(['free', 'pro', 'max', 'ultra']),
+  offers: z.object({ pro: z.number().optional(), ultra: z.number().optional() }).optional(), // plugged.host
   name: z.string(),
   until: z.coerce.date().nullable(),
   autoRenew: z.boolean(),

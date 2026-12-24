@@ -40,7 +40,8 @@ const MIN_SECRET_LENGTH: usize = 32;
 /// How far a token's `iat` may lie in the future (clock skew).
 const CLOCK_SKEW: i64 = 60;
 /// Snapshots asked for per request (noprofit.space accepts at most 500).
-pub const PULL_BATCH: usize = 500;
+// plugged.host: Accounts commits each usage report separately. Bound work per pull.
+pub const PULL_BATCH: usize = 100;
 
 pub struct Config {
     /// `https://accounts.noprofit.space`, without a trailing slash.
@@ -302,10 +303,11 @@ impl Config {
         }
 
         let response = self
-            .post(
+            .post_within(
                 client,
                 PATH,
                 &serde_json::json!({ "account_ids": account_ids, "usage": usage }),
+                std::time::Duration::from_secs(30),
             )
             .await?;
         let status = response.status();

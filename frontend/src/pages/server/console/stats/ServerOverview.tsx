@@ -4,6 +4,7 @@ import { axiosInstance } from '@/api/axios.ts';
 import Button from '@/elements/buttons/Button.tsx';
 import CopyOnClick from '@/elements/CopyOnClick.tsx';
 import ExtensionSlot from '@/elements/ExtensionSlot.tsx';
+import UpgradePrompt from '@/elements/economy/UpgradePrompt.tsx'; // plugged.host
 import { Modal, ModalFooter } from '@/elements/modals/Modal.tsx';
 import RedactedText from '@/elements/typography/RedactedText.tsx';
 import { formatAllocation } from '@/lib/domain/server.ts';
@@ -119,6 +120,12 @@ export default function ServerOverview() {
 
   return (
     <div className='theme-console-overview'>
+      {server.isOwner &&
+        !offline &&
+        !statsPending &&
+        stats &&
+        server.limits.cpu > 0 &&
+        stats.cpuAbsolute >= server.limits.cpu + server.limits.burstCpu && <UpgradePrompt source='cpu' />}
       <div className='theme-console-stats'>
         <OverviewBlock label={t(`${p}.name`, {})} value={server.name} copy={server.name} />
         <OverviewBlock label={t(`${p}.status`, {})} value={status} />

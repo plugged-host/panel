@@ -1,3 +1,4 @@
+import UpgradePrompt from '@/elements/economy/UpgradePrompt.tsx'; // plugged.host
 // plugged.host: the console of a server limbo stopped for being idle offers a keep-awake pass while it is
 // off (docs/features/server-upgrades.md, docs/features/limbo.md)
 import { useServerStore } from '@/stores/server.ts';
@@ -8,10 +9,13 @@ export default function IdleStopOffer() {
   const power = useServerStore((store) => store.state);
 
   return (
-    <UpgradeOfferCallout
-      kind='keep_awake'
-      show={server.limboState === 'stopped' && power === 'offline'}
-      className='mb-6'
-    />
+    <>
+      {server.isOwner && server.limboState === 'stopped' && power === 'offline' && <UpgradePrompt source='idle' />}
+      <UpgradeOfferCallout
+        kind='keep_awake'
+        show={server.limboState === 'stopped' && power === 'offline'}
+        className='mb-6'
+      />
+    </>
   );
 }

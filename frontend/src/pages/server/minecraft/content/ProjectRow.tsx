@@ -10,6 +10,7 @@ import installContent from '@/api/server/minecraft/installContent.ts';
 import ActionIcon from '@/elements/buttons/ActionIcon.tsx';
 import Badge from '@/elements/data-display/Badge.tsx';
 import { TableData, TableRow } from '@/elements/data-display/Table.tsx';
+import UpgradePrompt from '@/elements/economy/UpgradePrompt.tsx'; // plugged.host
 import Tooltip from '@/elements/overlays/Tooltip.tsx';
 import { intlLocale } from '@/lib/languages.ts';
 import { queryKeys } from '@/lib/queryKeys.ts';
@@ -131,7 +132,7 @@ export default function ProjectRow({
       <TableData>
         <div className='theme-catalog-actions'>
           {planLocked
-            ? null
+            ? project.installable && !installed && <UpgradePrompt source='plugins' />
             : modpack
               ? canModpack && (
                   <>

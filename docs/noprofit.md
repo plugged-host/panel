@@ -149,6 +149,8 @@ What the accounts app must implement to work with this panel (tested against its
   (60 s clock skew) and the state, and requires a non-empty `username`.
 - **Server-to-server requests** carry `X-NP-Timestamp`, `X-NP-Nonce` and
   `X-NP-Signature = hex(hmac_sha256(API secret, METHOD "\n" path "\n" timestamp "\n" nonce "\n" hex(sha256(body))))`.
+The panel requests 100 snapshots per batch and allows 30 seconds for a batch because Accounts commits each usage report separately.
+
 - `POST /api/v1/internal/calagopus/accounts` with `{"account_ids": [...], "usage": [{account_id,
   user_uuid, cpu, memory, disk, servers}, ...]}` answers `{"accounts": [snapshot, ...]}`; an account
   left out was deleted. `usage` is what each account's servers here use (`noprofit::Usage`):

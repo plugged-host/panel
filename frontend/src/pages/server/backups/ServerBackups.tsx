@@ -25,6 +25,7 @@ import Badge from '@/elements/data-display/Badge.tsx';
 import Table, { tableSelectionHeader } from '@/elements/data-display/Table.tsx';
 import { DndContainer, DndItem, SortableItem } from '@/elements/dnd/DragAndDrop.tsx';
 import SelectionArea from '@/elements/dnd/SelectionArea.tsx';
+import UpgradePrompt from '@/elements/economy/UpgradePrompt.tsx'; // plugged.host
 import EmptyState from '@/elements/feedback/EmptyState.tsx';
 import TextInput from '@/elements/input/TextInput.tsx';
 import Group from '@/elements/layout/Group.tsx';
@@ -520,6 +521,7 @@ export default function ServerBackups({
       registry={window.extensionContext.extensionRegistry.pages.server.backups.container}
     >
       <BackupsSubNavigation />
+      {server.isOwner && countKnown && atBackupLimit && <UpgradePrompt source='backups' />}
 
       {/* plugged.host: one more backup slot once the limit is reached (docs/features/server-upgrades.md) */}
       <UpgradeOfferCallout kind='extra_backup' show={canCreateBackup && countKnown && atBackupLimit} />

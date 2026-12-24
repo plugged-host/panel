@@ -16,6 +16,7 @@ import Button from '@/elements/buttons/Button.tsx';
 import AccountContentContainer from '@/elements/containers/AccountContentContainer.tsx';
 import { SaleNotice } from '@/elements/economy/HolidaySale.tsx';
 import TransactionRows from '@/elements/economy/TransactionRows.tsx';
+import UpgradePrompt from '@/elements/economy/UpgradePrompt.tsx'; // plugged.host
 import ConfirmationModal from '@/elements/modals/ConfirmationModal.tsx';
 import ResourceView from '@/elements/ResourceView.tsx';
 import { bytesToString, mbToBytes } from '@/lib/format/size.ts';
@@ -254,6 +255,7 @@ export default function DashboardStore() {
               />
             )}
 
+            {store.available && store.hasPlan && <UpgradePrompt source='store' />}
             <StorePerks perks={store.perks} credits={store.credits} onOpenStore={openResources} />
 
             <section className='theme-eco-card'>

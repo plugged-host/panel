@@ -5,6 +5,7 @@
 import { faClockRotateLeft, faCommentMedical, faGear } from '@fortawesome/free-solid-svg-icons';
 import { CSSProperties, PointerEvent as ReactPointerEvent, useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
+import UpgradePrompt from '@/elements/economy/UpgradePrompt.tsx'; // plugged.host
 import NeoComposer from '@/elements/neo/NeoComposer.tsx';
 import { NeoConsent, NeoLoading, NeoNote, NeoOff } from '@/elements/neo/NeoGates.tsx';
 import NeoHead, { NeoIconButton } from '@/elements/neo/NeoHead.tsx';
@@ -26,7 +27,6 @@ import {
   useNeoChat,
   useNeoStore,
 } from '@/stores/neo.ts';
-import { useUserStore } from '@/stores/user.ts'; // plugged.host
 
 // the panel's size as the person dragged it (a per-browser convenience)
 const SIZE_KEY = 'neo-chat:size';
@@ -107,19 +107,12 @@ function Content({ place }: { place: NeoPlace }) {
   const info = chat.info;
 
   // plugged.host: only the membership error should suggest earning tokens.
-  const isCn = useUserStore((state) => state.isCn);
   if (!info && chat.failed === 'your plan does not include the neo chat' && !chat.loading) {
     return (
       <>
         <NeoHead sub={place.serverName ?? name} />
         <div className='theme-neo-empty'>
-          <p>{t(isCn ? 'elements.centralPlan.neoExchange' : 'elements.centralPlan.neoEarn', {})}</p>
-          <a className='theme-eco-link' href='/account/tokens'>
-            {t('elements.centralPlan.earnTokens', {})}
-          </a>
-          <a className='theme-eco-link' href='/account/membership'>
-            {t('elements.centralPlan.managePlan', {})}
-          </a>
+          <UpgradePrompt source='neo' />
         </div>
       </>
     );

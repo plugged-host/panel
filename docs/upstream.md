@@ -228,3 +228,7 @@ admin overview and review form when merging navigation or server management chan
 The server model calls the player deployment hook before transaction commit so the server and
 its pending request are linked atomically. Both dashboard home views render owner-only pending
 cards and refresh their server data when a request completes. See [Creating servers](features/create-server.md).
+
+The navigation bar, server backups, console, queue, idle stop, Limbo, Neo,
+Minecraft catalog, location picker and store use the optional central plan
+quotes documented in [Central plans](features/central-plans.md).

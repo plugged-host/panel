@@ -84,6 +84,9 @@ pub struct CentralPlan {
     /// The central token balance in hundredths (150 is 1.5 tokens).
     #[serde(default)]
     pub tokens: i64,
+    // plugged.host: current purchase or upgrade quotes in hundredths, including sales and fees.
+    #[serde(default)]
+    pub offers: std::collections::BTreeMap<String, i64>,
     #[serde(default)]
     pub features: Features,
 }
@@ -277,6 +280,10 @@ mod tests {
     #[test]
     fn reads_the_snapshot() {
         let max = plan("max");
+        assert!(max.offers.is_empty());
+        let quoted = serde_json::json!({"key": "free", "offers": {"pro": 550, "ultra": 1650}});
+        let free = CentralPlan::from_json(Some(&quoted)).unwrap();
+        assert_eq!(free.offers["pro"], 550);
         assert_eq!(max.rank(), 2);
         assert!(max.is_member() && max.is_second());
         assert_eq!(max.features.burst_cores, 1);
