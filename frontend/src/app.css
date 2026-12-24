@@ -9266,3 +9266,40 @@ html[data-season="christmas"] :is(.theme-sale-card, .theme-sale-strip) {
     transform: translateY(0);
   }
 }
+
+/* plugged.host: Reveal newly mounted options and results, including filtered lists.
+   Cap the stagger so large regions and server lists stay quick to scan. */
+@media (prefers-reduced-motion: no-preference) {
+  .theme-choice-grid > .theme-choice,
+  .theme-server-grid .theme-server-card,
+  .theme-deploy-reason {
+    animation: theme-option-in 190ms cubic-bezier(0.2, 0, 0, 1) backwards;
+  }
+
+  .theme-choice-grid > .theme-choice:nth-child(n + 2),
+  .theme-server-grid > :nth-child(n + 2) {
+    --option-delay: 30ms;
+  }
+
+  .theme-choice-grid > .theme-choice:nth-child(n + 3),
+  .theme-server-grid > :nth-child(n + 3) {
+    --option-delay: 60ms;
+  }
+
+  .theme-choice-grid > .theme-choice:nth-child(n + 4),
+  .theme-server-grid > :nth-child(n + 4) {
+    --option-delay: 90ms;
+  }
+
+  .theme-choice-grid > .theme-choice,
+  .theme-server-grid .theme-server-card {
+    animation-delay: var(--option-delay, 0ms);
+  }
+}
+
+@keyframes theme-option-in {
+  from {
+    opacity: 0;
+    translate: 0 0.5rem;
+  }
+}

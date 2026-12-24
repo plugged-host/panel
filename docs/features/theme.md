@@ -190,3 +190,9 @@ badge/alert tints (not 15%); 5% row and card hover (not 10%); the 2px bright inp
 (.8125rem muted label, 1.5rem/600 white value, .75rem muted description, 1/1.5rem padding); lists as
 one `white/5` card; the table header `white/5` band, .75rem row padding and 1.5rem edge cells;
 1.5rem empty states; full-height phone modals; and 44px phone inputs.
+
+### New choices and results
+
+New choice cards, dashboard server cards and deployment warnings fade and rise into place.
+Only newly mounted cards enter, so selecting a card or refreshing server statistics keeps
+existing cards steady. The stagger stops at 90 ms. Reduced motion skips the effect.
