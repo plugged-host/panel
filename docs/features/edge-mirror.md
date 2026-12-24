@@ -13,3 +13,8 @@ pinned host key. The initial placeholder refuses all connections until enrollmen
 storage credential into the image. Verify the mount, container states and
 receiver progress after each rollout. A mirror propagates deletions within
 eligible volumes and has no historical restore points.
+
+Before updating legacy machines, migrate local daemon state, including existing
+player archives, into the volume's Wings state directory and verify the copy.
+The entrypoint links the default daemon root to this directory. The mirror
+still sends only registered game volumes to the remote receiver.

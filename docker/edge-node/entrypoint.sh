@@ -14,6 +14,17 @@ CERT_DIR="/etc/letsencrypt/live/${NODE_DOMAIN}"
 
 mkdir -p "$DOCKER_DATA" "$WINGS_DIR" "$DATA_DIR/volumes" /etc/calagopus-wings
 
+# Keep local archives and daemon state on the node volume across image upgrades.
+# These directories are siblings of the game data and stay out of the live mirror.
+install -d -m 700 "$WINGS_DIR/state"
+if [[ ! -L /var/lib/calagopus-wings ]]; then
+  if [[ -d /var/lib/calagopus-wings ]]; then
+    cp -an /var/lib/calagopus-wings/. "$WINGS_DIR/state/"
+    mv /var/lib/calagopus-wings /var/lib/calagopus-wings.dist
+  fi
+  ln -s "$WINGS_DIR/state" /var/lib/calagopus-wings
+fi
+
 # Start Docker daemon backed by the persistent volume
 dockerd --data-root "$DOCKER_DATA" --storage-driver=overlay2 >/var/log/dockerd.log 2>&1 &
 for i in $(seq 1 30); do
