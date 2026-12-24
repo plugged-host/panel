@@ -514,8 +514,14 @@ pub fn in_game_turn(uuid_short: i32, interval: i32, minute: i64) -> bool {
     (uuid_short as i64).rem_euclid(interval) == minute.rem_euclid(interval)
 }
 
+// plugged.host: a central plan is independent of the legacy membership switch.
+fn skips_in_game_ad(tier: Option<&serde_json::Value>, now: chrono::DateTime<chrono::Utc>) -> bool {
+    crate::central_plan::CentralPlan::from_json(tier)
+        .is_some_and(|plan| plan.is_second() && plan.until.is_none_or(|until| until > now))
+}
+
 /// Sends the in-game message to the running Minecraft servers (eggs with the `eula` feature) whose
-/// turn it is, of accounts that are not admins and have no second membership (Plus gets it too).
+/// turn it is, skipping admins, Max, Ultra and legacy second memberships.
 /// It has its own switch: the panel's ads can be off while it runs.
 pub async fn send_in_game(state: &crate::State) -> Result<(), anyhow::Error> {
     let settings = state.settings.get().await?;
@@ -531,12 +537,14 @@ pub async fn send_in_game(state: &crate::State) -> Result<(), anyhow::Error> {
     let memberships = settings.economy.membership_enabled;
     drop(settings);
 
-    let minute = chrono::Utc::now().timestamp() / 60;
+    let now = chrono::Utc::now();
+    let minute = now.timestamp() / 60;
     let rows = sqlx::query(
-        "SELECT servers.uuid, servers.uuid_short, servers.node_uuid
+        "SELECT servers.uuid, servers.uuid_short, servers.node_uuid, account.tier
         FROM servers
         JOIN nest_eggs ON nest_eggs.uuid = servers.egg_uuid
         JOIN users ON users.uuid = servers.owner_uuid
+        LEFT JOIN user_noprofit_accounts account ON account.user_uuid = users.uuid AND account.deleted IS NULL
         WHERE servers.status IS NULL
             AND NOT servers.suspended
             AND NOT servers.dedicated
@@ -561,7 +569,8 @@ pub async fn send_in_game(state: &crate::State) -> Result<(), anyhow::Error> {
     for row in rows {
         let uuid: uuid::Uuid = row.try_get("uuid")?;
         let uuid_short: i32 = row.try_get("uuid_short")?;
-        if !in_game_turn(uuid_short, interval, minute) {
+        let tier: Option<serde_json::Value> = row.try_get("tier")?;
+        if skips_in_game_ad(tier.as_ref(), now) || !in_game_turn(uuid_short, interval, minute) {
             continue;
         }
         by_node
@@ -704,6 +713,22 @@ mod tests {
         assert!(parse_zones("abcdef0123456789:728x90:https://example.com/a.js?b").is_err());
         assert!(parse_zones("short:728x90").is_err());
         assert!(parse_zones("abcdef0123456789:728x90:not a host").is_err());
+    }
+
+    #[test]
+    fn only_active_max_and_ultra_skip_the_in_game_ad() {
+        let now = chrono::Utc::now();
+        assert!(!skips_in_game_ad(None, now));
+        for key in ["free", "pro", "max", "ultra"] {
+            let mut tier =
+                serde_json::json!({"key": key, "until": now + chrono::Duration::days(1)});
+            assert_eq!(
+                skips_in_game_ad(Some(&tier), now),
+                matches!(key, "max" | "ultra")
+            );
+            tier["until"] = serde_json::json!(now);
+            assert!(!skips_in_game_ad(Some(&tier), now));
+        }
     }
 
     #[test]

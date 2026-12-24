@@ -1825,10 +1825,10 @@ pub fn knowledge_text(facts: &KnowledgeFacts) -> String {
                 "no panel ads".to_string()
             });
         }
-        // plugged.host: the in-game message has its own switch and skips only this membership
+        // plugged.host: the in-game message has its own switch and also skips Max and Ultra
         if facts.ads.in_game_enabled && facts.minecraft {
             benefits.push(format!(
-                "no in-game ads (Minecraft servers of accounts without {plusplus}, {plus} included, get a short \"{}\" chat message about every {})",
+                "no in-game ads (eligible Minecraft servers without {plusplus}, Max or Ultra (including {plus} and Pro) get a short \"{}\" chat message about every {})",
                 in_game_message(facts),
                 minutes(facts.ads.in_game_interval.max(5) as i64)
             ));
