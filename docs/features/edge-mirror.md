@@ -1,7 +1,7 @@
 <!-- plugged.host: Edge image operations -->
 # Edge volume mirror
 
-The image builds a pinned Wings revision with rsync and OpenSSH. The entrypoint
+The image uses a digest-pinned Wings build with rsync and OpenSSH. The entrypoint
 keeps certificates and the node's private identity under the persistent Wings
 directory, outside server volumes. Before replacing older images, copy the existing
 certificate directory to the persistent Wings directory and verify its links.

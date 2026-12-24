@@ -1,12 +1,7 @@
 # Edge node runtime image: Docker daemon + Calagopus Wings + Certbot
 # Note: validate nested dockerd + overlay2 + dynamic TCP/UDP port exposure on a single test machine first.
-FROM rust:1.99-bookworm AS builder
-ARG WINGS_REV=1955665b4618ff9472d73dd33507a271d1350e57
-RUN apt-get update && apt-get install -y --no-install-recommends clang cmake protobuf-compiler
-WORKDIR /src
-RUN git init -q && git fetch --depth=1 https://github.com/plugged-host/wings.git "$WINGS_REV" && \
-    git checkout -q FETCH_HEAD && test "$(git rev-parse HEAD)" = "$WINGS_REV" && \
-    touch application/seccomp.json && cargo build --locked --profile release-fast -p wings-rs
+# Reuse the verified amd64 Wings 3.1.1 binary from the original mirror image.
+FROM ghcr.io/plugged-host/edge-node@sha256:b9d834bd4749c1409c22f12b1aa2c05503420bfba0004e1f045471a46eafcf38 AS builder
 
 FROM debian:bookworm-slim
 
@@ -27,7 +22,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     procps \
     && rm -rf /var/lib/apt/lists/*
 
-COPY --from=builder /src/target/release-fast/wings-rs /usr/local/bin/calagopus-wings
+COPY --from=builder /usr/local/bin/calagopus-wings /usr/local/bin/calagopus-wings
 RUN calagopus-wings --config /nonexistent version | grep -F 'v3.1.1'
 
 COPY entrypoint.sh /usr/local/bin/edge-entrypoint
