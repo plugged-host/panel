@@ -22,6 +22,15 @@ for i in $(seq 1 30); do
 done
 docker info >/dev/null
 
+# Persist certificates alongside the daemon config across image updates.
+install -d -m 700 "$WINGS_DIR/letsencrypt"
+if [[ ! -L /etc/letsencrypt ]]; then
+  mkdir -p /etc/letsencrypt
+  cp -an /etc/letsencrypt/. "$WINGS_DIR/letsencrypt/"
+  mv /etc/letsencrypt /etc/letsencrypt.dist
+  ln -s "$WINGS_DIR/letsencrypt" /etc/letsencrypt
+fi
+
 # Obtain TLS certificate via standalone Certbot (reuses existing cert on reboot)
 if [[ ! -s "$CERT_DIR/fullchain.pem" ]]; then
   certbot certonly --standalone -n --agree-tos --register-unsafely-without-email \
@@ -56,6 +65,14 @@ yaml.safe_dump(cfg, sys.stdout)
 ' "$NODE_DOMAIN" > "${CONFIG}.new"
   mv "${CONFIG}.new" "$CONFIG"
 fi
+
+# Keep the node identity across machine replacements. Enrollment only needs the public key.
+MIRROR_DIR="$WINGS_DIR/mirror"
+install -d -m 700 "$MIRROR_DIR"
+if [[ ! -s "$MIRROR_DIR/identity" ]]; then
+  ssh-keygen -q -t ed25519 -N '' -C edge-mirror -f "$MIRROR_DIR/identity"
+fi
+ln -sfnT "$MIRROR_DIR" /etc/plugged-host
 
 # Start Wings and notify panel once reachable
 /usr/local/bin/calagopus-wings --config "$CONFIG" &
