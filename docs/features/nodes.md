@@ -56,8 +56,16 @@ GET /api/remote/setup.sh installs Docker if absent (including the separate Debia
 using standalone Certbot, sets up renewal and verifies the pinned Wings download against its
 SHA-256 before installation. Update both architecture hashes when changing the pinned release.
 POST /api/remote/enroll trades the single-use code for the node identity. Only quick enrollment
-grants the new token a 30-minute window for authenticated POST /api/remote/setup. The panel
-queries Wings stats and the server filesystem before enabling deployment with 90% of RAM and
+grants the new token a 30-minute window for authenticated POST /api/remote/setup. For Core quick setup the installer generates a local Ed25519 key. An authenticated setup request
+with the public key records a `node:mirror-key` event during the pending window. The enrollment
+worker restricts that key to the node UUID directory. An empty rsync transfer must succeed before
+the installer starts Wings and requests placement. Allow outbound SSH to the storage service.
+The worker uses direct transfers with no central data relay. A failed probe leaves placement
+disabled and the same command can retry. Serve the pinned binaries, SSH client configuration,
+host key and rsync adapter from the panel origin under `/node-bootstrap/`.
+Manual installs and Edge enrollment use their own flows.
+
+The panel queries Wings stats and the server filesystem before enabling deployment with 90% of RAM and
 90% of unused disk in MiB. No account integration or permanent admin credential is needed.
 
 Check that an unreachable host stays disabled, then verify the node becomes ready after Wings

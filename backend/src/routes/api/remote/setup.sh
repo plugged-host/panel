@@ -22,14 +22,14 @@ if [[ ! -f $dir/pending || $(cat "$dir/pending") != "$fingerprint" ]]; then
 fi
 if [[ ! -s $config ]]; then
     case $(uname -m) in
-        x86_64) digest=61456e799008518f7446b8175841a6f62d34a0b82f8f52faf7a926d20de1e87d ;;
-        aarch64) digest=dc1d976f9fb78c58d9cd3723bf8d9cfd3c6409eeef875bec69bdec6d6b57988d ;;
+        x86_64) digest=4fae9afb8adee7541ddfa79d0382218382c89f5bb1983e54cd6612d6b0366bb0 ;;
+        aarch64) digest=c9b0889f8e349aa53652cdc062bb3c8fe075dad856ccdff20a6e334b1828b969 ;;
         *) echo "Unsupported architecture" >&2; exit 1 ;;
     esac
     export DEBIAN_FRONTEND=noninteractive
     umask 022
     apt-get update
-    packages=(ca-certificates certbot python3-yaml iproute2)
+    packages=(ca-certificates certbot python3-yaml iproute2 openssh-client rsync)
     command -v docker >/dev/null || packages+=(docker.io)
     apt-get install -y --no-install-recommends "${packages[@]}"
     # Debian 13 splits the client out of docker.io. Older releases bundle it.
@@ -49,10 +49,22 @@ if [[ ! -s $config ]]; then
     chmod 755 "$hook"
     systemctl enable --now certbot.timer
     umask 077
-    curl -fsSL --proto '=https' --proto-redir '=https' "https://github.com/plugged-host/wings/releases/download/v3.1.0/calagopus-wings-$(uname -m)-linux" -o "$dir/download"
-    echo "$digest  $dir/download" | sha256sum -c -
-    install -m 755 "$dir/download" "$bin"
+    # Fetch all pinned assets before redeeming the single-use enrollment code.
+    mirror=/etc/plugged-host
+    install -d -m 700 "$mirror" "$dir/tools"
+    fetch() {
+        curl -fsS --retry 3 --proto '=https' "$panel/node-bootstrap/$1" -o "$dir/download"
+        echo "$2  $dir/download" | sha256sum -c -
+        install -m "$3" "$dir/download" "$4"
+    }
+    fetch mirror.ssh 39253fb585c7892cd8bd2192df3d2b6398925d32d84cc70fa7863311e9b69a51 600 "$mirror/mirror.ssh"
+    fetch storage.hosts 1e6407c2fa2bdd03a17d3e98dc13b9e2deb697f8e2d5f9f94078c744aca04e51 600 "$mirror/storage.hosts"
+    fetch rsync 3bdbc50d7f1bdf584495104d27734fd318b50932d67cb82c722185a507c35ab9 755 "$dir/tools/rsync"
+    fetch "wings-1955665-$(uname -m)" "$digest" 755 "$bin"
     rm "$dir/download"
+    if [[ ! -s $mirror/mirror.key ]]; then
+        ssh-keygen -q -t ed25519 -N '' -f "$mirror/mirror.key"
+    fi
     cat > "$service" <<'UNIT'
 [Unit]
 Description=Calagopus Wings
@@ -61,6 +73,7 @@ Requires=docker.service
 PartOf=docker.service
 Wants=network-online.target
 [Service]
+Environment=PATH=/etc/calagopus-wings/tools:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
 ExecStart=/usr/local/bin/calagopus-wings --config /etc/calagopus-wings/config.yml
 Restart=on-failure
 RestartSec=5
@@ -81,14 +94,35 @@ yaml.safe_dump(cfg,sys.stdout)
 ' "$domain" > "$config.new"
     mv "$config.new" "$config"
 fi
-systemctl daemon-reload
-systemctl enable --now calagopus-wings
-for attempt in {1..30}; do
-    if python3 -c '
+# Register only the public key. The panel binds it to the pending node identity.
+auth_header() {
+    python3 -c '
 import sys,yaml
 with open(sys.argv[1]) as f: c=yaml.safe_load(f)
 print("Authorization: Bearer "+c["token_id"]+"."+c["token"])
-' "$config" | curl -fsS --max-time 10 -H @- -X POST "$panel/api/remote/setup" | grep -Eq '"ready"[[:space:]]*:[[:space:]]*true'; then
+' "$config"
+}
+mirror=/etc/plugged-host
+pub=$(ssh-keygen -y -f "$mirror/mirror.key" | awk '{print $2}')
+auth_header | curl -fsS --max-time 20 -H @- -H "X-Mirror-Key: $pub" -X POST "$panel/api/remote/setup" |
+    grep -Eq '"queued"[[:space:]]*:[[:space:]]*true'
+echo "Waiting for direct mirror access..."
+probe=$(mktemp -d)
+trap 'rmdir "$probe"' EXIT
+for attempt in {1..30}; do
+    if timeout 20 rsync -rltx --safe-links --delete-delay --timeout=180 --partial-dir=.ph-rsync-partial --from0 --files-from=/dev/null -e "ssh -F $mirror/mirror.ssh" "$probe/" ph-mirror:current/ 2>/dev/null; then
+        break
+    fi
+    if (( attempt == 30 )); then
+        echo "Mirror registration pending. Retry the same command within the setup window." >&2
+        exit 1
+    fi
+    sleep 5
+done
+systemctl daemon-reload
+systemctl enable --now calagopus-wings
+for attempt in {1..30}; do
+    if auth_header | curl -fsS --max-time 10 -H @- -X POST "$panel/api/remote/setup" | grep -Eq '"ready"[[:space:]]*:[[:space:]]*true'; then
         rm "$dir/pending"
         echo "Wings is ready for game servers."
         exit 0
