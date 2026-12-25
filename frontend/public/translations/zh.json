@@ -1164,6 +1164,12 @@
         "optionalPlaceholder": "無（可選）"
       },
       "serverWebsocket": {
+        "recovery": {
+          "offline": "节点离线",
+          "sync": "上次成功同步",
+          "download": "下载服务器文件",
+          "failed": "暂时无法下载，请重试。"
+        },
         "error": {
           "connectionFailed": "多次嘗試後仍無法連線。請重新整理頁面。",
           "connectionClosed": "與伺服器的連線已關閉。正在嘗試重新連線...",

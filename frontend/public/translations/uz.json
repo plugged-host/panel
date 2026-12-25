@@ -1564,6 +1564,12 @@
         "optionalPlaceholder": "Yoʻq (ixtiyoriy)"
       },
       "serverWebsocket": {
+        "recovery": {
+          "offline": "Tugun oflayn",
+          "sync": "Oxirgi muvaffaqiyatli sinxronlash",
+          "download": "Server fayllarini yuklab olish",
+          "failed": "Yuklab olib bo‘lmaydi. Qayta urining."
+        },
         "error": {
           "connectionFailed": "Bir necha urinishdan soʻng ulanib boʻlmadi. Iltimos, sahifani yangilang.",
           "connectionClosed": "Server bilan aloqa uzildi. Qayta ulanishga urinilmoqda...",

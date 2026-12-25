@@ -1508,6 +1508,12 @@
         "optionalPlaceholder": "None (optional)"
       },
       "serverWebsocket": {
+        "recovery": {
+          "offline": "Uzel je offline",
+          "sync": "Poslední úspěšná synchronizace",
+          "download": "Stáhnout soubory serveru",
+          "failed": "Stažení není dostupné. Zkuste to znovu."
+        },
         "error": {
           "connectionFailed": "Unable to connect after multiple attempts. Please refresh the page.",
           "connectionClosed": "Connection to server was closed. Attempting to reconnect...",

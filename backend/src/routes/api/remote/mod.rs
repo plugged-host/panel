@@ -14,6 +14,7 @@ use utoipa_axum::router::OpenApiRouter;
 mod activity;
 mod backups;
 mod enroll;
+mod mirror; // plugged.host
 mod permissions;
 mod schedule;
 pub mod servers;
@@ -98,6 +99,7 @@ pub fn router(state: &State) -> OpenApiRouter<State> {
         .nest("/backups", backups::router(state))
         .nest("/schedule", schedule::router(state))
         .nest("/tunnel", tunnel::router(state))
+        .routes(utoipa_axum::routes!(mirror::report)) // plugged.host
         .routes(utoipa_axum::routes!(setup::finish)) // plugged.host
         .route_layer(axum::middleware::from_fn_with_state(state.clone(), auth))
         .routes(utoipa_axum::routes!(setup::script)) // plugged.host

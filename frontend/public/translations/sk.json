@@ -1070,6 +1070,12 @@
         "optionalPlaceholder": "None (optional)"
       },
       "serverWebsocket": {
+        "recovery": {
+          "offline": "Uzol je offline",
+          "sync": "Posledná úspešná synchronizácia",
+          "download": "Stiahnuť súbory servera",
+          "failed": "Sťahovanie nie je dostupné. Skúste to znova."
+        },
         "error": {
           "connectionFailed": "Po viacerých pokusoch sa nepodarilo pripojiť. Obnovte stránku.",
           "connectionClosed": "Pripojenie k serveru bolo ukončené. Prebieha pokus o opätovné pripojenie...",

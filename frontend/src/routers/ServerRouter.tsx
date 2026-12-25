@@ -34,6 +34,7 @@ import { getDisabledServerRoutePaths, isConflictingState } from '@/lib/domain/se
 import { resolveString } from '@/lib/lazy.ts';
 import { queryKeys } from '@/lib/queryKeys.ts';
 import { getAccessibleRoutePaths, to } from '@/lib/routes.ts';
+import EmergencyRecovery from '@/pages/server/EmergencyRecovery.tsx'; // plugged.host
 import { SETUP_PATH, useSetupFirst } from '@/pages/server/minecraft/setup/useMinecraftSetup.ts'; // plugged.host
 import ServerStatusPoller from '@/pages/server/ServerStatusPoller.tsx';
 import ServerStatusToast from '@/pages/server/ServerStatusToast.tsx';
@@ -390,6 +391,10 @@ export default function ServerRouter({ isNormal }: { isNormal: boolean }) {
                 name='server-prepended-component'
               />
               {!isInLimbo(server.limboState) && <WebsocketStatusBanner />}
+              {/* plugged.host: independent of the node websocket */}
+              {server.isOwner && !server.isSuspended && !server.isTransferring && !isInLimbo(server.limboState) && (
+                <EmergencyRecovery key={server.uuid} uuid={server.uuid} />
+              )}
               <AdLayoutTop area='server' limbo={isInLimbo(server.limboState)} /> {/* plugged.host */}
               {withSidebar && server.isOwner && !server.isSuspended && !pathname.endsWith('/subusers') && (
                 <StaffAccess key={server.uuid} server={server.uuid} banner={`${base}/subusers?tab=staff`} />

@@ -1128,6 +1128,12 @@
         "optionalPlaceholder": "Ingen (valgfri)"
       },
       "serverWebsocket": {
+        "recovery": {
+          "offline": "Noden er offline",
+          "sync": "Seneste vellykkede synkronisering",
+          "download": "Download serverfiler",
+          "failed": "Download er ikke tilgængelig. Prøv igen."
+        },
         "error": {
           "connectionFailed": "Kunne ikke oprette forbindelse efter flere forsøg. Genindlæs siden.",
           "connectionClosed": "Forbindelsen til serveren blev lukket. Forsøger at genoprette forbindelsen...",

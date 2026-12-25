@@ -1564,6 +1564,12 @@
         "optionalPlaceholder": "Không có (tùy chọn)"
       },
       "serverWebsocket": {
+        "recovery": {
+          "offline": "Nút ngoại tuyến",
+          "sync": "Đồng bộ thành công gần nhất",
+          "download": "Tải tệp máy chủ",
+          "failed": "Không thể tải xuống. Hãy thử lại."
+        },
         "error": {
           "connectionFailed": "Không thể kết nối đến máy chủ. Vui lòng kiểm tra kết nối mạng của bạn và thử lại.",
           "connectionClosed": "Kết nối đến máy chủ đã bị đóng. Đang cố gắng kết nối lại...",

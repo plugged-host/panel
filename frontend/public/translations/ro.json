@@ -12989,6 +12989,12 @@
         "optionalPlaceholder": "None (optional)"
       },
       "serverWebsocket": {
+        "recovery": {
+          "offline": "Nod offline",
+          "sync": "Ultima sincronizare reușită",
+          "download": "Descarcă fișierele serverului",
+          "failed": "Descărcare indisponibilă. Încearcă din nou."
+        },
         "error": {
           "connectionFailed": "Unable to connect after multiple attempts. Please refresh the page.",
           "connectionClosed": "Connection to server was closed. Attempting to reconnect...",

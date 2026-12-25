@@ -1,0 +1,63 @@
+#!/usr/bin/python3 -I
+# plugged.host: keep uploads direct and report only completed mirror batches.
+import json
+import os
+from pathlib import Path
+import subprocess
+import sys
+import time
+import urllib.request
+import uuid
+
+args = sys.argv[1:]
+if args[4:5] == ['--bwlimit=4096']:
+    args = args[:4] + args[5:]
+if args != ['-rltx', '--safe-links', '--delete-delay', '--timeout=180', '--from0',
+            '--files-from=-', '-e', 'ssh -F /etc/plugged-host/mirror.ssh', './', 'ph-mirror:current/']:
+    os.execv('/usr/bin/rsync', ['rsync', *sys.argv[1:]])
+
+raw = sys.stdin.buffer.read()
+args.insert(4, '--partial-dir=.ph-rsync-partial')
+result = subprocess.run(['/usr/bin/rsync', *args], input=raw)
+if result.returncode:
+    sys.exit(result.returncode)
+
+class NoRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, *args):
+        return None
+
+def estimate(server):
+    # Bound extra disk work on constantly changing volumes.
+    cache = Path('/etc/plugged-host') / ('.size-' + server)
+    try:
+        if not cache.exists() or time.time() - cache.stat().st_mtime > 3600:
+            output = subprocess.check_output(['du', '-sbx', server], timeout=3, stderr=subprocess.DEVNULL)
+            size = int(output.split()[0])
+            try:
+                cache.write_text(str(size))
+            except OSError:
+                pass
+            return size
+        return int(cache.read_text())
+    except (OSError, ValueError, subprocess.SubprocessError):
+        return None
+
+try:
+    import yaml
+    config = next(p for p in map(Path, ['/data/wings/config.yml', '/etc/calagopus-wings/config.yml',
+                                         '/etc/pterodactyl/config.yml']) if p.is_file())
+    cfg = yaml.safe_load(config.read_text())
+    url = cfg['remote'].rstrip('/') + '/api/remote/mirror'
+    if not url.startswith('https://'):
+        raise ValueError()
+    headers = {'Authorization': 'Bearer ' + cfg['token_id'] + '.' + cfg['token'],
+               'Content-Type': 'application/json'}
+    ids = [str(uuid.UUID(item.decode().rstrip('/'))) for item in raw.split(b'\0') if item]
+    opener = urllib.request.build_opener(NoRedirect)
+    deadline = time.monotonic() + 4
+    for i in range(0, len(ids), 256):
+        batch = {s: estimate(s) if time.monotonic() < deadline else None for s in ids[i:i+256]}
+        with opener.open(urllib.request.Request(url, json.dumps(batch).encode(), headers), timeout=5):
+            pass
+except Exception:
+    print('Mirror completed, recovery report unavailable', file=sys.stderr)

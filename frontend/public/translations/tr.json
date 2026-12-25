@@ -1564,6 +1564,12 @@
         "optionalPlaceholder": "Yok (isteğe bağlı)"
       },
       "serverWebsocket": {
+        "recovery": {
+          "offline": "Düğüm çevrimdışı",
+          "sync": "Son başarılı eşitleme",
+          "download": "Sunucu dosyalarını indir",
+          "failed": "İndirme kullanılamıyor. Tekrar deneyin."
+        },
         "error": {
           "connectionFailed": "Birden fazla denemeden sonra bağlanılamadı. Lütfen sayfayı yenileyin.",
           "connectionClosed": "Sunucu bağlantısı kesildi. Yeniden bağlanmaya çalışılıyor...",

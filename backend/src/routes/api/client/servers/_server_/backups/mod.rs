@@ -4,6 +4,7 @@ use utoipa_axum::{router::OpenApiRouter, routes};
 mod _backup_;
 // plugged.host: backup groups removed (docs/upstream.md)
 // mod groups;
+mod recovery; // plugged.host
 mod system;
 mod unlock;
 mod usage;
@@ -672,6 +673,7 @@ pub fn router(state: &State) -> OpenApiRouter<State> {
         .routes(routes!(delete::route))
         .routes(routes!(patch::route))
         // .nest("/groups", groups::router(state))
+        .routes(utoipa_axum::routes!(recovery::route)) // plugged.host
         .nest("/system", system::router(state))
         .nest("/unlock", unlock::router(state))
         .nest("/usage", usage::router(state))

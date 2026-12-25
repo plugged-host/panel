@@ -1037,6 +1037,12 @@
         "optionalPlaceholder": "None (optional)"
       },
       "serverWebsocket": {
+        "recovery": {
+          "offline": "Noden är offline",
+          "sync": "Senaste lyckade synkronisering",
+          "download": "Hämta serverfiler",
+          "failed": "Nedladdning inte tillgänglig. Försök igen."
+        },
         "error": {
           "connectionFailed": "Det gick inte att ansluta efter flera försök. Uppdatera sidan.",
           "connectionClosed": "Anslutningen till servern stängdes. Försöker återansluta...",

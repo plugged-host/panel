@@ -1094,6 +1094,12 @@
         "optionalPlaceholder": "Brak (opcjonalnie)"
       },
       "serverWebsocket": {
+        "recovery": {
+          "offline": "Węzeł offline",
+          "sync": "Ostatnia udana synchronizacja",
+          "download": "Pobierz pliki serwera",
+          "failed": "Pobieranie niedostępne. Spróbuj ponownie."
+        },
         "banner": {
           "retrying": "Próbowanie ponownie za {countdown}..."
         },

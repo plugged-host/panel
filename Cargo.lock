@@ -953,6 +953,7 @@ dependencies = [
  "futures-util",
  "garde",
  "hex",
+ "hmac",
  "http-body-util",
  "human_bytes",
  "hyper",

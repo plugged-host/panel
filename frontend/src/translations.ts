@@ -1391,6 +1391,13 @@ const baseTranslations = defineTranslations({
         optionalPlaceholder: 'None (optional)',
       },
       serverWebsocket: {
+        // plugged.host
+        recovery: {
+          offline: 'Node offline',
+          sync: 'Last successful sync',
+          download: 'Download server files',
+          failed: 'Download unavailable. Try again.',
+        },
         error: {
           connectionFailed: 'Unable to connect after multiple attempts. Please refresh the page.',
           connectionClosed: 'Connection to server was closed. Attempting to reconnect...',

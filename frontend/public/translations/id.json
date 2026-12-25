@@ -1564,6 +1564,12 @@
         "optionalPlaceholder": "Tidak ada (opsional)"
       },
       "serverWebsocket": {
+        "recovery": {
+          "offline": "Node luring",
+          "sync": "Sinkronisasi terakhir yang berhasil",
+          "download": "Unduh berkas server",
+          "failed": "Unduhan tidak tersedia. Coba lagi."
+        },
         "error": {
           "connectionFailed": "Tidak dapat terhubung setelah beberapa kali percobaan. Silakan muat ulang halaman.",
           "connectionClosed": "Koneksi ke server ditutup. Mencoba menyambung kembali...",

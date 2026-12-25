@@ -1564,6 +1564,12 @@
         "optionalPlaceholder": "Nenhum (opcional)"
       },
       "serverWebsocket": {
+        "recovery": {
+          "offline": "Nó offline",
+          "sync": "Última sincronização bem-sucedida",
+          "download": "Baixar arquivos do servidor",
+          "failed": "Download indisponível. Tente novamente."
+        },
         "error": {
           "connectionFailed": "Não foi possível conectar após várias tentativas. Por favor, atualize a página.",
           "connectionClosed": "A conexão com o servidor foi encerrada. Tentando reconectar...",

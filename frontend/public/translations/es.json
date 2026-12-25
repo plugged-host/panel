@@ -1128,6 +1128,12 @@
         "variable": "Variable"
       },
       "serverWebsocket": {
+        "recovery": {
+          "offline": "Nodo sin conexión",
+          "sync": "Última sincronización correcta",
+          "download": "Descargar archivos del servidor",
+          "failed": "Descarga no disponible. Inténtalo de nuevo."
+        },
         "error": {
           "connectionFailed": "No se pudo conectar tras varios intentos. Recarga la página.",
           "connectionClosed": "Se cerró la conexión con el servidor. Intentando reconectar...",

@@ -59,7 +59,7 @@ if [[ ! -s $config ]]; then
     }
     fetch mirror.ssh 39253fb585c7892cd8bd2192df3d2b6398925d32d84cc70fa7863311e9b69a51 600 "$mirror/mirror.ssh"
     fetch storage.hosts 1e6407c2fa2bdd03a17d3e98dc13b9e2deb697f8e2d5f9f94078c744aca04e51 600 "$mirror/storage.hosts"
-    fetch rsync 3bdbc50d7f1bdf584495104d27734fd318b50932d67cb82c722185a507c35ab9 755 "$dir/tools/rsync"
+    fetch rsync-recovery 922f51635eac5aa3af8cb0ed3653be06a138c2291c22daf28d2e9ff300049a39 755 "$dir/tools/rsync"
     fetch "wings-1955665-$(uname -m)" "$digest" 755 "$bin"
     rm "$dir/download"
     if [[ ! -s $mirror/mirror.key ]]; then
