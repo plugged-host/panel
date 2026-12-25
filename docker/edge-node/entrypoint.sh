@@ -95,7 +95,13 @@ ln -sfnT "$MIRROR_DIR" /etc/plugged-host
 # Start Wings and notify panel once reachable
 /usr/local/bin/calagopus-wings --config "$CONFIG" &
 WINGS_PID=$!
-python3 -I /opt/mirror-restore/restore.py & # plugged.host
+# plugged.host: supervise the helper independently of Wings.
+(
+  while kill -0 "$WINGS_PID" 2>/dev/null; do
+    python3 -I /opt/mirror-restore/restore.py || true
+    sleep 30
+  done
+) &
 
 (
   for i in $(seq 1 40); do

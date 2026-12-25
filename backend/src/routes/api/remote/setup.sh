@@ -59,7 +59,7 @@ if [[ ! -s $config ]]; then
     }
     fetch mirror.ssh 39253fb585c7892cd8bd2192df3d2b6398925d32d84cc70fa7863311e9b69a51 600 "$mirror/mirror.ssh"
     fetch storage.hosts 1e6407c2fa2bdd03a17d3e98dc13b9e2deb697f8e2d5f9f94078c744aca04e51 600 "$mirror/storage.hosts"
-    fetch rsync-recovery-v2 68e2e87d03a089e896aa9912fef93a3917ac76357e11f92223c56fe3cdbee416 755 "$dir/tools/rsync"
+    fetch rsync-recovery-v3 36ae544f03181d5ab48935999fae09c45e12a48f4ddd48180293307b4c1111d3 755 "$dir/tools/rsync"
     install -d -m700 /opt/mirror-restore
     fetch restore.py-v2 21c98b18899f4edd5ff811e8e83ff50550b551c1a69b7417972df557306bfac3 600 /opt/mirror-restore/restore.py
     fetch verify.py 29c3fd17cfc9bf8df44d7d66f5d5da9ca60c5d510d5d73a03b38d9c70e0f35fb 600 /opt/mirror-restore/verify.py
