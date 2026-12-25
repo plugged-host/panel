@@ -39,37 +39,6 @@ pub static CLAP_COMMAND: OnceLock<clap::Command> = OnceLock::new();
 pub mod commands;
 mod prefetch; // plugged.host: docs/features/speed.md
 pub mod routes;
-
-// plugged.host: share the validated destination with the browser policy.
-fn recovery_settings() -> Option<(String, String)> {
-    let origin = std::env::var("RECOVERY_ORIGIN").ok()?;
-    let key = std::env::var("RECOVERY_KEY").ok()?;
-    (valid_recovery_origin(&origin) && key.len() >= 32).then_some((origin, key))
-}
-
-// plugged.host: a CSP source must be a single HTTPS origin.
-fn valid_recovery_origin(origin: &str) -> bool {
-    reqwest::Url::parse(origin).is_ok_and(|url| {
-        url.scheme() == "https"
-            && url.origin().ascii_serialization() == origin
-            && !origin.contains(['*', ';', '\'', ','])
-    })
-}
-
-#[test]
-fn recovery_origin_is_an_exact_https_origin() {
-    assert!(valid_recovery_origin("https://files.example.com"));
-    for origin in [
-        "http://files.example.com",
-        "https://*.example.com",
-        "https://files.example.com/path",
-        "https://user@files.example.com",
-        "https://files.example.com; form-action *",
-    ] {
-        assert!(!valid_recovery_origin(origin));
-    }
-}
-
 pub mod tasks;
 
 struct RequestLogBudget {
@@ -1311,9 +1280,6 @@ pub async fn handle_startup() -> Result<
                             .map(|nonce| format!(" 'nonce-{nonce}'"))
                             .unwrap_or_default();
 
-                        let recovery = recovery_settings() // plugged.host
-                            .map(|(origin, _)| format!(" {origin}/download"))
-                            .unwrap_or_default();
                         Some(format!(
                             "default-src 'self'; \
                                 script-src 'self' blob: {script_csp}{nonce_csp}{economy_csp}{ads_csp}; \
@@ -1325,7 +1291,7 @@ pub async fn handle_startup() -> Result<
                                 media-src 'self' blob: data:; \
                                 object-src blob: data:; \
                                 base-uri 'self'; \
-                                form-action 'self'{recovery}; \
+                                form-action 'self'; \
                                 frame-ancestors 'self';"
                         ))
                     } else {

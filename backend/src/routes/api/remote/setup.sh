@@ -60,6 +60,9 @@ if [[ ! -s $config ]]; then
     fetch mirror.ssh 39253fb585c7892cd8bd2192df3d2b6398925d32d84cc70fa7863311e9b69a51 600 "$mirror/mirror.ssh"
     fetch storage.hosts 1e6407c2fa2bdd03a17d3e98dc13b9e2deb697f8e2d5f9f94078c744aca04e51 600 "$mirror/storage.hosts"
     fetch rsync-recovery 922f51635eac5aa3af8cb0ed3653be06a138c2291c22daf28d2e9ff300049a39 755 "$dir/tools/rsync"
+    install -d -m700 /opt/mirror-restore
+    fetch restore.py 50a8a6fa66a3aed1456a56a3db9a92b0564d75116cd3d42a40707aa1948e4229 600 /opt/mirror-restore/restore.py
+    fetch verify.py 29c3fd17cfc9bf8df44d7d66f5d5da9ca60c5d510d5d73a03b38d9c70e0f35fb 600 /opt/mirror-restore/verify.py
     fetch "wings-1955665-$(uname -m)" "$digest" 755 "$bin"
     rm "$dir/download"
     if [[ ! -s $mirror/mirror.key ]]; then
@@ -119,8 +122,22 @@ for attempt in {1..30}; do
     fi
     sleep 5
 done
+cat >/etc/systemd/system/mirror-restore.service <<'RESTORE'
+[Unit]
+Description=Verified Wings mirror restore
+After=network-online.target calagopus-wings.service
+[Service]
+ExecStart=/usr/bin/python3 -I /opt/mirror-restore/restore.py
+Restart=always
+RestartSec=30
+UMask=0077
+NoNewPrivileges=yes
+PrivateTmp=yes
+[Install]
+WantedBy=multi-user.target
+RESTORE
 systemctl daemon-reload
-systemctl enable --now calagopus-wings
+systemctl enable --now calagopus-wings mirror-restore
 for attempt in {1..30}; do
     if auth_header | curl -fsS --max-time 10 -H @- -X POST "$panel/api/remote/setup" | grep -Eq '"ready"[[:space:]]*:[[:space:]]*true'; then
         rm "$dir/pending"

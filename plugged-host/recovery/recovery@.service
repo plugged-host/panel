@@ -1,0 +1,24 @@
+# plugged.host: one bounded process per incoming connection
+[Unit]
+After=recovery-mount.service
+Requires=recovery-mount.service
+[Service]
+User=recovery
+Group=recovery
+LoadCredential=host:/etc/recovery/host
+LoadCredential=key:/etc/recovery/key
+ExecStart=/usr/bin/python3 -I /opt/recovery/sftp.py
+StandardInput=socket
+StandardOutput=null
+StandardError=journal
+RuntimeMaxSec=3650
+MemoryMax=192M
+TasksMax=12
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateDevices=yes
+PrivateTmp=yes
+PrivateNetwork=yes
+CapabilityBoundingSet=
+RestrictAddressFamilies=AF_UNIX

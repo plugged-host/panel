@@ -26,6 +26,7 @@ COPY --from=builder /usr/local/bin/calagopus-wings /usr/local/bin/calagopus-wing
 RUN calagopus-wings --config /nonexistent version | grep -F 'v3.1.1'
 
 COPY --chmod=0755 rsync-recovery /usr/local/bin/rsync
+COPY restore.py verify.py /opt/mirror-restore/
 # plugged.host: same reporter for edge and core
 COPY entrypoint.sh /usr/local/bin/edge-entrypoint
 RUN chmod 0755 /usr/local/bin/edge-entrypoint

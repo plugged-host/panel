@@ -235,4 +235,4 @@ quotes documented in [Central plans](features/central-plans.md).
 
 ## Offline file recovery
 
-[Recovery](features/recovery.md) extends remote daemon reports, the server backups router, the panel form policy, the server router and translations, core bootstrap and the Edge image.
+[Recovery](features/recovery.md) extends remote daemon reports, the server backups router, the account backups page, in-place Limbo and verified failover, the server router and translations, core bootstrap and the Edge image.

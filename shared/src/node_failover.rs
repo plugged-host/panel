@@ -327,7 +327,7 @@ async fn create(
     let servers: Vec<(uuid::Uuid, String)> = sqlx::query_as(
         "SELECT uuid, name FROM servers
         WHERE node_uuid = $1 AND ($2::uuid IS NULL OR uuid = $2)
-            AND limbo_state IS DISTINCT FROM 'parked'
+            AND (limbo_state IS NULL OR limbo_state='stopped') AND NOT suspended AND destination_node_uuid IS NULL AND status IS NULL
             AND NOT dedicated
             AND NOT EXISTS (SELECT 1 FROM devboxes WHERE devboxes.server_uuid = servers.uuid)
         ORDER BY name",
@@ -555,45 +555,19 @@ async fn answers(state: &crate::State, node_uuid: uuid::Uuid) -> bool {
     )
 }
 
-/// The newest successful backup of the server that another node can restore.
-async fn newest_off_node_backup(
+// plugged.host: a recent successful batch is required before requesting a staged copy.
+async fn mirror_time(
     state: &crate::State,
-    server_uuid: uuid::Uuid,
-) -> Result<(Option<ServerBackup>, Vec<uuid::Uuid>), anyhow::Error> {
-    let mut backups = ServerBackup::all_by_server_uuid(&state.database, server_uuid)
-        .await?
-        .into_iter()
-        .filter(|backup| backup.deleting.is_none())
-        .collect::<Vec<_>>();
-    backups.sort_by_key(|backup| std::cmp::Reverse(backup.created));
-
-    let mut reachable = Vec::new();
-    let mut newest = None;
-    for backup in backups {
-        let repository = match &backup.backup_configuration {
-            Some(configuration) => configuration
-                .fetch_cached(&state.database)
-                .await
-                .ok()
-                .and_then(|configuration| configuration.backup_configs.restic)
-                .map(|restic| restic.repository),
-            None => None,
-        };
-        if !off_node(backup.disk, repository.as_deref()) {
-            continue;
-        }
-
-        reachable.push(backup.uuid);
-        if newest.is_none()
-            && backup.successful
-            && backup.completed.is_some()
-            && backup.kind == crate::models::server_backup::ServerBackupKind::Server
-        {
-            newest = Some(backup);
-        }
-    }
-
-    Ok((newest, reachable))
+    node: uuid::Uuid,
+    server: uuid::Uuid,
+) -> Result<Option<chrono::DateTime<chrono::Utc>>, anyhow::Error> {
+    let value = state
+        .cache
+        .get::<(i64, Option<u64>)>(&format!("mirror::{node}::{server}"))
+        .await?;
+    Ok(value
+        .and_then(|(at, _)| chrono::DateTime::from_timestamp(at, 0))
+        .filter(|at| *at > chrono::Utc::now() - chrono::Duration::hours(2)))
 }
 
 /// `queued` → `rehoming`.
@@ -607,28 +581,42 @@ async fn rehome_server(state: &crate::State, row: &ServerFailover) -> Result<(),
         return Ok(());
     }
 
-    let (Some(backup), reachable_backups) = newest_off_node_backup(state, server.uuid).await?
-    else {
-        fail(state, row, NO_BACKUP).await?;
-        return Ok(());
-    };
-
-    let source = server.node.fetch_cached(&state.database).await?;
-
-    // a node that still answers (a drill, a failover by hand) must not run it a second time
-    if (row.mode == MODE_DRILL || answers(state, source.uuid).await)
-        && let Ok(client) = source.api_client(&state.database).await
-        && let Err(err) = client
-            .post_servers_server_power(
-                server.uuid,
-                &wings_api::servers_server_power::post::RequestBody {
-                    action: wings_api::ServerPowerAction::Kill,
-                    wait_seconds: None,
-                },
-            )
-            .await
+    if server.suspended
+        || server.limbo.is_some_and(|l| l.away())
+        || server.destination_node.is_some()
+        || server.status.is_some()
     {
-        tracing::warn!(server = %server.uuid, "failed to stop a server before its failover: {err:?}");
+        return fail(state, row, "server is no longer eligible for failover")
+            .await
+            .map_err(Into::into);
+    }
+    let source = server.node.fetch_cached(&state.database).await?;
+    if mirror_time(state, source.uuid, server.uuid)
+        .await?
+        .is_none()
+    {
+        return fail(state, row, NO_BACKUP).await.map_err(Into::into);
+    }
+    if row.mode!=MODE_DRILL && !sqlx::query_scalar::<_,bool>("SELECT EXISTS(SELECT FROM node_telemetry WHERE node_uuid=$1 AND NOT reachable AND consecutive_failures>=3 AND sampled>NOW()-interval '2 minutes')").bind(source.uuid).fetch_one(state.database.write()).await? {
+        return fail(state,row,"source is reachable or telemetry is stale").await.map_err(Into::into);
+    }
+    if let Some(dest) = row.destination_node_uuid {
+        match state
+            .cache
+            .get::<bool>(&format!("verified::{}::{dest}", row.uuid))
+            .await?
+        {
+            None if row.minutes < 65 => return Ok(()),
+            Some(true) => {}
+            _ => {
+                return fail(state, row, "destination did not verify the mirror")
+                    .await
+                    .map_err(Into::into);
+            }
+        }
+        if row.mode == MODE_DRILL {
+            return set_status(state, row, DONE, None).await.map_err(Into::into);
+        }
     }
 
     let nodes = Node::by_location_uuids_most_eligible(
@@ -641,7 +629,11 @@ async fn rehome_server(state: &crate::State, row: &ServerFailover) -> Result<(),
     )
     .await?
     .into_iter()
-    .filter(|node| node.uuid != source.uuid && node.role == source.role);
+    .filter(|node| {
+        node.uuid != source.uuid
+            && node.role == source.role
+            && row.destination_node_uuid.is_none_or(|id| id == node.uuid)
+    });
 
     let mut destination = None;
     for node in nodes {
@@ -660,6 +652,22 @@ async fn rehome_server(state: &crate::State, row: &ServerFailover) -> Result<(),
         return Ok(());
     };
 
+    if row.destination_node_uuid.is_none() {
+        state
+            .cache
+            .invalidate(&format!("verified::{}::{}", row.uuid, node.uuid))
+            .await?;
+        sqlx::query("UPDATE server_failovers SET destination_node_uuid=$2,updated=NOW() WHERE uuid=$1 AND status='queued' AND destination_node_uuid IS NULL")
+            .bind(row.uuid).bind(node.uuid).execute(state.database.write()).await?;
+        return Ok(());
+    }
+
+    // Claim the verified job before changing ownership so cancellation wins any race.
+    if sqlx::query("UPDATE server_failovers SET status='rehoming',updated=NOW() WHERE uuid=$1 AND status='queued' AND destination_node_uuid=$2")
+        .bind(row.uuid).bind(node.uuid).execute(state.database.write()).await?.rows_affected()!=1 {
+        return Ok(());
+    }
+
     server
         .rehome(
             state,
@@ -668,22 +676,10 @@ async fn rehome_server(state: &crate::State, row: &ServerFailover) -> Result<(),
                 allocation_uuid: picked.primary,
                 allocation_uuids: picked.additional,
                 variables: picked.variables,
-                backup_uuids: reachable_backups,
+                backup_uuids: Vec::new(),
             },
         )
         .await?;
-
-    sqlx::query(
-        "UPDATE server_failovers
-        SET status = $2, destination_node_uuid = $3, backup_uuid = $4, error = NULL, updated = NOW()
-        WHERE uuid = $1",
-    )
-    .bind(row.uuid)
-    .bind(REHOMING)
-    .bind(node.uuid)
-    .bind(backup.uuid)
-    .execute(state.database.write())
-    .await?;
 
     if let Err(err) = create_on(state, &node, server.uuid).await {
         // tried again on the next run (`rehoming` without the server on the node)
@@ -728,7 +724,7 @@ async fn restore_server(state: &crate::State, row: &ServerFailover) -> Result<()
         set_status(state, row, CANCELLED, Some("the server was deleted")).await?;
         return Ok(());
     };
-    let (Some(node_uuid), Some(backup_uuid)) = (row.destination_node_uuid, row.backup_uuid) else {
+    let Some(node_uuid) = row.destination_node_uuid else {
         fail(state, row, "the new node or the backup was deleted").await?;
         return Ok(());
     };
@@ -742,6 +738,15 @@ async fn restore_server(state: &crate::State, row: &ServerFailover) -> Result<()
         return Ok(());
     }
 
+    if server.node.uuid != node_uuid {
+        fail(
+            state,
+            row,
+            "server has not moved to the selected destination",
+        )
+        .await?;
+        return Ok(());
+    }
     let node = Node::by_uuid_optional(&state.database, node_uuid)
         .await?
         .ok_or_else(|| anyhow::anyhow!("the new node was deleted"))?;
@@ -758,6 +763,14 @@ async fn restore_server(state: &crate::State, row: &ServerFailover) -> Result<()
         Err(err) => return Err(anyhow::anyhow!("{err:?}")),
     }
 
+    let Some(backup_uuid) = row.backup_uuid else {
+        if server.node.uuid != node_uuid {
+            fail(state, row, "assignment changed before verified restore").await?;
+        } else if server.status.is_none() {
+            set_status(state, row, RESTORING, None).await?;
+        }
+        return Ok(());
+    };
     let Some(backup) = ServerBackup::by_uuid_optional(&state.database, backup_uuid).await? else {
         fail(state, row, "the backup was deleted").await?;
         return Ok(());
@@ -899,7 +912,7 @@ async fn clean_sources(state: &crate::State) -> Result<(), anyhow::Error> {
         FROM server_failovers
         JOIN node_telemetry ON node_telemetry.node_uuid = server_failovers.source_node_uuid
         WHERE server_failovers.status = $1
-            AND server_failovers.source_cleaned IS NULL
+            AND server_failovers.backup_uuid IS NOT NULL AND server_failovers.source_cleaned IS NULL
             AND node_telemetry.reachable
         ORDER BY server_failovers.finished
         LIMIT 20",
@@ -972,8 +985,7 @@ pub struct AdminApiFailoverPlan {
     pub error: Option<String>,
 }
 
-const NO_BACKUP: &str =
-    "no finished backup on storage other nodes reach (S3, or restic off the nodes)";
+const NO_BACKUP: &str = "no confirmed mirror sync in the last two hours";
 const NO_NODE: &str = "no other node of the location answers and has room and free ports";
 
 /// What a failover of `node` (or a drill of `only_server`) would do now, without doing anything:
@@ -988,7 +1000,7 @@ pub async fn plan(
     let servers: Vec<(uuid::Uuid, String, i64, i64)> = sqlx::query_as(
         "SELECT uuid, name, memory, disk FROM servers
         WHERE node_uuid = $1 AND ($2::uuid IS NULL OR uuid = $2)
-            AND limbo_state IS DISTINCT FROM 'parked'
+            AND (limbo_state IS NULL OR limbo_state='stopped') AND NOT suspended AND destination_node_uuid IS NULL AND status IS NULL
             AND NOT dedicated
             AND NOT EXISTS (SELECT 1 FROM devboxes WHERE devboxes.server_uuid = servers.uuid)
         ORDER BY name",
@@ -1053,7 +1065,7 @@ pub async fn plan(
     let mut planned = Vec::with_capacity(servers.len());
     let mut sizes = Vec::new();
     for (uuid, name, memory, disk) in servers {
-        let (backup, _) = newest_off_node_backup(state, uuid).await?;
+        let backup = mirror_time(state, node.uuid, uuid).await?;
         if backup.is_some() {
             sizes.push((memory, disk));
         }
@@ -1063,15 +1075,15 @@ pub async fn plan(
             server_name: name,
             destination_node_uuid: None,
             destination_node_name: None,
-            backup_uuid: backup.as_ref().map(|backup| backup.uuid),
-            backup_created: backup.map(|backup| backup.created.and_utc()),
+            backup_uuid: None,
+            backup_created: backup,
             error: None,
         });
     }
 
     let mut destinations = plan_destinations(&sizes, &mut nodes).into_iter();
     for entry in &mut planned {
-        if entry.backup_uuid.is_none() {
+        if entry.backup_created.is_none() {
             entry.error = Some(NO_BACKUP.into());
             continue;
         }
@@ -1233,7 +1245,7 @@ pub async fn resume(
             Some(backup_uuid) => ServerBackup::by_uuid_optional(&state.database, backup_uuid)
                 .await?
                 .is_none(),
-            None => true,
+            None => false,
         }
     {
         return Err(FailoverError::NotResumable(

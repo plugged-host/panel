@@ -8,13 +8,13 @@ import { z } from 'zod';
 import { httpErrorToHuman } from '@/api/axios.ts';
 import downloadAccountBackup from '@/api/me/backups/downloadAccountBackup.ts';
 import Button from '@/elements/buttons/Button.tsx';
-import FormattedTimestamp from '@/elements/time/FormattedTimestamp.tsx';
 import { copyToClipboard } from '@/lib/clipboard/copy.ts';
 import { bytesToString } from '@/lib/format/size.ts';
 import { formatTimestamp } from '@/lib/format/time.ts';
 import { intlLocale } from '@/lib/languages.ts';
 import { downloadUrl } from '@/lib/network/url.ts';
 import { userAccountBackupSchema } from '@/lib/schemas/user/backups.ts';
+import { MirrorAccess } from '@/pages/server/EmergencyRecovery.tsx'; // plugged.host
 import { useToast } from '@/providers/ToastProvider.tsx';
 import { useTranslations } from '@/providers/TranslationProvider.tsx';
 
@@ -116,13 +116,9 @@ export default function AccountBackupRow({
           </button>
         </div>
 
+        {!row.deleted && <MirrorAccess uuid={row.serverUuid} />}
         <div className='theme-backups-status'>
-          {!backup ? (
-            <>
-              <span className='theme-backups-dot' aria-hidden />
-              <span>{t(`${page}.waiting`, {})}</span>
-            </>
-          ) : row.deleted ? (
+          {backup && row.deleted ? (
             <>
               <span className='theme-backups-dot' data-ok aria-hidden />
               <span>{t(`${page}.deletedAgo`, { ago: formatTimestamp(row.deleted) })}</span>
@@ -138,21 +134,13 @@ export default function AccountBackupRow({
               )}
               {sizePart}
             </>
-          ) : (
-            <>
-              <span className='theme-backups-dot' data-ok aria-hidden />
-              <span>{t(`${page}.backupReady`, {})}</span>
-              {sizePart}
-              <Sep />
-              <FormattedTimestamp timestamp={backup.created} />
-            </>
-          )}
+          ) : null}
         </div>
       </div>
 
       {(backup || !row.deleted) && (
         <div className='theme-backups-actions'>
-          {backup && (
+          {backup && row.deleted && (
             <Button variant='default' aria-disabled={download !== 'idle' || undefined} onClick={doDownload}>
               {download === 'starting'
                 ? t(`${page}.starting`, {})

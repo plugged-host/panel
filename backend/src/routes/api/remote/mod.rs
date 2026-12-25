@@ -100,6 +100,7 @@ pub fn router(state: &State) -> OpenApiRouter<State> {
         .nest("/schedule", schedule::router(state))
         .nest("/tunnel", tunnel::router(state))
         .routes(utoipa_axum::routes!(mirror::report)) // plugged.host
+        .routes(utoipa_axum::routes!(mirror::restore)) // plugged.host
         .routes(utoipa_axum::routes!(setup::finish)) // plugged.host
         .route_layer(axum::middleware::from_fn_with_state(state.clone(), auth))
         .routes(utoipa_axum::routes!(setup::script)) // plugged.host

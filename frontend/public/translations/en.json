@@ -3130,7 +3130,7 @@
         "backups": {
           "title": "Backups",
           "heading": "Server backups",
-          "subtitle": "Download a full copy of your server files: the newest backup of each of your servers.",
+          "subtitle": "Open SFTP details to download current files from a read-only mirror. Access lasts one hour.",
           "yourServers": "Your servers",
           "copyId": "Copy server ID",
           "idCopied": "Server ID #{id} copied!",
@@ -5324,7 +5324,7 @@
                   "deletedHoldDays": "Keep Deleted Servers’ Backups (Days)",
                   "deletedHoldDaysDescription": "How long the newest system backup of a deleted server stays downloadable from its owner’s Backups page. Older system backups of it are removed at once. 0 deletes them with the server.",
                   "failoverMode": "Node Failover",
-                  "failoverModeDescription": "Whether a down node’s servers are restored on the other nodes of its location from their newest backup off the node (the node’s Failover tab).",
+                  "failoverModeDescription": "Use verified Wings mirrors for recovery on other nodes in the same location.",
                   "failoverModeOff": "Off",
                   "failoverModeManual": "By hand, from the node’s Failover tab",
                   "failoverModeNotify": "By hand, and report a down node to the admins without restoring",
@@ -7293,7 +7293,7 @@
               "title": "Failover",
               "page": {
                 "title": "Node Failover",
-                "description": "When this node is down, its servers can be restored on the other nodes of its location from their newest backup on storage the other nodes reach (S3, Proxmox Backup Server, a remote restic repository). Files changed since that backup are lost, and a server gets a new address unless its ports are free on the new node. Once this node is back, the old copies on it are removed.",
+                "description": "Restore from the current Wings mirror after a confirmed outage. The destination verifies files before moving the server. Keep the old node stopped to avoid running two copies.",
                 "alert": {
                   "off": "Failover is **off** in Admin › Settings › Hosting › Recovery."
                 },
@@ -7331,16 +7331,16 @@
                   "backup": "Backup From",
                   "cleaned": "Old Copy Removed"
                 },
-                "cleanedPending": "Once this node is back",
+                "cleanedPending": "Source retained",
                 "modal": {
                   "start": {
                     "title": "Fail Over This Node",
-                    "content": "Restore every server of **{node}** on the other nodes of its location from its newest backup? Use this only when the node is down for good or for long: files changed since each backup are lost, and a server gets a new address unless its ports are free on the new node."
+                    "content": "Restore eligible servers of **{node}** from their current mirrors? Recent changes may be missing. Addresses may change. Keep the old node stopped."
                   },
                   "drill": {
                     "title": "Failover Drill",
-                    "content": "Restore one server on another node of this location from its newest backup, to check that failover works. The server is stopped here first and stays on the new node afterwards.",
-                    "warning": "Files changed since its newest backup are lost."
+                    "content": "Test a mirror restore in temporary storage on another node. The server stays on its current node and keeps running.",
+                    "warning": "The test copy is discarded after verification."
                   },
                   "cancel": {
                     "title": "Cancel Failover",

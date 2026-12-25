@@ -1,22 +1,13 @@
 //! plugged.host: limbo, start gate 10 (docs/features/limbo.md): idle servers are stopped, then
-//! parked off their node until someone restores them.
+//! suspended on their node until someone restores them.
 //!
 //! The idle clock is `servers.last_activity`: the newest server activity a person caused (a create
 //! handler on `ServerActivity` keeps it, since the activity log itself is pruned). The
 //! `settle_limbo` task, once a minute:
 //!
 //! 1. A running server idle for `stop_minutes` is stopped (`stopped`).
-//! 2. A server that is off and idle for `park_minutes` gets a final backup (`parking`), locked, on
-//!    storage off its node (S3, restic off the nodes); a server whose backups stay on its node is
-//!    never parked. Once the backup is done, Wings deletes the server (`parked`): its row,
-//!    allocations and backups stay, the node's disk is freed, and the node's room no longer
-//!    counts it.
-//! 3. A start of a parked server is held (gate 10) and goes to its limbo page. A restore costs
-//!    tokens (fewer within `cost_window_hours` of parking; admins and a panel without tokens pay
-//!    nothing), refunded when it fails. The server goes back to its node when that node answers
-//!    and has room, else to a location picked on the page ([`Server::rehome`]). Wings creates it
-//!    (`restoring`), the final backup is restored (`unpacking`), and it is an ordinary server
-//!    again.
+//! 2. An idle stopped server is suspended in place. Its files remain on the node.
+//! 3. Restoring unlocks the server after the token charge. Legacy restores remain supported.
 //!
 //! 4. A server parked for `delete_after_days` (0: never) is deleted ([`purge_due`], same task);
 //!    its backups go to the deleted servers' hold like any deleted server's. The limbo page says
@@ -56,9 +47,7 @@ use crate::{
         server::{Server, ServerEvent, ServerStatus, rehome::RehomeOptions},
         server_activity::{CreateServerActivityOptions, ServerActivity},
         server_allocation::ServerAllocation,
-        server_backup::{
-            BackupDisk, CreateServerBackupOptions, ServerBackup, ServerBackupRestoreOptions,
-        },
+        server_backup::{ServerBackup, ServerBackupRestoreOptions},
         user::User,
     },
     server_transfers::{Picked, TransferError, TransferRequest},
@@ -74,8 +63,6 @@ use utoipa::ToSchema;
 pub const TYPE_RESTORE: &str = "limbo";
 pub const TYPE_REFUND: &str = "limbo_refund";
 
-/// How long the final backup may take before the park is given up.
-const PARK_TIMEOUT_HOURS: i64 = 6;
 /// How long Wings may take to create a restored server.
 const CREATE_TIMEOUT_MINUTES: i64 = 15;
 /// Hours before a server whose park failed is tried again.
@@ -370,78 +357,13 @@ pub fn thresholds(settings: &AppSettingsLimbo, plan_idle_days: Option<i32>) -> (
     }
 }
 
-/// Whether a server whose backups go to `disk` (with this restic repository) can be parked off its
-/// node: its final backup has to leave the node, and the configuration must not be in maintenance.
-/// Any other server is parked in place.
-pub fn parks_to(disk: BackupDisk, restic_repository: Option<&str>, maintenance: bool) -> bool {
-    crate::node_failover::off_node(disk, restic_repository) && !maintenance
+/// plugged.host: every new park stays on the original node, regardless of storage.
+pub fn can_park(_: Option<&BackupConfiguration>) -> bool {
+    false
 }
 
-/// Whether a server with this backup configuration (`None`: it has none) can be parked off its
-/// node.
-pub fn can_park(configuration: Option<&BackupConfiguration>) -> bool {
-    configuration.is_some_and(|configuration| {
-        parks_to(
-            configuration.backup_disk,
-            configuration
-                .backup_configs
-                .restic
-                .as_ref()
-                .map(|restic| restic.repository.as_str()),
-            configuration.maintenance_enabled,
-        )
-    })
-}
-
-/// How long [`parks_off_node`] trusts its last answer.
-const PARKS_OFF_NODE_TTL: std::time::Duration = std::time::Duration::from_secs(300);
-static PARKS_OFF_NODE: std::sync::Mutex<Option<(std::time::Instant, bool)>> =
-    std::sync::Mutex::new(None);
-
-/// Whether limbo parks any server off its node: some server off the limbo nodes has a backup
-/// configuration (its own, else its node's, else its location's) that [`parks_to`] allows. False
-/// on a panel without storage off the nodes, where every server is parked in place. Cached for a
-/// few minutes; false when the database cannot tell (nothing more than in place is promised then).
-pub async fn parks_off_node(state: &crate::State) -> bool {
-    if let Ok(cached) = PARKS_OFF_NODE.lock()
-        && let Some((at, parks)) = *cached
-        && at.elapsed() < PARKS_OFF_NODE_TTL
-    {
-        return parks;
-    }
-
-    let parks = match sqlx::query_as::<_, (BackupDisk, Option<String>, bool)>(
-        "SELECT DISTINCT backup_configurations.backup_disk,
-            backup_configurations.backup_configs->'restic'->>'repository',
-            backup_configurations.maintenance_enabled
-        FROM servers
-        JOIN nodes ON nodes.uuid = servers.node_uuid
-        JOIN locations ON locations.uuid = nodes.location_uuid
-        JOIN backup_configurations ON backup_configurations.uuid = COALESCE(
-            servers.backup_configuration_uuid,
-            nodes.backup_configuration_uuid,
-            locations.backup_configuration_uuid
-        )
-        WHERE nodes.role IS DISTINCT FROM $1",
-    )
-    .bind(NODE_ROLE)
-    .fetch_all(state.database.read())
-    .await
-    {
-        Ok(rows) => rows.iter().any(|(disk, repository, maintenance)| {
-            parks_to(*disk, repository.as_deref(), *maintenance)
-        }),
-        Err(err) => {
-            tracing::warn!("failed to check whether limbo parks servers off their node: {err:#}");
-            return false;
-        }
-    };
-
-    if let Ok(mut cached) = PARKS_OFF_NODE.lock() {
-        *cached = Some((std::time::Instant::now(), parks));
-    }
-
-    parks
+pub async fn parks_off_node(_: &crate::State) -> bool {
+    false
 }
 
 /// Keeps `servers.last_activity`: every server activity a person caused (not the panel's own,
@@ -681,100 +603,6 @@ async fn details(
         }),
         None => Ok(Details::default()),
     }
-}
-
-/// `parking` → `parked` once the final backup is done: Wings deletes the server.
-async fn advance_park(state: &crate::State, server: &Server) -> Result<(), anyhow::Error> {
-    let details = details(&state.database, server.uuid).await?;
-    let minutes = details
-        .since
-        .map(|since| (chrono::Utc::now().naive_utc() - since).num_minutes())
-        .unwrap_or_default();
-
-    let backup = match details.backup_uuid {
-        Some(uuid) => ServerBackup::by_uuid_optional(&state.database, uuid).await?,
-        None => None,
-    };
-    let Some(backup) = backup else {
-        cancel_park(state, server.uuid, Some("the final backup was deleted")).await?;
-        return Ok(());
-    };
-
-    if backup.completed.is_none() {
-        if minutes >= PARK_TIMEOUT_HOURS * 60 {
-            cancel_park(
-                state,
-                server.uuid,
-                Some("the final backup did not finish within 6 hours"),
-            )
-            .await?;
-            return Ok(());
-        }
-        return Ok(());
-    }
-    if !backup.successful {
-        cancel_park(state, server.uuid, Some("the final backup failed")).await?;
-        return Ok(());
-    }
-
-    // claimed first, so a start pressed now is held instead of cancelling a park that already
-    // deletes the server; `server_limbo.parked` stays empty until Wings did, so no restore begins
-    let claimed = sqlx::query(
-        "UPDATE servers SET limbo_state = 'parked' WHERE uuid = $1 AND limbo_state = 'parking'",
-    )
-    .bind(server.uuid)
-    .execute(state.database.write())
-    .await?
-    .rows_affected()
-        == 1;
-    Server::invalidate_cached(&state.database, server.uuid).await;
-    if !claimed {
-        return Ok(());
-    }
-
-    let node = server.node.fetch_cached(&state.database).await?;
-    match node
-        .api_client(&state.database)
-        .await?
-        .delete_servers_server(server.uuid)
-        .await
-    {
-        Ok(_) => {}
-        Err(wings_api::client::ApiHttpError::Http(status, _))
-            if status == reqwest::StatusCode::NOT_FOUND => {}
-        // back to `parking`, tried again on the next run
-        Err(err) => {
-            sqlx::query(
-                "UPDATE servers SET limbo_state = 'parking' WHERE uuid = $1 AND limbo_state = 'parked'",
-            )
-            .bind(server.uuid)
-            .execute(state.database.write())
-            .await?;
-            Server::invalidate_cached(&state.database, server.uuid).await;
-            return Err(anyhow::anyhow!("{err:?}"));
-        }
-    }
-
-    sqlx::query(
-        "UPDATE server_limbo SET parked = NOW(), since = NOW(), updated = NOW(), error = NULL,
-            failed = NULL
-        WHERE server_uuid = $1",
-    )
-    .bind(server.uuid)
-    .execute(state.database.write())
-    .await?;
-
-    log(
-        state,
-        server.uuid,
-        None,
-        "server:limbo.park",
-        serde_json::json!({ "backup": backup.uuid, "node": node.uuid }),
-    )
-    .await;
-    tracing::info!(server = %server.uuid, node = %node.uuid, "parked an idle server");
-
-    Ok(())
 }
 
 /// A restore that did not work: the server is parked again and whoever paid gets the tokens
@@ -1305,61 +1133,6 @@ async fn park_in_place(
     Ok(true)
 }
 
-/// Parks an idle server that is off: off its node (its final backup, locked; the task removes it
-/// from Wings once the backup is done) when its backups leave the node, else in place. False when
-/// nothing happened (it was used or suspended meanwhile).
-async fn park(
-    state: &crate::State,
-    server: &Server,
-    idle_minutes: i64,
-) -> Result<bool, anyhow::Error> {
-    let configuration = server.backup_configuration(&state.database).await;
-    if !can_park(configuration.as_ref()) {
-        return park_in_place(state, server, idle_minutes).await;
-    }
-    let Some(configuration) = configuration else {
-        return park_in_place(state, server, idle_minutes).await;
-    };
-
-    let metadata = ServerBackup::generate_metadata(state, server).await?;
-    let backup = ServerBackup::create(
-        state,
-        CreateServerBackupOptions {
-            server,
-            name: ServerBackup::default_name(),
-            backup_group_uuid: None,
-            system_backup_policy_uuid: None,
-            database_instance: None,
-            backup_configuration: Some(configuration),
-            ignored_files: Vec::new(),
-            metadata,
-        },
-    )
-    .await?;
-    lock_backup(&state.database, backup.uuid, true).await?;
-
-    let mut transaction = state.database.write().begin().await?;
-    set_state(&mut *transaction, server.uuid, Some(LimboState::Parking)).await?;
-    sqlx::query("UPDATE server_limbo SET backup_uuid = $2, error = NULL WHERE server_uuid = $1")
-        .bind(server.uuid)
-        .bind(backup.uuid)
-        .execute(&mut *transaction)
-        .await?;
-    transaction.commit().await?;
-    Server::invalidate_cached(&state.database, server.uuid).await;
-
-    log(
-        state,
-        server.uuid,
-        None,
-        "server:limbo.parking",
-        serde_json::json!({ "idle_minutes": idle_minutes, "backup": backup.uuid }),
-    )
-    .await;
-
-    Ok(true)
-}
-
 /// The `settle_limbo` task (see the module docs). Moves along what is under way even with limbo
 /// off; starts nothing new then.
 pub async fn settle(state: &crate::State) -> Result<(), anyhow::Error> {
@@ -1368,7 +1141,7 @@ pub async fn settle(state: &crate::State) -> Result<(), anyhow::Error> {
             continue;
         };
         let result = match server.limbo {
-            Some(LimboState::Parking) => advance_park(state, &server).await,
+            Some(LimboState::Parking) => cancel_park(state, uuid, None).await.map(|_| ()),
             Some(LimboState::Restoring | LimboState::Unpacking) => {
                 advance_restore(state, server).await
             }
@@ -1465,7 +1238,7 @@ pub async fn settle(state: &crate::State) -> Result<(), anyhow::Error> {
                     else {
                         continue;
                     };
-                    match park(state, &server, candidate.idle_minutes).await {
+                    match park_in_place(state, &server, candidate.idle_minutes).await {
                         Ok(true) => parks -= 1,
                         Ok(false) => {}
                         Err(err) => {
@@ -2267,27 +2040,7 @@ mod tests {
     }
 
     #[test]
-    fn only_a_server_whose_backups_leave_its_node_is_parked_off_it() {
-        assert!(parks_to(BackupDisk::S3, None, false));
-        assert!(parks_to(BackupDisk::ProxmoxBackupServer, None, false));
-        assert!(parks_to(
-            BackupDisk::Restic,
-            Some("s3:http://storage.example.com:9000/copies"),
-            false
-        ));
-        // in maintenance: no backup can be taken
-        assert!(!parks_to(BackupDisk::S3, None, true));
-        // backups that stay on the node (no storage server)
-        assert!(!parks_to(BackupDisk::Local, None, false));
-        assert!(!parks_to(BackupDisk::Zfs, None, false));
-        assert!(!parks_to(BackupDisk::Btrfs, None, false));
-        assert!(!parks_to(
-            BackupDisk::Restic,
-            Some("/var/lib/restic"),
-            false
-        ));
-        assert!(!parks_to(BackupDisk::Restic, None, false));
-        // no backup configuration at all: parked in place
+    fn parking_never_moves_files() {
         assert!(!can_park(None));
     }
 

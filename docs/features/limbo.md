@@ -1,12 +1,6 @@
 # Limbo
 
-A server nobody uses is stopped, and later parked: backed up off its node and removed from it, so
-the node's disk and room go to servers people play on. Its owner restores it from the server page.
-Start gate 10 ([start-gates.md](start-gates.md)), in `shared/src/limbo.rs`.
-
-Parking off the node needs storage off the nodes (S3, Proxmox Backup Server, or restic with a
-repository that is not a path on the node). **Without it, a server is parked in place** (below):
-it stays on its node, suspended there, until its owner pays to restore it.
+Idle servers stop and then lock on their existing node. Wings suspends the server and keeps its files and allocations there. Restoring charges the configured tokens and lifts the suspension. New parking never creates an archive, moves a server, or removes a volume. Existing retention deadlines and legacy restore compatibility remain separate.
 
 ## The idle clock
 
@@ -48,13 +42,9 @@ A node that does not answer is skipped: it says nothing about its servers. At mo
 servers are stopped per run, and at most `max_per_run` parks run at once. Any activity by a person
 clears `stopped`; a stopped server is otherwise an ordinary server.
 
-## Parked in place (no storage server)
+## Parked in place
 
-Whether a server is parked off its node is `limbo::can_park`: its backup configuration (its own,
-else its node's, else its location's) leaves the node (`node_failover::off_node`, the same rule as
-failover) and is not in maintenance. Any other server (no configuration, a local, ZFS or Btrfs one,
-restic on a path of the node) is **parked in place** (`limbo::park_in_place`) after `park_minutes`
-instead:
+Every eligible server uses `park_in_place` after the configured idle period.
 
 - `servers.limbo_state` becomes `dormant` and `server_limbo.parked` is set (no final backup).
   `server:limbo.park` with `in_place: true`.
@@ -82,26 +72,9 @@ node (`limbo::parks_off_node`, checked at most every 5 minutes), else the off-no
 
 The admin list and the server list show a dormant server as Parked; the API reports `dormant`.
 
-## Parking
+Pending legacy parking is cancelled before any volume removal.
 
-1. The final backup is made (`parking`, `server:limbo.parking`) with the server's backup
-   configuration, and locked. It has to leave the node: S3, or restic with a repository that is
-   not on the node (`node_failover::off_node`, the same rule as failover). A server whose backups
-   stay on its node, or whose configuration is in maintenance, is never parked.
-2. Once the backup is done, the server is claimed (`parked`) and Wings deletes it (a 404 counts as
-   deleted). Its row, allocations, subusers, databases and backups stay; the node's disk is freed,
-   and the node's room (`server_usage`, placement, transfers) no longer counts it. Node
-   failover leaves it alone: there is nothing of it on the node. `server:limbo.park`.
-3. A park that cannot finish is cancelled and the server stays where it is: the backup was deleted
-   or failed, or did not finish within 6 hours. The error is kept (`server_limbo.error`) and the
-   server is tried again after a day. After 3 failed parks in an hour and none that worked, parking
-   waits for the hour to pass.
-
-Starting the server while it is `parking` cancels the park: the server stays, the backup becomes an
-ordinary, unlocked backup. Once the park has claimed the server to delete it, a start is held like
-any start of a parked server.
-
-## Restoring
+## Restoring legacy copies
 
 A start of a server in limbo (`parking` past its claim, `parked`, `restoring`, `unpacking`) is held:
 the power API answers `202 {"gate": "limbo", "url": "/server/<id>/limbo"}`. Every page of the
@@ -219,7 +192,7 @@ Admin › Settings › Hosting › Limbo (`shared/src/settings/limbo.rs`):
 |---|---|---|
 | Park Idle Servers (`enabled`) | off | |
 | Stop After (Minutes) | 2880 | 1 to 525600 |
-| Park After (Minutes) | 4320 | 1 to 525600; off the node or in place, by the server's backups |
+| Park After (Minutes) | 4320 | 1 to 525600; in place only |
 | Servers per Minute | 3 | 1 to 100 |
 | Spare Members | off | Members' servers are stopped, parked and deleted like everyone's while it is off |
 | Delete After (Days) | 0 (never) | 0 to 3650 |
@@ -259,30 +232,4 @@ back; `/upgrades` is reachable while the server is parked).
 
 ## Check
 
-- Admin › Settings › Hosting › Limbo: on, Stop After 60, Park After 120. Leave a test server running
-  and untouched (it needs an off-node backup configuration): after an hour it is stopped and its
-  activity shows `server:limbo.stop`; after two it is parked. The server list says Parked, every
-  page of the server shows the limbo page, the node's free memory went up.
-- Restore server (header, confirm) with enough tokens: the tokens go down, the card says the
-  server is on its way, then the page goes to the console; the files are as they were, the
-  address is the old one.
-- Fill the server's node (or turn its location's nodes off for deployment): the limbo page asks for
-  a location, Restore stays disabled until one is picked; restoring there gives the server a new
-  address.
-- With too few tokens, Restore and confirm: "You need N tokens to restore this server.", nothing
-  spent.
-- Start a server while it is being parked: it starts, and its backup list keeps the final backup,
-  unlocked.
-- As an admin, restoring costs nothing; admins' own servers are never stopped.
-- In place: a test server whose location uses a local backup configuration, Stop After 60, Park
-  After 120. After an hour it is stopped and the notification says it stays on its node, locked;
-  after two it is Parked, its pages show the limbo page without a location list, and Wings reports
-  it suspended (a schedule does not start it). Restore server with enough tokens: the tokens go
-  down, the page goes to the console at once, the server starts with its files and address. Stop
-  Wings on its node and restore again: "the node … does not answer", tokens back, still parked.
-- After an import of a Pelican panel with parked servers: Admin › Nodes shows the limbo node(s)
-  with Role Limbo; a server on one shows the limbo page (not suspended). Restore it: Admin ›
-  Overview › Capacity shows a move Started By "Limbo Restore", the card says it is on its way, the
-  server is back on its home node with its old address, stopped; its files are as they were. Turn
-  the home node off for deployment first: the page asks for a location instead. Stop Wings on the
-  limbo node: Restore says the node does not answer, no tokens spent.
+Use an idle test server with and without remote backup storage. Verify its node, allocation and files remain unchanged, Wings suspends starts and scheduled actions, and a token unlock lifts suspension on the same node. A server with a live keep-awake pass should remain active.

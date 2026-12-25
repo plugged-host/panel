@@ -1,0 +1,7 @@
+# plugged.host: supply ListenStream in a local drop-in
+[Socket]
+Accept=yes
+MaxConnections=24
+MaxConnectionsPerSource=5
+[Install]
+WantedBy=sockets.target

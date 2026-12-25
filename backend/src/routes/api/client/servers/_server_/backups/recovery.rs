@@ -26,10 +26,15 @@ pub async fn route(
 ) -> ApiResponseResult {
     permissions.has_server_permission("backups.download")?;
     let unavailable = || ApiResponse::new_serialized(json!({"available":false})).ok();
-    let Some((origin, key)) = crate::recovery_settings() else {
+    let (Ok(host), Ok(port), Ok(fingerprint), Ok(key)) = (
+        std::env::var("RECOVERY_HOST"),
+        std::env::var("RECOVERY_PORT"),
+        std::env::var("RECOVERY_FINGERPRINT"),
+        std::env::var("RECOVERY_KEY"),
+    ) else {
         return unavailable();
     };
-    if server.owner.uuid != user.uuid {
+    if key.len() < 32 || server.owner.uuid != user.uuid {
         return unavailable();
     }
     let Some((synced, bytes)) = state
@@ -39,22 +44,22 @@ pub async fn route(
     else {
         return unavailable();
     };
-    let name = sqlx::query_scalar::<_, String>(
-        "SELECT n.name FROM servers s JOIN nodes n ON n.uuid=s.node_uuid JOIN node_telemetry t ON t.node_uuid=n.uuid
+    let name = sqlx::query_as::<_, (String, bool)>(
+        "SELECT n.name, COALESCE(NOT t.reachable AND t.consecutive_failures>=3 AND t.sampled>NOW()-interval '2 minutes',false) FROM servers s JOIN nodes n ON n.uuid=s.node_uuid LEFT JOIN node_telemetry t ON t.node_uuid=n.uuid
         WHERE s.uuid=$1 AND s.owner_uuid=$2 AND n.uuid=$3 AND NOT s.suspended AND s.destination_node_uuid IS NULL
-        AND (s.limbo_state IS NULL OR s.limbo_state='stopped') AND NOT t.reachable AND t.consecutive_failures>=3 AND t.sampled>NOW()-interval '2 minutes'",
+        AND (s.limbo_state IS NULL OR s.limbo_state='stopped')",
     )
     .bind(server.uuid)
     .bind(user.uuid)
     .bind(server.node.uuid)
     .fetch_optional(state.database.read())
     .await?;
-    let Some(name) = name else {
+    let Some((name, offline)) = name else {
         return unavailable();
     };
     if !params.download {
         return ApiResponse::new_serialized(
-            json!({"available":true,"synced":synced,"bytes":bytes}),
+            json!({"available":true,"synced":synced,"bytes":bytes,"offline":offline}),
         )
         .ok();
     }
@@ -66,9 +71,9 @@ pub async fn route(
     } else {
         String::from("_")
     };
+    let expires = chrono::Utc::now().timestamp() + 3600;
     let payload = format!(
-        "v1.{}.{}.{}.{}.{}",
-        chrono::Utc::now().timestamp() + 90,
+        "v2.{expires}.{}.{}.{}.{}",
         uuid::Uuid::new_v4().simple(),
         server.node.uuid.simple(),
         legacy,
@@ -78,10 +83,10 @@ pub async fn route(
     mac.update(payload.as_bytes());
     let ticket = format!("{payload}.{}", hex::encode(mac.finalize().into_bytes()));
     activity
-        .log("server:recovery.download", json!({"synced":synced}))
+        .log("server:recovery.sftp", json!({"synced":synced}))
         .await;
     ApiResponse::new_serialized(
-        json!({"available":true,"url":format!("{origin}/download"),"ticket":ticket}),
+        json!({"available":true,"host":host,"port":port,"fingerprint":fingerprint,"expires":expires,"password":ticket}),
     )
     .ok()
 }
