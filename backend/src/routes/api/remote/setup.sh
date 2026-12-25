@@ -59,9 +59,9 @@ if [[ ! -s $config ]]; then
     }
     fetch mirror.ssh 39253fb585c7892cd8bd2192df3d2b6398925d32d84cc70fa7863311e9b69a51 600 "$mirror/mirror.ssh"
     fetch storage.hosts 1e6407c2fa2bdd03a17d3e98dc13b9e2deb697f8e2d5f9f94078c744aca04e51 600 "$mirror/storage.hosts"
-    fetch rsync-recovery 922f51635eac5aa3af8cb0ed3653be06a138c2291c22daf28d2e9ff300049a39 755 "$dir/tools/rsync"
+    fetch rsync-recovery-v2 68e2e87d03a089e896aa9912fef93a3917ac76357e11f92223c56fe3cdbee416 755 "$dir/tools/rsync"
     install -d -m700 /opt/mirror-restore
-    fetch restore.py 50a8a6fa66a3aed1456a56a3db9a92b0564d75116cd3d42a40707aa1948e4229 600 /opt/mirror-restore/restore.py
+    fetch restore.py-v2 21c98b18899f4edd5ff811e8e83ff50550b551c1a69b7417972df557306bfac3 600 /opt/mirror-restore/restore.py
     fetch verify.py 29c3fd17cfc9bf8df44d7d66f5d5da9ca60c5d510d5d73a03b38d9c70e0f35fb 600 /opt/mirror-restore/verify.py
     fetch "wings-1955665-$(uname -m)" "$digest" 755 "$bin"
     rm "$dir/download"

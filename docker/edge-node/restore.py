@@ -62,7 +62,7 @@ def main():
     url = cfg['remote'].rstrip('/') + '/api/remote/mirror/restore'
     if not url.startswith('https://'):
         raise ValueError()
-    headers = {'Authorization': 'Bearer '+cfg['token_id']+'.'+cfg['token'], 'Content-Type':'application/json'}
+    headers = {'User-Agent':'Wings-Mirror/1.0', 'Authorization': 'Bearer '+cfg['token_id']+'.'+cfg['token'], 'Content-Type':'application/json'}
     class NoRedirect(urllib.request.HTTPRedirectHandler):
         def redirect_request(self, *args):
             return None

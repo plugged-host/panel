@@ -50,7 +50,7 @@ try:
     url = cfg['remote'].rstrip('/') + '/api/remote/mirror'
     if not url.startswith('https://'):
         raise ValueError()
-    headers = {'Authorization': 'Bearer ' + cfg['token_id'] + '.' + cfg['token'],
+    headers = {'User-Agent':'Wings-Mirror/1.0', 'Authorization': 'Bearer ' + cfg['token_id'] + '.' + cfg['token'],
                'Content-Type': 'application/json'}
     ids = [str(uuid.UUID(item.decode().rstrip('/'))) for item in raw.split(b'\0') if item]
     opener = urllib.request.build_opener(NoRedirect)
