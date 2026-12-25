@@ -3,6 +3,7 @@ import io
 import json
 from pathlib import Path
 import runpy
+import socket
 import sys
 import types
 import unittest
@@ -67,6 +68,9 @@ class Reporter(unittest.TestCase):
             self.assertEqual(run.call_args.kwargs['input'], raw)
             self.assertIn('--partial-dir=.ph-rsync-partial', run.call_args.args[0])
             self.assertNotIn('--bwlimit=4096', run.call_args.args[0])
+            transport = run.call_args.args[0][run.call_args.args[0].index('-e') + 1]
+            self.assertIn('ProxyUseFdpass=yes', transport)
+            self.assertIn('--mirror-connect %h %p', transport)
 
     def test_completed(self):
         for capped in (True, False):
@@ -77,3 +81,17 @@ class Reporter(unittest.TestCase):
 
     def test_first_success_reported_before_second_transfer_fails(self):
         self.run_batch([0, 23], True)
+
+    def test_only_connected_mirror_socket_is_tuned(self):
+        for error in (None, OSError(2, 'unsupported')):
+            with (patch.object(sys, 'argv', [str(ASSET), '--mirror-connect', 'storage.example.com', '22']),
+                  patch('socket.create_connection') as connect, patch('socket.socket') as channel,
+                  patch('socket.send_fds') as send, patch('sys.stderr', io.StringIO())):
+                stream = connect.return_value.__enter__.return_value
+                stream.setsockopt.side_effect = error
+                with self.assertRaises(SystemExit) as result:
+                    runpy.run_path(str(ASSET))
+                self.assertEqual(result.exception.code, 0)
+                stream.setsockopt.assert_called_once_with(socket.IPPROTO_TCP, socket.TCP_CONGESTION, b'bbr')
+                send.assert_called_once_with(channel.return_value.__enter__.return_value,
+                                             [bytes(1)], [stream.fileno()])

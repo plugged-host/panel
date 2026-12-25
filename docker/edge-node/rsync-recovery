@@ -3,19 +3,41 @@
 import json
 import os
 from pathlib import Path
+import socket
 import subprocess
 import sys
 import time
 import urllib.request
 import uuid
 
+# OpenSSH requests a connected descriptor. SSH still handles host verification,
+# authentication and encryption. Only the Storage Box upload uses this socket.
+def connect_mirror(host, port):
+    with socket.create_connection((host, int(port)), timeout=15) as stream:
+        stream.settimeout(None)
+        try:
+            stream.setsockopt(socket.IPPROTO_TCP, socket.TCP_CONGESTION, b'bbr')
+        except OSError as exc:
+            print(f'Mirror BBR unavailable ({exc.errno}), using TCP default', file=sys.stderr)
+        with socket.socket(fileno=1) as channel:
+            socket.send_fds(channel, [b'\0'], [stream.fileno()])
+
+
 args = sys.argv[1:]
+if len(args) == 3 and args[0] == '--mirror-connect':
+    connect_mirror(*args[1:])
+    sys.exit(0)
 if args[4:5] == ['--bwlimit=4096']:
     args = args[:4] + args[5:]
 if args != ['-rltx', '--safe-links', '--delete-delay', '--timeout=180', '--from0',
             '--files-from=-', '-e', 'ssh -F /etc/plugged-host/mirror.ssh', './', 'ph-mirror:current/']:
     os.execv('/usr/bin/rsync', ['rsync', *sys.argv[1:]])
 
+helper = Path(__file__).resolve()
+args[args.index('-e') + 1] += (
+    ' -o ProxyUseFdpass=yes'
+    f' -o "ProxyCommand=/usr/bin/python3 -I {helper} --mirror-connect %h %p"'
+)
 raw = sys.stdin.buffer.read()
 args.insert(4, '--partial-dir=.ph-rsync-partial')
 class NoRedirect(urllib.request.HTTPRedirectHandler):
